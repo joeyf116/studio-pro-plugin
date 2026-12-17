@@ -116,6 +116,10 @@ void AppEngine::restoreSettings()
         v.audioOffset = s.audioOffset;
         v.speed = s.speed;
         v.volume = s.volume;
+        v.inputGain = s.inputGain;
+        v.masterGain = s.masterGain;
+        v.inputMute = s.inputMute;
+        v.backingMute = s.backingMute;
         tab->setViewSettings (v);
     }
 

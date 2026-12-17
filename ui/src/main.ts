@@ -42,7 +42,22 @@ const ui = {
   cursor: el<HTMLDivElement>('cursor'),
   barHighlight: el<HTMLDivElement>('bar-highlight'),
   alphaTab: el<HTMLDivElement>('alphatab'),
+  emptyOpen: el<HTMLButtonElement>('empty-open'),
+  sidebarToggle: el<HTMLButtonElement>('sidebar-toggle'),
+  pVolumeVal: el<HTMLOutputElement>('p-volume-val'),
+  muteBacking: el<HTMLButtonElement>('mute-backing'),
+  mixInput: el<HTMLInputElement>('mix-input'),
+  mixInputVal: el<HTMLOutputElement>('mix-input-val'),
+  muteInput: el<HTMLButtonElement>('mute-input'),
+  mixMaster: el<HTMLInputElement>('mix-master'),
+  mixMasterVal: el<HTMLOutputElement>('mix-master-val'),
+  meterInput: el<HTMLDivElement>('meter-input'),
+  meterOutput: el<HTMLDivElement>('meter-output'),
+  paperScore: el<HTMLInputElement>('paper-score'),
 };
+const themeRadios = [...document.querySelectorAll<HTMLInputElement>('input[name="theme"]')];
+/** In a normal browser, ?app shows the standalone app's layout (for UI work). */
+const devAppMode = new URLSearchParams(location.search).has('app');
 
 const staveProfiles: Record<string, alphaTab.StaveProfile> = {
   default: alphaTab.StaveProfile.Default,
@@ -57,6 +72,7 @@ const staveProfiles: Record<string, alphaTab.StaveProfile> = {
 const view = {
   startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
   mode: 'host' as 'host' | 'practice', audioOffset: 0, speed: 1, volume: 1,
+  inputGain: 1, masterGain: 1, inputMute: false, backingMute: false,
 };
 /** Song tempo map in playback order: tick <-> milliseconds for the practice player. */
 let tempoMap: { tick: number; ms: number; bpm: number }[] = [];
@@ -210,9 +226,14 @@ bridge.onSession((s: Session) => {
   view.staveProfile = s.staveProfile || 'default';
   view.loopFromBar = s.loopFromBar ?? 0;
   view.loopToBar = s.loopToBar ?? 0;
-  document.body.classList.toggle('app', !!s.app);
-  if (s.app) document.title = 'StudioProTab Practice';
-  view.mode = s.app || s.mode === 'practice' ? 'practice' : 'host';
+  const isApp = !!s.app || devAppMode;
+  document.body.classList.toggle('app', isApp);
+  if (isApp) document.title = 'StudioProTab Practice';
+  view.mode = isApp || s.mode === 'practice' ? 'practice' : 'host';
+  view.inputGain = s.inputGain ?? 1;
+  view.masterGain = s.masterGain ?? 1;
+  view.inputMute = !!s.inputMute;
+  view.backingMute = !!s.backingMute;
   view.audioOffset = s.audioOffset ?? 0;
   view.speed = s.speed || 1;
   view.volume = s.volume ?? 1;
@@ -220,7 +241,7 @@ bridge.onSession((s: Session) => {
   ui.pBackingName.textContent = s.backingTrack || (s.hasBackingTrack ? 'loaded' : 'none (silent clock)');
   ui.pBackingClear.hidden = !s.hasBackingTrack;
   bridge.practice({ cmd: 'speed', speed: view.speed });
-  bridge.practice({ cmd: 'volume', volume: view.volume });
+  sendMix();
   practiceLoopKey = '';
   syncControls();
 
@@ -266,11 +287,167 @@ function syncControls() {
   ui.stave.value = view.staveProfile;
   if (score) ui.track.value = String(view.trackIndex);
   ui.mode.value = view.mode;
-  ui.practiceControls.hidden = view.mode !== 'practice';
+  document.body.classList.toggle('practice', view.mode === 'practice');
   ui.pSpeed.value = String(Math.round(view.speed * 100));
-  ui.pSpeedLabel.textContent = `${Math.round(view.speed * 100)}%`;
+  showSpeed();
   ui.pOffset.value = String(view.audioOffset);
   ui.pVolume.value = String(Math.round(view.volume * 100));
+  ui.mixInput.value = String(Math.round(view.inputGain * 100));
+  ui.mixMaster.value = String(Math.round(view.masterGain * 100));
+  showMix();
+}
+
+function showSpeed() {
+  const pct = `${Math.round(view.speed * 100)}%`;
+  ui.pSpeedLabel.textContent = pct;
+  ui.pSpeed.setAttribute('aria-valuetext', pct);
+}
+
+// ---------------------------------------------------------------------------
+// Mix: guitar (the live input), backing track and master levels
+// ---------------------------------------------------------------------------
+function dbText(gain: number) {
+  if (gain <= 0.0001) return '-\u221e dB';
+  const db = 20 * Math.log10(gain);
+  return `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
+}
+
+function showMix() {
+  const rows: [HTMLInputElement, HTMLOutputElement, HTMLButtonElement | null, number, boolean][] = [
+    [ui.mixInput, ui.mixInputVal, ui.muteInput, view.inputGain, view.inputMute],
+    [ui.pVolume, ui.pVolumeVal, ui.muteBacking, view.volume, view.backingMute],
+    [ui.mixMaster, ui.mixMasterVal, null, view.masterGain, false],
+  ];
+  for (const [slider, out, mute, gain, muted] of rows) {
+    const text = muted ? 'Muted' : dbText(gain);
+    out.textContent = text;
+    slider.setAttribute('aria-valuetext', text);
+    mute?.setAttribute('aria-pressed', String(muted));
+  }
+}
+
+function sendMix() {
+  bridge.practice({ cmd: 'mix', input: view.inputMute ? 0 : view.inputGain, master: view.masterGain });
+  bridge.practice({ cmd: 'volume', volume: view.backingMute ? 0 : view.volume });
+}
+
+function bindFader(slider: HTMLInputElement, set: (gain: number) => void) {
+  slider.addEventListener('input', () => {
+    set(Number(slider.value) / 100);
+    showMix();
+    sendMix();
+  });
+  slider.addEventListener('change', () => saveView());
+  slider.addEventListener('dblclick', () => {
+    slider.value = '100';
+    set(1);
+    showMix();
+    sendMix();
+    saveView();
+  });
+}
+
+bindFader(ui.mixInput, (g) => (view.inputGain = g));
+bindFader(ui.pVolume, (g) => (view.volume = g));
+bindFader(ui.mixMaster, (g) => (view.masterGain = g));
+
+ui.muteInput.addEventListener('click', () => {
+  view.inputMute = !view.inputMute;
+  showMix();
+  sendMix();
+  saveView();
+});
+ui.muteBacking.addEventListener('click', () => {
+  view.backingMute = !view.backingMute;
+  showMix();
+  sendMix();
+  saveView();
+});
+
+/** Peak meter with a short hold: -60 dB .. 0 dB across the bar. */
+const meterState = new Map<HTMLDivElement, number>();
+function updateMeter(meter: HTMLDivElement, peak: number | undefined) {
+  const db = peak && peak > 0 ? 20 * Math.log10(peak) : -100;
+  const frac = Math.min(1, Math.max(0, (db + 60) / 60));
+  const shown = Math.max(frac, (meterState.get(meter) ?? 0) - 0.02);
+  meterState.set(meter, shown);
+  meter.style.width = `${(shown * 100).toFixed(1)}%`;
+  meter.classList.toggle('hot', db > -6 && db < 0);
+  meter.classList.toggle('clip', db >= 0);
+}
+
+// ---------------------------------------------------------------------------
+// Appearance: light / dark / system theme, and a dark score to match
+// ---------------------------------------------------------------------------
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+function storedTheme() {
+  try { return localStorage.getItem('spt.theme') || 'system'; } catch { return 'system'; }
+}
+function storedPaper() {
+  try { return localStorage.getItem('spt.paperScore') === '1'; } catch { return false; }
+}
+
+let scoreIsDark: boolean | null = null;
+
+function applyTheme() {
+  const theme = storedTheme();
+  const paper = storedPaper();
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.classList.toggle('paper-score', paper);
+  for (const r of themeRadios) r.checked = r.value === theme;
+  ui.paperScore.checked = paper;
+
+  const dark = theme === 'dark' || (theme === 'system' && darkQuery.matches);
+  ui.paperScore.disabled = !dark;
+  const darkScore = dark && !paper;
+  if (darkScore === scoreIsDark) return;
+  scoreIsDark = darkScore;
+
+  const res = api.settings.display.resources as any;
+  const c = (hex: string) => alphaTab.model.Color.fromJson(hex)!;
+  const ink = darkScore ? '#e9e5dc' : '#000000';
+  const soft = darkScore ? '#8d897f' : '#a5a5a5';
+  res.mainGlyphColor = c(ink);
+  res.secondaryGlyphColor = c(darkScore ? '#e9e5dc66' : '#00000066');
+  res.scoreInfoColor = c(ink);
+  res.staffLineColor = c(soft);
+  res.barSeparatorColor = c(darkScore ? '#b9b4aa' : '#222222');
+  res.barNumberColor = c(darkScore ? '#ff9d4d' : '#c8501f');
+  api.updateSettings();
+  if (score) {
+    rendered = false;
+    api.render();
+  }
+}
+
+for (const r of themeRadios) {
+  r.addEventListener('change', () => {
+    try { localStorage.setItem('spt.theme', r.value); } catch { /* storage unavailable */ }
+    applyTheme();
+  });
+}
+ui.paperScore.addEventListener('change', () => {
+  try { localStorage.setItem('spt.paperScore', ui.paperScore.checked ? '1' : '0'); } catch { /* storage unavailable */ }
+  applyTheme();
+});
+darkQuery.addEventListener('change', () => applyTheme());
+
+// ---------------------------------------------------------------------------
+// Sidebar
+// ---------------------------------------------------------------------------
+function setSidebar(open: boolean, remember: boolean) {
+  document.body.classList.toggle('sidebar-hidden', !open);
+  ui.sidebarToggle.setAttribute('aria-expanded', String(open));
+  if (remember) {
+    try { localStorage.setItem('spt.sidebar', open ? '1' : '0'); } catch { /* storage unavailable */ }
+  }
+}
+ui.sidebarToggle.addEventListener('click', () => setSidebar(document.body.classList.contains('sidebar-hidden'), true));
+{
+  let saved: string | null = null;
+  try { saved = localStorage.getItem('spt.sidebar'); } catch { /* storage unavailable */ }
+  setSidebar(saved ? saved === '1' : window.innerWidth > 760, false);
 }
 
 function applyDisplaySettings() {
@@ -283,6 +460,7 @@ function applyDisplaySettings() {
 // Toolbar
 // ---------------------------------------------------------------------------
 ui.open.addEventListener('click', () => bridge.openFile());
+ui.emptyOpen.addEventListener('click', () => bridge.openFile());
 
 function selectTrack(index: number) {
   if (!score || index < 0 || index >= score.tracks.length) return;
@@ -474,7 +652,7 @@ function updateLoopInfo() {
   } else if (host) {
     ui.loopInfo.textContent = `Studio Pro is looping ${barRangeLabel(host.start, host.end)}`;
   } else {
-    ui.loopInfo.textContent = 'Loop: click a bar, then Shift+click another to mark a practice loop';
+    ui.loopInfo.textContent = 'Click a bar, then Shift+click another to mark a practice loop.';
   }
 }
 
@@ -624,15 +802,10 @@ ui.pPlay.addEventListener('click', () => practicePlay());
 ui.pStop.addEventListener('click', () => practiceStop());
 ui.pSpeed.addEventListener('input', () => {
   view.speed = Math.min(1.5, Math.max(0.25, Number(ui.pSpeed.value) / 100));
-  ui.pSpeedLabel.textContent = `${Math.round(view.speed * 100)}%`;
+  showSpeed();
   bridge.practice({ cmd: 'speed', speed: view.speed });
 });
 ui.pSpeed.addEventListener('change', () => saveView());
-ui.pVolume.addEventListener('input', () => {
-  view.volume = Number(ui.pVolume.value) / 100;
-  bridge.practice({ cmd: 'volume', volume: view.volume });
-});
-ui.pVolume.addEventListener('change', () => saveView());
 ui.pOffset.addEventListener('change', () => {
   const v = Number(ui.pOffset.value);
   view.audioOffset = Number.isFinite(v) ? v : 0;
@@ -711,12 +884,16 @@ function scrollIntoView(mbb: MasterBarBounds) {
 
   const playing = view.mode === 'practice' ? transport.pPlaying : transport.playing;
   if (!visible || (lineChanged && playing)) {
-    vp.scrollTo({ top: Math.max(0, top - vp.clientHeight * 0.15), behavior: 'smooth' });
+    vp.scrollTo({ top: Math.max(0, top - vp.clientHeight * 0.15), behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   }
 }
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 function update() {
   requestAnimationFrame(update);
+  updateMeter(ui.meterInput, transport.iLvl);
+  updateMeter(ui.meterOutput, transport.oLvl);
   updateLoopInfo();
   updateOverlays();
   syncPracticeLoop();
@@ -810,5 +987,11 @@ function update() {
   setStatus(barStatus);
 }
 
+applyTheme();
+if (devAppMode) {
+  document.body.classList.add('app');
+  view.mode = 'practice';
+  syncControls();
+}
 requestAnimationFrame(update);
 bridge.ready();

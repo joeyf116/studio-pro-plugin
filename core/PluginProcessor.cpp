@@ -31,8 +31,35 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     for (auto ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, buffer.getNumSamples());
 
+    const auto numSamples = buffer.getNumSamples();
+
+    auto peakOf = [&buffer, numSamples]
+    {
+        float peak = 0.0f;
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            peak = juce::jmax (peak, buffer.getMagnitude (ch, 0, numSamples));
+        return peak;
+    };
+
+    auto storeMax = [] (std::atomic<float>& target, float value)
+    {
+        auto prev = target.load();
+        while (value > prev && ! target.compare_exchange_weak (prev, value)) {}
+    };
+
+    // Mix: the live signal (guitar / amp), ramped to avoid clicks.
+    const auto inTarget = inputGainTarget.load();
+    buffer.applyGainRamp (0, numSamples, inputGainCurrent, inTarget);
+    inputGainCurrent = inTarget;
+    storeMax (inputPeak, peakOf());
+
     // Built-in practice player (adds the slowed-down backing track, if playing).
     practice.process (buffer);
+
+    const auto masterTarget = masterGainTarget.load();
+    buffer.applyGainRamp (0, numSamples, masterGainCurrent, masterTarget);
+    masterGainCurrent = masterTarget;
+    storeMax (outputPeak, peakOf());
 
     auto* hostPlayHead = getPlayHead();
 
@@ -84,6 +111,23 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     transportValid = true;
 }
 
+void StudioProTabProcessor::setMix (float inputGain, float masterGain) noexcept
+{
+    inputGainTarget = juce::jlimit (0.0f, 4.0f, inputGain);
+    masterGainTarget = juce::jlimit (0.0f, 4.0f, masterGain);
+}
+
+StudioProTabProcessor::Levels StudioProTabProcessor::takePeakLevels() noexcept
+{
+    return { inputPeak.exchange (0.0f), outputPeak.exchange (0.0f) };
+}
+
+void StudioProTabProcessor::applyMix (const Session& s)
+{
+    setMix (s.inputMute ? 0.0f : (float) s.inputGain, (float) s.masterGain);
+    practice.setVolume (s.backingMute ? 0.0f : (float) s.volume);
+}
+
 StudioProTabProcessor::Transport StudioProTabProcessor::getTransport() const
 {
     Transport t;
@@ -129,8 +173,12 @@ void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
     session.audioOffset = v.audioOffset;
     session.speed = juce::jlimit (PracticePlayer::minSpeed, PracticePlayer::maxSpeed, v.speed);
     session.volume = juce::jlimit (0.0, 2.0, v.volume);
+    session.inputGain = juce::jlimit (0.0, 2.0, v.inputGain);
+    session.masterGain = juce::jlimit (0.0, 2.0, v.masterGain);
+    session.inputMute = v.inputMute;
+    session.backingMute = v.backingMute;
     practice.setSpeed (session.speed);
-    practice.setVolume ((float) session.volume);
+    applyMix (session);
 }
 
 bool StudioProTabProcessor::setBackingTrack (const juce::File& file, juce::String& error)
@@ -170,6 +218,10 @@ void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("audioOffset", s.audioOffset);
     xml.setAttribute ("speed", s.speed);
     xml.setAttribute ("volume", s.volume);
+    xml.setAttribute ("inputGain", s.inputGain);
+    xml.setAttribute ("masterGain", s.masterGain);
+    xml.setAttribute ("inputMute", s.inputMute);
+    xml.setAttribute ("backingMute", s.backingMute);
 
     if (s.scoreData.getSize() > 0)
         xml.createNewChildElement ("Score")->addTextElement (s.scoreData.toBase64Encoding());
@@ -197,10 +249,14 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
     s.audioOffset = xml->getDoubleAttribute ("audioOffset", 0.0);
     s.speed = juce::jlimit (PracticePlayer::minSpeed, PracticePlayer::maxSpeed, xml->getDoubleAttribute ("speed", 1.0));
     s.volume = juce::jlimit (0.0, 2.0, xml->getDoubleAttribute ("volume", 1.0));
+    s.inputGain = juce::jlimit (0.0, 2.0, xml->getDoubleAttribute ("inputGain", 1.0));
+    s.masterGain = juce::jlimit (0.0, 2.0, xml->getDoubleAttribute ("masterGain", 1.0));
+    s.inputMute = xml->getBoolAttribute ("inputMute", false);
+    s.backingMute = xml->getBoolAttribute ("backingMute", false);
 
     practice.stop();
     practice.setSpeed (s.speed);
-    practice.setVolume ((float) s.volume);
+    applyMix (s);
 
     if (const juce::File backing (s.backingTrackPath); s.backingTrackPath.isNotEmpty() && backing.existsAsFile())
     {

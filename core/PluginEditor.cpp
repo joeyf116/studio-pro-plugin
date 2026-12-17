@@ -79,6 +79,10 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        settings.audioOffset = (double) v.getProperty ("audioOffset", 0.0);
                        settings.speed = (double) v.getProperty ("speed", 1.0);
                        settings.volume = (double) v.getProperty ("volume", 1.0);
+                       settings.inputGain = (double) v.getProperty ("inputGain", 1.0);
+                       settings.masterGain = (double) v.getProperty ("masterGain", 1.0);
+                       settings.inputMute = (bool) v.getProperty ("inputMute", false);
+                       settings.backingMute = (bool) v.getProperty ("backingMute", false);
                        processor.setViewSettings (settings);
                    })
                    .withEventListener ("practice", [this] (const juce::var& v) { handlePracticeCommand (v); })
@@ -154,6 +158,10 @@ void StudioProTabEditor::timerCallback()
     obj->setProperty ("pDuration", p.duration);
     obj->setProperty ("valid", t.isValid);
 
+    const auto levels = processor.takePeakLevels();
+    obj->setProperty ("iLvl", levels.input);
+    obj->setProperty ("oLvl", levels.output);
+
     webView.emitEventIfBrowserIsVisible ("transport", juce::var (obj));
 }
 
@@ -179,6 +187,10 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("audioOffset", s.audioOffset);
     obj->setProperty ("speed", s.speed);
     obj->setProperty ("volume", s.volume);
+    obj->setProperty ("inputGain", s.inputGain);
+    obj->setProperty ("masterGain", s.masterGain);
+    obj->setProperty ("inputMute", s.inputMute);
+    obj->setProperty ("backingMute", s.backingMute);
     obj->setProperty ("app", processor.isRunningInApp());
 
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
@@ -222,6 +234,8 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
     else if (cmd == "seek")   player.seek ((double) v.getProperty ("seconds", 0.0));
     else if (cmd == "speed")  player.setSpeed ((double) v.getProperty ("speed", 1.0));
     else if (cmd == "volume") player.setVolume ((float) (double) v.getProperty ("volume", 1.0));
+    else if (cmd == "mix")    processor.setMix ((float) (double) v.getProperty ("input", 1.0),
+                                                (float) (double) v.getProperty ("master", 1.0));
     else if (cmd == "loop")   player.setLoop ((bool) v.getProperty ("enabled", false),
                                               (double) v.getProperty ("start", 0.0),
                                               (double) v.getProperty ("end", 0.0));

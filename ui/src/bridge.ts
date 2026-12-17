@@ -18,6 +18,9 @@ export interface Transport {
   pSpeed?: number;
   pPlaying?: boolean;
   pDuration?: number;
+  /** Peak levels since the last update (linear, 1 = 0 dBFS): guitar/input after its fader, and the final output. */
+  iLvl?: number;
+  oLvl?: number;
 }
 
 export type PracticeCommand =
@@ -26,7 +29,8 @@ export type PracticeCommand =
   | { cmd: 'seek'; seconds: number }
   | { cmd: 'speed'; speed: number }
   | { cmd: 'volume'; volume: number }
-  | { cmd: 'loop'; enabled: boolean; start: number; end: number };
+  | { cmd: 'loop'; enabled: boolean; start: number; end: number }
+  | { cmd: 'mix'; input: number; master: number };
 
 export interface Session {
   name: string;
@@ -44,6 +48,11 @@ export interface Session {
   audioOffset?: number;
   speed?: number;
   volume?: number;
+  /** Mix: linear gains (1 = 0 dB) and mutes. */
+  inputGain?: number;
+  masterGain?: number;
+  inputMute?: boolean;
+  backingMute?: boolean;
   /** True in the standalone practice app (no host transport: always the practice player). */
   app?: boolean;
 }
@@ -108,7 +117,12 @@ function devBridge(): Bridge {
       p.pos += ((now - last) / 1000) * p.speed;
       if (p.loop.enabled && p.pos >= p.loop.end) p.pos = p.loop.start;
     }
-    Object.assign(t, { pPos: p.pos, pSpeed: p.speed, pPlaying: p.playing, pDuration: 0 });
+    const live = p.playing || t.playing;
+    Object.assign(t, {
+      pPos: p.pos, pSpeed: p.speed, pPlaying: p.playing, pDuration: 0,
+      iLvl: live ? 0.25 + 0.25 * Math.random() : 0.02 * Math.random(),
+      oLvl: live ? 0.45 + 0.3 * Math.random() : 0.03 * Math.random(),
+    });
     if (t.playing) t.ppq += ((now - last) / 60000) * t.bpm;
     if (t.looping && t.ppq >= t.loopEnd!) t.ppq = t.loopStart! + (t.ppq - t.loopEnd!);
     last = now;

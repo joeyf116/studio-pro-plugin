@@ -76,6 +76,12 @@ public:
         double audioOffset = 0.0;       // seconds into the backing track where bar 1 starts
         double speed = 1.0;
         double volume = 1.0;
+
+        // Mix
+        double inputGain = 1.0;         // the live signal passing through (your guitar / amp)
+        double masterGain = 1.0;        // final output
+        bool inputMute = false;
+        bool backingMute = false;
     };
 
     Session getSession() const;
@@ -88,11 +94,20 @@ public:
         int loopFromBar = 0, loopToBar = 0;
         juce::String mode;
         double audioOffset = 0.0, speed = 1.0, volume = 1.0;
+        double inputGain = 1.0, masterGain = 1.0;
+        bool inputMute = false, backingMute = false;
     };
 
     void setViewSettings (const ViewSettings&);
 
     PracticePlayer& getPracticePlayer() noexcept { return practice; }
+
+    /** Live mix (message thread): gain on the signal passing through, and on the final output. */
+    void setMix (float inputGain, float masterGain) noexcept;
+
+    /** Peak levels since the last call (linear), for the UI meters. */
+    struct Levels { float input = 0.0f, output = 0.0f; };
+    Levels takePeakLevels() noexcept;
 
     /** Loads (or with an empty file, clears) the practice backing track and remembers its path. */
     bool setBackingTrack (const juce::File& file, juce::String& error);
@@ -118,6 +133,12 @@ private:
     Session session;
     std::atomic<int> sessionGeneration { 0 };
     std::atomic<bool> runningInApp { false };
+
+    std::atomic<float> inputGainTarget { 1.0f }, masterGainTarget { 1.0f };
+    float inputGainCurrent = 1.0f, masterGainCurrent = 1.0f;   // audio thread
+    std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
+
+    void applyMix (const Session&);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StudioProTabProcessor)
 };

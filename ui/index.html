@@ -1,115 +1,205 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>StudioProTab</title>
     <link rel="icon" href="data:," />
-    <meta name="color-scheme" content="dark" />
+    <script>
+      // Apply the saved theme before the first paint, so the page never flashes.
+      try { document.documentElement.dataset.theme = localStorage.getItem('spt.theme') || 'system'; } catch (e) {}
+    </script>
   </head>
   <body>
-    <header id="toolbar">
-      <span class="brand" title="StudioProTab">
-        <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
-          <defs>
-            <linearGradient id="brandPick" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ffb43d" /><stop offset="1" stop-color="#ff7a1a" />
-            </linearGradient>
-            <clipPath id="brandClip"><path d="M128 242C104 220 22 146 16 88 11 42 60 16 128 16s117 26 112 72c-6 58-88 132-112 154z" /></clipPath>
-          </defs>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="brandPick" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffb43d" /><stop offset="1" stop-color="#ff7a1a" />
+        </linearGradient>
+        <clipPath id="brandClip"><path d="M128 242C104 220 22 146 16 88 11 42 60 16 128 16s117 26 112 72c-6 58-88 132-112 154z" /></clipPath>
+        <symbol id="logo" viewBox="0 0 256 256">
           <path d="M128 242C104 220 22 146 16 88 11 42 60 16 128 16s117 26 112 72c-6 58-88 132-112 154z" fill="url(#brandPick)" />
           <g clip-path="url(#brandClip)" stroke="#1b1a1f" stroke-width="12">
             <line x1="0" y1="72" x2="256" y2="72" /><line x1="0" y1="110" x2="256" y2="110" /><line x1="0" y1="148" x2="256" y2="148" />
           </g>
           <rect x="140" y="44" width="16" height="140" rx="8" fill="#fff8ec" />
-        </svg>
+        </symbol>
+      </defs>
+    </svg>
+
+    <!-- Top bar: what you need while playing. Everything else is in the sidebar. -->
+    <header id="topbar">
+      <button id="sidebar-toggle" class="icon-btn" type="button" aria-controls="sidebar" aria-expanded="true"
+              aria-label="Show or hide the sidebar" title="Sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+      </button>
+
+      <span class="brand" title="StudioProTab">
+        <svg class="brand-mark" aria-hidden="true"><use href="#logo" /></svg>
         <span class="brand-name">StudioPro<b>Tab</b></span>
         <span class="brand-edition app-only">Practice</span>
       </span>
-      <button id="open" type="button">Open&hellip;</button>
-      <span id="file-name" class="muted">No file loaded</span>
 
-      <label>Track
-        <select id="track"></select>
-      </label>
+      <span id="file-name" class="song-title">No file loaded</span>
 
-      <label class="host-only" title="The Studio Pro bar where bar 1 of the tab starts">Starts at bar
-        <input id="start-bar" type="number" step="1" value="1" />
-      </label>
-
-      <label>View
-        <select id="stave">
-          <option value="default">As in file</option>
-          <option value="tab">Tab only</option>
-          <option value="scoretab">Notation + tab</option>
-          <option value="score">Notation only</option>
-        </select>
-      </label>
-
-      <label>Zoom
-        <select id="zoom">
-          <option value="0.6">60%</option>
-          <option value="0.8">80%</option>
-          <option value="1" selected>100%</option>
-          <option value="1.25">125%</option>
-          <option value="1.5">150%</option>
-          <option value="2">200%</option>
-        </select>
-      </label>
-
-      <label class="check"><input id="follow" type="checkbox" checked /> Follow</label>
-
-      <button id="export-midi" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI</button>
-
-      <div class="break"></div>
-
-      <label class="host-only" title="What moves the cursor: Studio Pro's playhead, or the built-in practice player">Follow
-        <select id="mode">
-          <option value="host">Studio Pro</option>
-          <option value="practice">Practice player</option>
-        </select>
-      </label>
-
-      <span id="practice-controls" class="group" hidden>
-        <button id="p-play" type="button" title="Play (Space)">&#9654; Play</button>
-        <button id="p-stop" type="button" title="Stop and go back to where you started">&#9632; Stop</button>
-        <label title="Playback speed; pitch stays the same">Speed
-          <input id="p-speed" type="range" min="25" max="150" step="5" value="100" />
-          <span id="p-speed-label">100%</span>
-        </label>
-        <button id="p-backing" type="button" title="Load the song audio (mp3, wav, flac, ogg)">Backing track&hellip;</button>
-        <span id="p-backing-name" class="muted">none</span>
-        <button id="p-backing-clear" type="button" hidden title="Remove backing track">&times;</button>
-        <label title="Seconds into the backing track where bar 1 of the tab starts">Bar 1 at
-          <input id="p-offset" type="number" step="0.01" value="0" /> s
-        </label>
-        <label title="Backing track volume">Vol
-          <input id="p-volume" type="range" min="0" max="150" step="5" value="100" />
-        </label>
-      </span>
-
-      <div class="break"></div>
-
-      <span id="loop-info" class="muted">Loop: click a bar, then Shift+click another to mark a practice loop</span>
-      <button id="loop-clear" type="button" hidden>Clear loop</button>
+      <div id="practice-transport" class="transport" role="group" aria-label="Practice player">
+        <button id="p-play" class="primary" type="button" aria-keyshortcuts="Space" title="Play (Space)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg><span>Play</span>
+        </button>
+        <button id="p-stop" type="button" title="Stop and go back to where you started">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z" /></svg><span>Stop</span>
+        </button>
+        <label class="speed" for="p-speed">Speed</label>
+        <input id="p-speed" type="range" min="25" max="150" step="5" value="100" aria-valuetext="100%" />
+        <output id="p-speed-label" for="p-speed">100%</output>
+      </div>
+      <span id="host-transport" class="chip host-only">Following Studio Pro</span>
 
       <span class="spacer"></span>
-      <span id="status" class="muted">Waiting for Studio Pro&hellip;</span>
+      <span id="status" class="status">Waiting for Studio Pro&hellip;</span>
     </header>
 
-    <main id="viewport">
-      <div id="score-wrap">
-        <div id="overlays"></div>
-        <div id="bar-highlight" hidden></div>
-        <div id="cursor" hidden></div>
-        <div id="alphatab"></div>
-      </div>
-      <div id="empty">
-        <p class="empty-title">Open a Guitar Pro file (.gp, .gpx, .gp5, .gp4, .gp3) to get started.</p>
-        <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead. Set &ldquo;Starts at bar&rdquo; to the bar where the song begins in your arrangement.</p>
-        <p class="muted app-only">Add the song&rsquo;s backing track, pick a loop and a speed, and press Space to play. Your amp is under <b>Amp</b> in the menu bar.</p>
-      </div>
-    </main>
+    <div id="layout">
+      <aside id="sidebar" aria-label="Song settings">
+        <section aria-labelledby="sec-song">
+          <h2 id="sec-song">Song</h2>
+          <button id="open" class="primary wide" type="button">Open Guitar Pro file&hellip;</button>
+          <button id="export-midi" class="wide" type="button" disabled
+                  title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI&hellip;</button>
+        </section>
+
+        <section aria-labelledby="sec-display">
+          <h2 id="sec-display">Display</h2>
+          <div class="field">
+            <label for="track">Track</label>
+            <select id="track" aria-keyshortcuts="[ ]"></select>
+          </div>
+          <div class="field">
+            <label for="stave">View</label>
+            <select id="stave">
+              <option value="default">As in file</option>
+              <option value="tab">Tab only</option>
+              <option value="scoretab">Notation + tab</option>
+              <option value="score">Notation only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="zoom">Zoom</label>
+            <select id="zoom">
+              <option value="0.6">60%</option>
+              <option value="0.8">80%</option>
+              <option value="1" selected>100%</option>
+              <option value="1.25">125%</option>
+              <option value="1.5">150%</option>
+              <option value="2">200%</option>
+            </select>
+          </div>
+          <label class="check" for="follow"><input id="follow" type="checkbox" checked /> Scroll with the cursor</label>
+        </section>
+
+        <section aria-labelledby="sec-playback">
+          <h2 id="sec-playback">Playback</h2>
+          <div class="field host-only">
+            <label for="mode">Cursor follows</label>
+            <select id="mode">
+              <option value="host">Studio Pro</option>
+              <option value="practice">Practice player</option>
+            </select>
+          </div>
+          <div class="field host-only">
+            <label for="start-bar">Song starts at Studio Pro bar</label>
+            <input id="start-bar" type="number" step="1" value="1" />
+          </div>
+
+          <div id="practice-controls">
+            <div class="field">
+              <span class="label" id="backing-label">Backing track</span>
+              <div class="file-row">
+                <span id="p-backing-name" class="file-name muted" aria-describedby="backing-label">none</span>
+                <button id="p-backing-clear" class="icon-btn small" type="button" hidden aria-label="Remove backing track" title="Remove backing track">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </div>
+              <button id="p-backing" class="wide" type="button" title="mp3, wav, flac or ogg">Choose audio file&hellip;</button>
+            </div>
+            <div class="field">
+              <label for="p-offset">Bar 1 starts at (seconds)</label>
+              <input id="p-offset" type="number" step="0.01" value="0" />
+              <p class="hint">Where the first bar begins in the backing track.</p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="sec-mix">
+          <h2 id="sec-mix">Mix</h2>
+          <div class="mix-row">
+            <label for="mix-input">Guitar</label>
+            <button id="mute-input" class="mute" type="button" aria-pressed="false" aria-label="Mute guitar" title="Mute guitar">M</button>
+            <input id="mix-input" type="range" min="0" max="150" step="1" value="100" />
+            <output id="mix-input-val" for="mix-input">0.0 dB</output>
+            <div class="meter" aria-hidden="true"><div id="meter-input" class="meter-fill"></div></div>
+          </div>
+          <div class="mix-row practice-only">
+            <label for="p-volume">Backing</label>
+            <button id="mute-backing" class="mute" type="button" aria-pressed="false" aria-label="Mute backing track" title="Mute backing track">M</button>
+            <input id="p-volume" type="range" min="0" max="150" step="1" value="100" />
+            <output id="p-volume-val" for="p-volume">0.0 dB</output>
+          </div>
+          <div class="mix-row master">
+            <label for="mix-master">Master</label>
+            <span></span>
+            <input id="mix-master" type="range" min="0" max="150" step="1" value="100" />
+            <output id="mix-master-val" for="mix-master">0.0 dB</output>
+            <div class="meter" aria-hidden="true"><div id="meter-output" class="meter-fill"></div></div>
+          </div>
+          <p class="hint">Double-click a slider to reset it to 0 dB. The meters show the guitar and the final output; keep the output out of the red.</p>
+        </section>
+
+        <section aria-labelledby="sec-loop">
+          <h2 id="sec-loop">Loop</h2>
+          <p id="loop-info" class="loop-info" aria-live="polite">Click a bar, then Shift+click another to mark a practice loop</p>
+          <button id="loop-clear" class="wide" type="button" hidden aria-keyshortcuts="Escape">Clear loop</button>
+        </section>
+
+        <section aria-labelledby="sec-appearance">
+          <h2 id="sec-appearance">Appearance</h2>
+          <div class="segmented" role="radiogroup" aria-labelledby="sec-appearance">
+            <label><input type="radio" name="theme" value="system" /> <span>System</span></label>
+            <label><input type="radio" name="theme" value="light" /> <span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark" /> <span>Dark</span></label>
+          </div>
+          <label class="check" for="paper-score"><input id="paper-score" type="checkbox" /> Keep the score light in dark mode</label>
+        </section>
+
+        <section aria-labelledby="sec-keys" class="keys">
+          <h2 id="sec-keys">Shortcuts</h2>
+          <dl>
+            <dt><kbd>Space</kbd></dt><dd>Play / stop (practice player)</dd>
+            <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
+            <dt>Click, <kbd>Shift</kbd>+click</dt><dd>Jump to a bar, mark a loop</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Clear the loop</dd>
+          </dl>
+        </section>
+      </aside>
+
+      <main id="viewport" tabindex="-1" aria-label="Score">
+        <div id="score-wrap">
+          <div id="overlays"></div>
+          <div id="bar-highlight" hidden></div>
+          <div id="cursor" hidden></div>
+          <div id="alphatab"></div>
+        </div>
+        <div id="empty">
+          <svg class="empty-logo" aria-hidden="true"><use href="#logo" /></svg>
+          <h1 class="empty-title">Open a Guitar Pro file to get started</h1>
+          <p class="muted">.gp, .gpx, .gp5, .gp4, .gp3 and MusicXML</p>
+          <button id="empty-open" class="primary large" type="button">Open Guitar Pro file&hellip;</button>
+          <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead. Set &ldquo;Song starts at Studio Pro bar&rdquo; in the sidebar to line it up with your arrangement.</p>
+          <p class="muted app-only">Then add the song&rsquo;s backing track in the sidebar, pick a loop and a speed, and press Space to play. Your amp is under <b>Amp</b> in the menu bar.</p>
+        </div>
+      </main>
+    </div>
 
     <script type="module" src="./src/main.ts"></script>
   </body>

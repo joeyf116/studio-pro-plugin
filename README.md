@@ -29,6 +29,8 @@ can practice songs without leaving the DAW.
 
   A VST3 plugin can't start Studio Pro's transport or change its tempo, which is why practice playback runs inside the plugin.
 - **Export MIDI** writes a multi-track MIDI file with the song's tempo map. Drag it into Studio Pro to get the parts on instrument tracks and the song tempo on the tempo track.
+- **Mix:** guitar (the live signal), backing track and master levels, with mutes and level meters, in the sidebar.
+- **Light, dark or system theme**, with a dark score to match (or keep the score light). Controls are grouped in a sidebar; the top bar only holds playback. Colours meet WCAG 2.1 AA contrast, every control has a label, and focus is always visible.
 - The loaded file and all view settings are saved inside your Studio Pro song.
 
 ## How it works
