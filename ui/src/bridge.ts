@@ -62,6 +62,9 @@ export interface Session {
   synthMute?: boolean;
   /** Per-track mute / solo / volume for the synth, as JSON (kept by the host for the UI). */
   trackMix?: string;
+  /** YouTube video played along with the song, and where bar 1 is in it (s). */
+  youtubeId?: string;
+  videoOffset?: number;
   /** True in the standalone practice app (no host transport: always the practice player). */
   app?: boolean;
 }

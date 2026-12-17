@@ -87,6 +87,8 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        settings.synthGain = (double) v.getProperty ("synthGain", 1.0);
                        settings.synthMute = (bool) v.getProperty ("synthMute", false);
                        settings.trackMix = v.getProperty ("trackMix", {}).toString();
+                       settings.youtubeId = v.getProperty ("youtubeId", {}).toString();
+                       settings.videoOffset = (double) v.getProperty ("videoOffset", 0.0);
                        processor.setViewSettings (settings);
                    })
                    .withEventListener ("practice", [this] (const juce::var& v) { handlePracticeCommand (v); })
@@ -199,6 +201,8 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("synthGain", s.synthGain);
     obj->setProperty ("synthMute", s.synthMute);
     obj->setProperty ("trackMix", s.trackMix);
+    obj->setProperty ("youtubeId", s.youtubeId);
+    obj->setProperty ("videoOffset", s.videoOffset);
     obj->setProperty ("app", processor.isRunningInApp());
 
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));

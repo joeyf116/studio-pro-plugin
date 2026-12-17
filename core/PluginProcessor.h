@@ -86,6 +86,8 @@ public:
         double synthGain = 1.0;         // the tab's own sound (built-in synth)
         bool synthMute = false;
         juce::String trackMix;          // per-track mute / solo / volume, JSON kept for the UI
+        juce::String youtubeId;         // YouTube video played along with the song
+        double videoOffset = 0.0;       // seconds into the video where bar 1 starts
     };
 
     Session getSession() const;
@@ -104,6 +106,8 @@ public:
         double synthGain = 1.0;
         bool synthMute = false;
         juce::String trackMix;
+        juce::String youtubeId;
+        double videoOffset = 0.0;
     };
 
     void setViewSettings (const ViewSettings&);

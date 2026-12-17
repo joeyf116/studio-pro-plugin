@@ -1,3 +1,4 @@
+import { VideoSync } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
 import { base64ToBytes, bytesToBase64, createBridge, type Session, type Transport } from './bridge';
@@ -98,7 +99,7 @@ const view = {
   startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
   mode: 'host' as 'host' | 'practice', audioOffset: 0, speed: 1, volume: 1,
   inputGain: 1, masterGain: 1, inputMute: false, backingMute: false, loopEnabled: true,
-  synthGain: 1, synthMute: false, trackMix: '',
+  synthGain: 1, synthMute: false, trackMix: '', youtubeId: '', videoOffset: 0,
 };
 /** Song tempo map in playback order: tick <-> milliseconds for the practice player. */
 let tempoMap: { tick: number; ms: number; bpm: number }[] = [];
@@ -240,6 +241,29 @@ function showError(text: string) {
 // ---------------------------------------------------------------------------
 const bridge = createBridge();
 
+// YouTube video in a floating panel, following the tab's clock.
+const video = new VideoSync(
+  {
+    scoreSeconds: () => {
+      if (!score || !tickLookup) return null;
+      if (view.mode === 'practice') return currentPracticePos() - view.audioOffset;
+      return transport.valid ? msAtTick(currentTick()) / 1000 : null;
+    },
+    playing: () => (view.mode === 'practice' ? !!transport.pPlaying : transport.playing),
+    rate: () => (view.mode === 'practice' ? view.speed : 1),
+  },
+  {
+    userPlay: () => { if (view.mode === 'practice' && !transport.pPlaying) practicePlay(); },
+    userPause: () => { if (view.mode === 'practice' && transport.pPlaying) togglePlay(); },
+    userSeek: (seconds) => { if (view.mode === 'practice') seekToTick(tickAtMs(Math.max(0, seconds) * 1000)); },
+    changed: (id, offset) => {
+      view.youtubeId = id;
+      view.videoOffset = offset;
+      saveView();
+    },
+  },
+);
+
 bridge.onTransport((t) => {
   transport = { ...t, receivedAt: performance.now() };
 });
@@ -263,6 +287,8 @@ bridge.onSession((s: Session) => {
   view.synthGain = s.synthGain ?? 1;
   view.synthMute = !!s.synthMute;
   view.trackMix = s.trackMix ?? '';
+  view.youtubeId = s.youtubeId ?? '';
+  view.videoOffset = s.videoOffset ?? 0;
   try { trackMix = view.trackMix ? JSON.parse(view.trackMix) : {}; } catch { trackMix = {}; }
   document.body.classList.toggle('has-backing', !!s.hasBackingTrack);
   view.audioOffset = s.audioOffset ?? 0;
@@ -284,6 +310,7 @@ bridge.onSession((s: Session) => {
     buildTrackList();
     buildStrip();
     loadSynth(null);
+    video.setSong('', 0);
     ui.fileName.textContent = 'No file loaded';
     ui.exportMidi.disabled = true;
     ui.empty.hidden = false;
@@ -292,6 +319,7 @@ bridge.onSession((s: Session) => {
   }
 
   errorText = '';
+  video.setSong(view.youtubeId, view.videoOffset);
   fileName = s.name;
   ui.fileName.textContent = s.name;
   applyDisplaySettings();
@@ -718,6 +746,7 @@ window.addEventListener('keydown', (e) => {
     case '[': selectTrack(view.trackIndex - 1); break;
     case ']': selectTrack(view.trackIndex + 1); break;
     case 'f': case 'F': setFollow(ui.follow.getAttribute('aria-pressed') !== 'true'); break;
+    case 'v': case 'V': video.setOpen(!video.open); break;
     case '?': openHelp(); break;
     default: handled = false;
   }
@@ -1416,6 +1445,7 @@ function scrollIntoView(mbb: MasterBarBounds) {
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function update() {
+  video.tick(performance.now());
   requestAnimationFrame(update);
   updateMeter(ui.meterInput, transport.iLvl);
   updateMeter(ui.meterOutput, transport.oLvl);

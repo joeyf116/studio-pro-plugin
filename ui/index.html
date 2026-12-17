@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <!-- YouTube's embedded player needs the page origin as referrer. -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>StudioProTab</title>
     <link rel="icon" href="data:," />
     <script>
@@ -37,6 +39,10 @@
         <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
         <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
         <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M16 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M16.5 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
+        <symbol id="i-dock" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M14 5v14" fill="none" stroke="currentColor" stroke-width="2" /><path d="M16.5 9h2M16.5 12h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
         <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="12" cy="17" r="1.2" fill="currentColor" /></symbol>
       </defs>
     </svg>
@@ -80,6 +86,9 @@
 
       <span class="spacer"></span>
 
+      <button id="video-toggle" class="icon-btn toggle labeled" type="button" aria-pressed="false" aria-controls="video-panel" aria-keyshortcuts="V" title="Show or hide the video (V)">
+        <svg aria-hidden="true"><use href="#i-video" /></svg><span>Video</span>
+      </button>
       <button id="help" class="icon-btn" type="button" aria-keyshortcuts="?" aria-haspopup="dialog" title="Keyboard shortcuts (?)">
         <svg aria-hidden="true"><use href="#i-help" /></svg><span class="sr-only">Keyboard shortcuts</span>
       </button>
@@ -255,6 +264,40 @@
       </div>
     </div>
 
+    <!-- Floating, resizable video that follows the tab (YouTube IFrame Player API). -->
+    <section id="video-panel" class="video-panel" aria-label="Video" hidden>
+      <header id="video-head" class="video-head" title="Drag to move">
+        <svg class="grip" aria-hidden="true"><use href="#i-video" /></svg>
+        <span id="video-title" class="video-title">Video</span>
+        <button id="video-dock" class="icon-btn small toggle" type="button" aria-pressed="false" title="Dock the video beside the tab"><svg aria-hidden="true"><use href="#i-dock" /></svg><span class="sr-only">Dock beside the tab</span></button>
+        <button id="video-change" class="icon-btn small" type="button" title="Use another video"><svg aria-hidden="true"><use href="#i-link" /></svg><span class="sr-only">Use another video</span></button>
+        <button id="video-close" class="icon-btn small" type="button" title="Hide the video (V)"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Hide the video</span></button>
+      </header>
+      <div class="video-body">
+        <div id="video-holder" class="video-holder"></div>
+        <form id="video-form" class="video-form">
+          <label for="video-url">Play a YouTube video along with the tab</label>
+          <div class="video-url-row">
+            <input id="video-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link" />
+            <button class="primary" type="submit">Load</button>
+          </div>
+          <p class="muted small">It follows play, pause, speed and loops. Press <b>Synced</b> to line it up.</p>
+        </form>
+        <p id="video-error" class="video-error" role="alert" hidden></p>
+      </div>
+      <footer id="video-foot" class="video-foot">
+        <button id="video-link" class="icon-btn toggle labeled small" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#i-link" /></svg><span>Synced</span></button>
+        <span class="offset" role="group" aria-label="Video offset">
+          <button id="video-earlier" class="icon-btn small" type="button" title="Nudge the video back 0.05 s">&minus;</button>
+          <output id="video-offset" title="Where bar 1 of the tab is in the video">0.00 s</output>
+          <button id="video-later" class="icon-btn small" type="button" title="Nudge the video forward 0.05 s">+</button>
+        </span>
+        <button id="video-sound" class="icon-btn toggle small labeled" type="button" aria-pressed="false" title="The video's own sound plays through Windows' default output, not the audio interface"><svg aria-hidden="true"><use href="#i-sound" /></svg><span>Muted</span></button>
+        <button id="video-remove" class="icon-btn small" type="button" title="Remove the video from this song"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Remove the video</span></button>
+      </footer>
+      <div id="video-resize" class="video-resize" title="Drag to resize" aria-hidden="true"></div>
+    </section>
+
     <dialog id="help-dialog" aria-labelledby="help-title">
       <div class="dialog-head">
         <h2 id="help-title">Keyboard shortcuts</h2>
@@ -269,6 +312,7 @@
         <dt><kbd>Esc</kbd></dt><dd>Clear the loop</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
         <dt><kbd>F</kbd></dt><dd>Scroll with the cursor on / off</dd>
+        <dt><kbd>V</kbd></dt><dd>Show / hide the video</dd>
         <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Open a file</dd>
         <dt><kbd>?</kbd></dt><dd>Show this list</dd>
       </dl>

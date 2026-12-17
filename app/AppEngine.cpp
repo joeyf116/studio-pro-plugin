@@ -124,6 +124,8 @@ void AppEngine::restoreSettings()
         v.synthGain = s.synthGain;
         v.synthMute = s.synthMute;
         v.trackMix = s.trackMix;
+        v.youtubeId = s.youtubeId;
+        v.videoOffset = s.videoOffset;
         tab->setViewSettings (v);
     }
 
