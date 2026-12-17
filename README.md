@@ -35,9 +35,11 @@ Studio Pro ──playhead (ppq, bpm, time sig)──▶ PluginProcessor (audio t
                                    file dialogs, state ◀── events ────────┘
 ```
 
-* `Source/PluginProcessor.*` is an audio pass-through effect. It reads the host playhead in `processBlock` and keeps the score bytes and view settings in the plugin state.
-* `Source/PracticePlayer.*` is the built-in practice transport. It plays a backing track through a pitch-preserving time-stretcher, wraps around the loop, and runs a clock even without audio. It's controlled from the UI through the `practice` event.
-* `Source/PluginEditor.*` hosts the web UI in a `juce::WebBrowserComponent` (WebView2 on Windows). It serves the UI from an embedded zip and bridges events in both directions: `session` and `transport` go to the page; `uiReady`, `openFile`, `viewSettings` and `saveMidi` come back.
+* `core/PluginProcessor.*` is an audio pass-through effect. It reads the host playhead in `processBlock` and keeps the score bytes and view settings in the plugin state.
+* `core/PracticePlayer.*` is the built-in practice transport. It plays a backing track through a pitch-preserving time-stretcher, wraps around the loop, and runs a clock even without audio. It's controlled from the UI through the `practice` event.
+* `core/PluginEditor.*` hosts the web UI in a `juce::WebBrowserComponent` (WebView2 on Windows). It serves the UI from an embedded zip and bridges events in both directions: `session` and `transport` go to the page; `uiReady`, `openFile`, `viewSettings` and `saveMidi` come back.
+* `plugin/PluginEntry.cpp` is the VST3 entry point. Everything in `core/` and `ui/` is shared with the practice app.
+* `app/` is the standalone practice app (see below).
 * `ui/src/main.ts` renders the score with alphaTab and builds a tick lookup in playback order (repeats expanded). It maps the host position to a tick as `(ppq − startOffset) × 960`, then draws the cursor between the current beat and the next one. Between host updates it extrapolates from the tempo, so the cursor moves smoothly.
 
 ## Building on Windows
@@ -72,6 +74,36 @@ Studio Pro open **Plug-in Manager** and rescan.
 
 There's also a `StudioProTab_Standalone` target for quick UI checks. It has no
 playhead, so the cursor won't move.
+
+## Standalone practice app
+
+`StudioProTab Practice` is a Windows app that runs the same tab UI and practice
+player without a DAW, and plays your guitar live through a VST3 amp sim such as
+Neural DSP Archetype: Nolly.
+
+```
+audio input (e.g. FLOW 8 input 6R, ASIO) -> amp sim (VST3) -> practice player + tab -> outputs
+```
+
+Build it (same prerequisites as the plugin):
+
+```powershell
+cmake --build build --config Release --target StudioProTabPractice
+```
+
+The app is `build\StudioProTabPractice_artefacts\Release\StudioProTab Practice.exe`.
+ASIO is switched on; JUCE ships the ASIO headers, so no extra SDK download is needed.
+
+First run:
+
+1. **Audio > Audio setup...**: pick **ASIO** and the FLOW 8 driver, switch on only
+   the guitar input (6R), choose the output pair, and set a small buffer (128 samples at 48 kHz is a good start).
+2. **Amp > Choose amp plug-in...**: pick the amp's `.vst3` in
+   `C:\Program Files\Common Files\VST3`. Its window opens; **Amp > Show amp** brings it back.
+3. Open a Guitar Pro file and a backing track in the tab UI. The app always uses the built-in practice player (Play/Stop, Speed %, loops).
+
+The app remembers the audio device, the amp plug-in and its settings, and the
+song, loops and speed between runs (`%APPDATA%\StudioProTab\StudioProTab Practice.settings`).
 
 ## Using it in Studio Pro
 

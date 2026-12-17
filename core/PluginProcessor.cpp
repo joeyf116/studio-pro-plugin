@@ -228,8 +228,3 @@ juce::AudioProcessorEditor* StudioProTabProcessor::createEditor()
 {
     return new StudioProTabEditor (*this);
 }
-
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new StudioProTabProcessor();
-}

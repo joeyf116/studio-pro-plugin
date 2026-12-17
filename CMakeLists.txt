@@ -72,7 +72,31 @@ juce_add_binary_data(StudioProTabAssets SOURCES "${UI_ZIP}")
 add_dependencies(StudioProTabAssets StudioProTabUI)
 
 # ---------------------------------------------------------------------------
-# Plugin
+# Shared core: processor, practice player and the WebView tab UI. An INTERFACE
+# library, so each target compiles these sources with its own JUCE modules.
+# ---------------------------------------------------------------------------
+add_library(StudioProTabCore INTERFACE)
+
+target_sources(StudioProTabCore INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/PluginProcessor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/PluginEditor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/PracticePlayer.cpp")
+
+target_include_directories(StudioProTabCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/core")
+
+target_compile_definitions(StudioProTabCore INTERFACE
+    JUCE_USE_CURL=0
+    JUCE_USE_MP3AUDIOFORMAT=1
+    JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
+
+target_link_libraries(StudioProTabCore INTERFACE
+    StudioProTabAssets
+    signalsmith-stretch
+    juce::juce_audio_utils
+    juce::juce_gui_extra)
+
+# ---------------------------------------------------------------------------
+# VST3 plugin (for Studio Pro)
 # ---------------------------------------------------------------------------
 juce_add_plugin(StudioProTab
     COMPANY_NAME                 "StudioProTab"
@@ -90,23 +114,45 @@ juce_add_plugin(StudioProTab
     NEEDS_WEBVIEW2               TRUE
     VST3_CATEGORIES              Fx Tools)
 
-target_sources(StudioProTab PRIVATE
-    Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp
-    Source/PracticePlayer.cpp)
+target_sources(StudioProTab PRIVATE plugin/PluginEntry.cpp)
 
 target_compile_definitions(StudioProTab PUBLIC
-    JUCE_USE_CURL=0
-    JUCE_USE_MP3AUDIOFORMAT=1
-    JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(StudioProTab
     PRIVATE
-        StudioProTabAssets
-        signalsmith-stretch
-        juce::juce_audio_utils
-        juce::juce_gui_extra
+        StudioProTabCore
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
+# Standalone practice app: hosts a VST3 amp sim (e.g. Archetype) on the live
+# guitar input over ASIO, in front of the same tab UI and practice player.
+# ---------------------------------------------------------------------------
+juce_add_gui_app(StudioProTabPractice
+    PRODUCT_NAME          "StudioProTab Practice"
+    COMPANY_NAME          "StudioProTab"
+    NEEDS_WEB_BROWSER     TRUE
+    NEEDS_WEBVIEW2        TRUE)
+
+target_sources(StudioProTabPractice PRIVATE
+    app/Main.cpp
+    app/AppEngine.cpp
+    app/MainComponent.cpp)
+
+target_compile_definitions(StudioProTabPractice PRIVATE
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:StudioProTabPractice,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:StudioProTabPractice,JUCE_VERSION>"
+    JUCE_PLUGINHOST_VST3=1
+    $<$<PLATFORM_ID:Windows>:JUCE_ASIO=1>
+    JUCE_WEB_BROWSER=1)
+
+target_link_libraries(StudioProTabPractice
+    PRIVATE
+        StudioProTabCore
+        juce::juce_audio_processors
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
