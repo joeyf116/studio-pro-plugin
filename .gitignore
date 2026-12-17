@@ -1,0 +1,8 @@
+build/
+out/
+.vs/
+.vscode/
+*.user
+ui/node_modules/
+ui/dist/
+ui/public/font/

@@ -1,0 +1,18 @@
+{
+  "name": "studioprotab-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "copy-fonts": "node scripts/copy-fonts.mjs",
+    "dev": "npm run copy-fonts && vite",
+    "build": "npm run copy-fonts && tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "1.9.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}

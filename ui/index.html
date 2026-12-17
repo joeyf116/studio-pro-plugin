@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudioProTab</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header id="toolbar">
+      <button id="open" type="button">Open&hellip;</button>
+      <span id="file-name" class="muted">No file loaded</span>
+
+      <label>Track
+        <select id="track"></select>
+      </label>
+
+      <label title="The Studio Pro bar where bar 1 of the tab starts">Starts at bar
+        <input id="start-bar" type="number" step="1" value="1" />
+      </label>
+
+      <label>View
+        <select id="stave">
+          <option value="default">As in file</option>
+          <option value="tab">Tab only</option>
+          <option value="scoretab">Notation + tab</option>
+          <option value="score">Notation only</option>
+        </select>
+      </label>
+
+      <label>Zoom
+        <select id="zoom">
+          <option value="0.6">60%</option>
+          <option value="0.8">80%</option>
+          <option value="1" selected>100%</option>
+          <option value="1.25">125%</option>
+          <option value="1.5">150%</option>
+          <option value="2">200%</option>
+        </select>
+      </label>
+
+      <label class="check"><input id="follow" type="checkbox" checked /> Follow</label>
+
+      <button id="export-midi" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI</button>
+
+      <span class="spacer"></span>
+      <span id="status" class="muted">Waiting for Studio Pro&hellip;</span>
+    </header>
+
+    <main id="viewport">
+      <div id="score-wrap">
+        <div id="bar-highlight" hidden></div>
+        <div id="cursor" hidden></div>
+        <div id="alphatab"></div>
+      </div>
+      <div id="empty">
+        <p>Open a Guitar Pro file (.gp, .gpx, .gp5, .gp4, .gp3) to get started.</p>
+        <p class="muted">The tab follows Studio Pro&rsquo;s playhead. Set &ldquo;Starts at bar&rdquo; to the bar where the song begins in your arrangement.</p>
+      </div>
+    </main>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,247 @@
+#include "PluginEditor.h"
+#include "BinaryData.h"
+
+namespace
+{
+    juce::ZipFile* getUiZip()
+    {
+        static juce::MemoryInputStream stream (BinaryData::ui_zip, (size_t) BinaryData::ui_zipSize, false);
+        static juce::ZipFile zip (stream);
+        return &zip;
+    }
+
+    juce::String getMimeType (const juce::String& path)
+    {
+        static const std::unordered_map<juce::String, const char*> mimeTypes {
+            { "html",  "text/html; charset=utf-8" },
+            { "htm",   "text/html; charset=utf-8" },
+            { "js",    "text/javascript; charset=utf-8" },
+            { "mjs",   "text/javascript; charset=utf-8" },
+            { "css",   "text/css; charset=utf-8" },
+            { "json",  "application/json; charset=utf-8" },
+            { "map",   "application/json; charset=utf-8" },
+            { "svg",   "image/svg+xml; charset=utf-8" },
+            { "png",   "image/png" },
+            { "ico",   "image/vnd.microsoft.icon" },
+            { "woff",  "font/woff" },
+            { "woff2", "font/woff2" },
+            { "otf",   "font/otf" },
+            { "ttf",   "font/ttf" },
+            { "eot",   "application/vnd.ms-fontobject" },
+            { "sf2",   "application/octet-stream" },
+            { "sf3",   "application/octet-stream" },
+        };
+
+        const auto ext = path.fromLastOccurrenceOf (".", false, false).toLowerCase();
+
+        if (const auto it = mimeTypes.find (ext); it != mimeTypes.end())
+            return it->second;
+
+        return "application/octet-stream";
+    }
+
+    juce::File getWebViewDataFolder()
+    {
+        // WebView2 needs a writable folder; the DAW's install folder usually isn't.
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                   .getChildFile ("StudioProTab")
+                   .getChildFile ("WebView2");
+    }
+}
+
+//==============================================================================
+StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
+    : AudioProcessorEditor (&p),
+      processor (p),
+      webView (juce::WebBrowserComponent::Options{}
+                   .withBackend (juce::WebBrowserComponent::Options::Backend::webview2)
+                   .withWinWebView2Options (juce::WebBrowserComponent::Options::WinWebView2{}
+                                                .withUserDataFolder (getWebViewDataFolder()))
+                   .withNativeIntegrationEnabled()
+                   .withKeepPageLoadedWhenBrowserIsHidden()
+                   .withResourceProvider ([this] (const auto& url) { return getResource (url); })
+                   .withEventListener ("uiReady", [this] (const juce::var&)
+                   {
+                       uiReady = true;
+                       sendSession();
+                   })
+                   .withEventListener ("openFile", [this] (const juce::var&) { openFile(); })
+                   .withEventListener ("viewSettings", [this] (const juce::var& v)
+                   {
+                       processor.setViewSettings ((int) v.getProperty ("startBar", 1),
+                                                  (int) v.getProperty ("trackIndex", 0),
+                                                  (double) v.getProperty ("zoom", 1.0),
+                                                  v.getProperty ("staveProfile", "default").toString());
+                   })
+                   .withEventListener ("saveMidi", [this] (const juce::var& v)
+                   {
+                       saveMidi (v.getProperty ("name", "song.mid").toString(),
+                                 v.getProperty ("data", {}).toString());
+                   }))
+{
+    lastSessionGeneration = processor.getSessionGeneration();
+
+    addAndMakeVisible (webView);
+    webView.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
+
+    setResizable (true, true);
+    setResizeLimits (480, 320, 4000, 3000);
+    setSize (1100, 700);
+
+    startTimerHz (30);
+}
+
+StudioProTabEditor::~StudioProTabEditor()
+{
+    stopTimer();
+}
+
+void StudioProTabEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colour (0xff1e1f22));
+}
+
+void StudioProTabEditor::resized()
+{
+    webView.setBounds (getLocalBounds());
+}
+
+//==============================================================================
+void StudioProTabEditor::timerCallback()
+{
+    if (! uiReady)
+        return;
+
+    // The host may restore state (e.g. undo, preset load) while we are open.
+    if (const auto gen = processor.getSessionGeneration(); gen != lastSessionGeneration)
+    {
+        lastSessionGeneration = gen;
+        sendSession();
+    }
+
+    const auto t = processor.getTransport();
+
+    auto* obj = new juce::DynamicObject();
+    obj->setProperty ("ppq", t.ppq);
+    obj->setProperty ("bpm", t.bpm);
+    obj->setProperty ("num", t.timeSigNumerator);
+    obj->setProperty ("den", t.timeSigDenominator);
+    obj->setProperty ("playing", t.isPlaying);
+    obj->setProperty ("valid", t.isValid);
+
+    webView.emitEventIfBrowserIsVisible ("transport", juce::var (obj));
+}
+
+void StudioProTabEditor::sendSession()
+{
+    const auto s = processor.getSession();
+
+    auto* obj = new juce::DynamicObject();
+    obj->setProperty ("name", s.scoreName);
+    // Standard base64 (MemoryBlock::toBase64Encoding uses a JUCE-specific format).
+    obj->setProperty ("data", s.scoreData.getSize() > 0 ? juce::Base64::toBase64 (s.scoreData.getData(), s.scoreData.getSize())
+                                                        : juce::String());
+    obj->setProperty ("startBar", s.startBar);
+    obj->setProperty ("trackIndex", s.trackIndex);
+    obj->setProperty ("zoom", s.zoom);
+    obj->setProperty ("staveProfile", s.staveProfile);
+
+    webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
+}
+
+void StudioProTabEditor::openFile()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Open a Guitar Pro file",
+                                                   juce::File{},
+                                                   "*.gp;*.gpx;*.gp5;*.gp4;*.gp3;*.musicxml;*.mxl;*.xml");
+
+    const auto chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+
+    chooser->launchAsync (chooserFlags, [safeThis = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        const auto file = fc.getResult();
+
+        if (! file.existsAsFile())
+            return;
+
+        juce::MemoryBlock data;
+
+        if (! file.loadFileAsData (data))
+            return;
+
+        safeThis->processor.setScore (std::move (data), file.getFileName());
+        safeThis->sendSession();
+    });
+}
+
+void StudioProTabEditor::saveMidi (const juce::String& suggestedName, const juce::String& base64Data)
+{
+    auto data = std::make_shared<juce::MemoryBlock>();
+
+    {
+        juce::MemoryOutputStream out (*data, false);
+
+        if (! juce::Base64::convertFromBase64 (out, base64Data))
+            return;
+    }
+
+    if (data->getSize() == 0)
+        return;
+
+    const auto start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                           .getChildFile (juce::File::createLegalFileName (suggestedName));
+
+    chooser = std::make_unique<juce::FileChooser> ("Export MIDI", start, "*.mid");
+
+    const auto chooserFlags = juce::FileBrowserComponent::saveMode
+                     | juce::FileBrowserComponent::canSelectFiles
+                     | juce::FileBrowserComponent::warnAboutOverwriting;
+
+    chooser->launchAsync (chooserFlags, [data] (const juce::FileChooser& fc)
+    {
+        auto file = fc.getResult();
+
+        if (file == juce::File{})
+            return;
+
+        if (! file.hasFileExtension ("mid;midi"))
+            file = file.withFileExtension ("mid");
+
+        file.replaceWithData (data->getData(), data->getSize());
+    });
+}
+
+//==============================================================================
+std::optional<juce::WebBrowserComponent::Resource> StudioProTabEditor::getResource (const juce::String& url)
+{
+    auto path = url.fromFirstOccurrenceOf ("/", false, false).upToFirstOccurrenceOf ("?", false, false);
+
+    if (path.isEmpty())
+        path = "index.html";
+
+    static juce::CriticalSection zipLock;
+    const juce::ScopedLock sl (zipLock);
+
+    auto* zip = getUiZip();
+
+    if (auto* entry = zip->getEntry (path))
+    {
+        std::unique_ptr<juce::InputStream> in (zip->createStreamForEntry (*entry));
+
+        if (in == nullptr)
+            return std::nullopt;
+
+        juce::MemoryBlock block;
+        in->readIntoMemoryBlock (block);
+
+        std::vector<std::byte> bytes (block.getSize());
+        std::memcpy (bytes.data(), block.getData(), block.getSize());
+
+        return juce::WebBrowserComponent::Resource { std::move (bytes), getMimeType (path) };
+    }
+
+    return std::nullopt;
+}

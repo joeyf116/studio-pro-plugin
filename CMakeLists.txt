@@ -1,0 +1,100 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(StudioProTab VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# ---------------------------------------------------------------------------
+# JUCE (fetched at configure time). Set JUCE_DIR_OVERRIDE to use a local copy.
+# ---------------------------------------------------------------------------
+set(JUCE_DIR_OVERRIDE "" CACHE PATH "Optional path to a local JUCE checkout")
+
+if(JUCE_DIR_OVERRIDE)
+    add_subdirectory("${JUCE_DIR_OVERRIDE}" JUCE)
+else()
+    include(FetchContent)
+    FetchContent_Declare(JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG        9.0.7
+        GIT_SHALLOW    TRUE)
+    FetchContent_MakeAvailable(JUCE)
+endif()
+
+# ---------------------------------------------------------------------------
+# Web UI (alphaTab). Built with npm, zipped, and embedded as binary data.
+# ---------------------------------------------------------------------------
+set(UI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ui")
+set(UI_ZIP "${CMAKE_CURRENT_BINARY_DIR}/ui.zip")
+
+find_program(NPM_EXECUTABLE NAMES npm.cmd npm REQUIRED)
+
+if(WIN32)
+    # npm is a .cmd script; run it through cmd so the remaining build steps still run.
+    set(NPM_COMMAND cmd /c "${NPM_EXECUTABLE}")
+else()
+    set(NPM_COMMAND "${NPM_EXECUTABLE}")
+endif()
+
+file(GLOB_RECURSE UI_SOURCES CONFIGURE_DEPENDS
+    "${UI_DIR}/src/*"
+    "${UI_DIR}/scripts/*"
+    "${UI_DIR}/index.html"
+    "${UI_DIR}/package.json"
+    "${UI_DIR}/vite.config.ts"
+    "${UI_DIR}/tsconfig.json")
+
+add_custom_command(
+    OUTPUT "${UI_ZIP}"
+    COMMAND ${NPM_COMMAND} install --no-audit --no-fund
+    COMMAND ${NPM_COMMAND} run build
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${UI_ZIP}"
+    COMMAND "${CMAKE_COMMAND}" -E chdir "${UI_DIR}/dist"
+            "${CMAKE_COMMAND}" -E tar cf "${UI_ZIP}" --format=zip index.html assets font
+    WORKING_DIRECTORY "${UI_DIR}"
+    DEPENDS ${UI_SOURCES}
+    COMMENT "Building alphaTab web UI"
+    VERBATIM)
+
+add_custom_target(StudioProTabUI DEPENDS "${UI_ZIP}")
+
+juce_add_binary_data(StudioProTabAssets SOURCES "${UI_ZIP}")
+add_dependencies(StudioProTabAssets StudioProTabUI)
+
+# ---------------------------------------------------------------------------
+# Plugin
+# ---------------------------------------------------------------------------
+juce_add_plugin(StudioProTab
+    COMPANY_NAME                 "StudioProTab"
+    PLUGIN_MANUFACTURER_CODE     Sptb
+    PLUGIN_CODE                  SpTb
+    FORMATS                      VST3 Standalone
+    PRODUCT_NAME                 "StudioProTab"
+    IS_SYNTH                     FALSE
+    NEEDS_MIDI_INPUT             FALSE
+    NEEDS_MIDI_OUTPUT            FALSE
+    IS_MIDI_EFFECT               FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS  TRUE
+    COPY_PLUGIN_AFTER_BUILD      FALSE
+    NEEDS_WEB_BROWSER            TRUE
+    NEEDS_WEBVIEW2               TRUE
+    VST3_CATEGORIES              Fx Tools)
+
+target_sources(StudioProTab PRIVATE
+    Source/PluginProcessor.cpp
+    Source/PluginEditor.cpp)
+
+target_compile_definitions(StudioProTab PUBLIC
+    JUCE_USE_CURL=0
+    JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+
+target_link_libraries(StudioProTab
+    PRIVATE
+        StudioProTabAssets
+        juce::juce_audio_utils
+        juce::juce_gui_extra
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
