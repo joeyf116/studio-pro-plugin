@@ -101,6 +101,11 @@ public:
         open editor can push the restored score to the web view. */
     int getSessionGeneration() const noexcept { return sessionGeneration.load(); }
 
+    /** Set by the standalone practice app: there is no host transport, so the
+        UI hides the Studio Pro-only controls and always uses the practice player. */
+    void setRunningInApp (bool shouldBeInApp) noexcept { runningInApp = shouldBeInApp; }
+    bool isRunningInApp() const noexcept              { return runningInApp.load(); }
+
 private:
     std::atomic<double> ppq { 0.0 }, bpm { 120.0 };
     std::atomic<int> timeSigNumerator { 4 }, timeSigDenominator { 4 };
@@ -112,6 +117,7 @@ private:
     mutable juce::CriticalSection sessionLock;
     Session session;
     std::atomic<int> sessionGeneration { 0 };
+    std::atomic<bool> runningInApp { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StudioProTabProcessor)
 };

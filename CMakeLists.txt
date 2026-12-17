@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(StudioProTab VERSION 0.1.0 LANGUAGES C CXX)
+project(StudioProTab VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -112,7 +112,8 @@ juce_add_plugin(StudioProTab
     COPY_PLUGIN_AFTER_BUILD      FALSE
     NEEDS_WEB_BROWSER            TRUE
     NEEDS_WEBVIEW2               TRUE
-    VST3_CATEGORIES              Fx Tools)
+    VST3_CATEGORIES              Fx Tools
+    ICON_BIG                     "${CMAKE_CURRENT_SOURCE_DIR}/branding/icon-1024.png")
 
 target_sources(StudioProTab PRIVATE plugin/PluginEntry.cpp)
 
@@ -134,6 +135,7 @@ target_link_libraries(StudioProTab
 juce_add_gui_app(StudioProTabPractice
     PRODUCT_NAME          "StudioProTab Practice"
     COMPANY_NAME          "StudioProTab"
+    ICON_BIG              "${CMAKE_CURRENT_SOURCE_DIR}/branding/icon-1024.png"
     NEEDS_WEB_BROWSER     TRUE
     NEEDS_WEBVIEW2        TRUE)
 

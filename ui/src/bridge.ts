@@ -44,6 +44,8 @@ export interface Session {
   audioOffset?: number;
   speed?: number;
   volume?: number;
+  /** True in the standalone practice app (no host transport: always the practice player). */
+  app?: boolean;
 }
 
 interface JuceBackend {

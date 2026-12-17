@@ -47,6 +47,7 @@ AppEngine::AppEngine()
 
     auto tabProcessor = std::make_unique<StudioProTabProcessor>();
     tab = tabProcessor.get();
+    tab->setRunningInApp (true);
     tabNode = graph.addNode (std::move (tabProcessor));
 
     settings = openSettingsFile();

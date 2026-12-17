@@ -114,7 +114,7 @@ StudioProTabEditor::~StudioProTabEditor()
 
 void StudioProTabEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff1e1f22));
+    g.fillAll (juce::Colour (0xff141417));
 }
 
 void StudioProTabEditor::resized()
@@ -179,6 +179,7 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("audioOffset", s.audioOffset);
     obj->setProperty ("speed", s.speed);
     obj->setProperty ("volume", s.volume);
+    obj->setProperty ("app", processor.isRunningInApp());
 
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
 }

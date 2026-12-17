@@ -210,7 +210,9 @@ bridge.onSession((s: Session) => {
   view.staveProfile = s.staveProfile || 'default';
   view.loopFromBar = s.loopFromBar ?? 0;
   view.loopToBar = s.loopToBar ?? 0;
-  view.mode = s.mode === 'practice' ? 'practice' : 'host';
+  document.body.classList.toggle('app', !!s.app);
+  if (s.app) document.title = 'StudioProTab Practice';
+  view.mode = s.app || s.mode === 'practice' ? 'practice' : 'host';
   view.audioOffset = s.audioOffset ?? 0;
   view.speed = s.speed || 1;
   view.volume = s.volume ?? 1;

@@ -29,7 +29,7 @@ class MainComponent::AmpWindow final : public juce::DocumentWindow
 {
 public:
     explicit AmpWindow (juce::AudioPluginInstance& amp)
-        : DocumentWindow (amp.getName(),
+        : DocumentWindow ("StudioProTab Practice - " + amp.getName(),
                           juce::LookAndFeel::getDefaultLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId),
                           juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton)
     {

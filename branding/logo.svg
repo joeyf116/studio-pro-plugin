@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Riffshed mark: a guitar pick carrying three tab lines and the play cursor. -->
+  <defs>
+    <linearGradient id="pick" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb43d"/>
+      <stop offset="1" stop-color="#ff7a1a"/>
+    </linearGradient>
+    <clipPath id="pickClip">
+      <path d="M128 242C104 220 22 146 16 88 11 42 60 16 128 16s117 26 112 72c-6 58-88 132-112 154z"/>
+    </clipPath>
+  </defs>
+  <path d="M128 242C104 220 22 146 16 88 11 42 60 16 128 16s117 26 112 72c-6 58-88 132-112 154z" fill="url(#pick)"/>
+  <g clip-path="url(#pickClip)" stroke="#1b1a1f" stroke-width="10" stroke-linecap="round">
+    <line x1="0" y1="72" x2="256" y2="72"/>
+    <line x1="0" y1="110" x2="256" y2="110"/>
+    <line x1="0" y1="148" x2="256" y2="148"/>
+  </g>
+  <rect x="140" y="44" width="16" height="140" rx="8" fill="#fff8ec"/>
+</svg>

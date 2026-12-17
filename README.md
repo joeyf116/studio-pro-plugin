@@ -1,5 +1,12 @@
 # StudioProTab
 
+<img src="branding/logo.svg" alt="StudioProTab" width="96">
+
+[![Build](https://github.com/joeyf116/studio-pro-plugin/actions/workflows/build.yml/badge.svg)](https://github.com/joeyf116/studio-pro-plugin/actions/workflows/build.yml)
+
+**Download:** the [latest release](https://github.com/joeyf116/studio-pro-plugin/releases/latest) has the VST3 plugin and the
+StudioProTab Practice app for Windows (x64) and Linux (x64). Every push also builds both on GitHub Actions.
+
 A VST3 plugin for **Fender Studio Pro 8** (formerly Studio One) that opens a
 Guitar Pro file and scrolls the tab along with Studio Pro's playhead, so you
 can practice songs without leaving the DAW.
