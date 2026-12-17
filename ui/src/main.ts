@@ -132,8 +132,11 @@ let errorText = '';
 const api = new alphaTab.AlphaTabApi(ui.alphaTab, {
   core: {
     fontDirectory: new URL('./font/', document.baseURI).href,
-    useWorkers: false,
-    enableLazyLoading: false,
+    // Layout and drawing run in a web worker, so the page (cursor, transport,
+    // meters) never stalls while a long score renders; only the systems that
+    // are on screen are put into the page.
+    useWorkers: true,
+    enableLazyLoading: true,
   },
   display: {
     layoutMode: alphaTab.LayoutMode.Page,
@@ -151,9 +154,11 @@ api.scoreLoaded.on((s) => {
   score = s;
   lastBeat = null;
 
-  // Tick lookup in playback order (repeats expanded), same timeline as MIDI export.
+  // One MIDI pass gives both the tick lookup (playback order, repeats expanded)
+  // for the cursor and the standard MIDI file the built-in synth plays.
   const midi = new alphaTab.midi.MidiFile();
-  const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi));
+  midi.format = alphaTab.midi.MidiFileFormat.MultiTrack;
+  const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi, true));
   generator.generate();
   tickLookup = generator.tickLookup;
   tempoMap = buildTempoMap(tickLookup);
@@ -165,7 +170,7 @@ api.scoreLoaded.on((s) => {
   }
   buildTrackList();
   buildStrip();
-  loadSynth(s);
+  loadSynth(midi);
   ui.exportMidi.disabled = false;
   ui.empty.hidden = true;
 });
@@ -200,7 +205,8 @@ function onRenderFailed(message: string) {
     recoveryStep = 1;
     resetAllForcedBeams(track);
     renderNote = 'Simplified beaming in this part so it could be drawn';
-    api.render();
+    // renderScore, not render(): the score has changed and the worker has its own copy.
+    api.renderScore(score, [view.trackIndex]);
     return;
   }
   if (score && recoveryStep === 1) {
@@ -208,7 +214,7 @@ function onRenderFailed(message: string) {
     api.settings.notation.rhythmMode = alphaTab.TabRhythmMode.Hidden;
     api.updateSettings();
     renderNote = 'Rhythm marks hidden for this part because it could not be drawn';
-    api.render();
+    api.renderScore(score, [view.trackIndex]);
     return;
   }
   renderNote = `Part could not be fully drawn (${message})`;
@@ -648,14 +654,11 @@ function sendTrackMix() {
 }
 
 /** Send the tab's MIDI to the built-in synth (standard MIDI, same timeline as the cursor). */
-function loadSynth(s: alphaTab.model.Score | null) {
-  if (!s) {
+function loadSynth(midi: alphaTab.midi.MidiFile | null) {
+  if (!midi) {
     bridge.practice({ cmd: 'synthLoad', data: '' });
     return;
   }
-  const midi = new alphaTab.midi.MidiFile();
-  midi.format = alphaTab.midi.MidiFileFormat.MultiTrack;
-  new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi, true)).generate();
   bridge.practice({ cmd: 'synthLoad', data: bytesToBase64(midi.toBinary()) });
   sendTrackMix();
 }
@@ -1179,7 +1182,8 @@ function currentBarIndex(): number {
 function stepBar(dir: number) {
   const bars = tickLookup?.masterBars;
   if (!bars?.length) return;
-  const tick = currentTick();
+  // A few ticks of slack: a seek to a bar start can land a hair before it after the ms round trip.
+  const tick = currentTick() + 2;
   let i = playbackBarAt(tick);
   if (dir < 0 && i >= 0 && tick - bars[i].start > TICKS_PER_QUARTER / 4) dir = 0;
   i = Math.min(bars.length - 1, Math.max(0, i + dir));
@@ -1241,7 +1245,22 @@ function buildStrip() {
   ui.stripBars.replaceChildren(...segs);
   ui.stripSections.replaceChildren(...marks);
   ui.strip.classList.toggle('has-sections', marks.length > 0);
+  layoutSectionLabels();
 }
+
+/** Hide section names that would overlap the one before them. */
+function layoutSectionLabels() {
+  const width = ui.strip.clientWidth;
+  let free = -Infinity;
+  for (const label of ui.stripSections.children as HTMLCollectionOf<HTMLElement>) {
+    const left = (parseFloat(label.style.left) / 100) * width;
+    label.style.visibility = '';
+    const fits = left >= free;
+    label.style.visibility = fits ? '' : 'hidden';
+    if (fits) free = left + Math.min(label.scrollWidth, 120) + 6;
+  }
+}
+new ResizeObserver(() => layoutSectionLabels()).observe(ui.strip);
 
 function stripFraction(tick: number) {
   return stripTotalMs > 0 ? Math.min(1, Math.max(0, msAtTick(Math.max(0, tick)) / stripTotalMs)) : 0;
