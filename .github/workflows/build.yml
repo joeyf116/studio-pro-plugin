@@ -6,6 +6,8 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -89,7 +91,7 @@ jobs:
 
   release:
     name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release'
     needs: [windows, linux]
     runs-on: ubuntu-24.04
     permissions:
@@ -100,11 +102,16 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Publish the release
+      - name: Attach the downloads to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "StudioProTab $GITHUB_REF_NAME" \
-            --generate-notes
+          # A release published on GitHub gets the builds attached; pushing a
+          # v* tag without a release creates one.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "StudioProTab $TAG" --generate-notes
+          fi
