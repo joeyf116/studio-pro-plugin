@@ -43,12 +43,45 @@
 
       <button id="export-midi" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI</button>
 
+      <div class="break"></div>
+
+      <label title="What moves the cursor: Studio Pro's playhead, or the built-in practice player">Follow
+        <select id="mode">
+          <option value="host">Studio Pro</option>
+          <option value="practice">Practice player</option>
+        </select>
+      </label>
+
+      <span id="practice-controls" class="group" hidden>
+        <button id="p-play" type="button" title="Play (Space)">&#9654; Play</button>
+        <button id="p-stop" type="button" title="Stop and go back to where you started">&#9632; Stop</button>
+        <label title="Playback speed; pitch stays the same">Speed
+          <input id="p-speed" type="range" min="25" max="150" step="5" value="100" />
+          <span id="p-speed-label">100%</span>
+        </label>
+        <button id="p-backing" type="button" title="Load the song audio (mp3, wav, flac, ogg)">Backing track&hellip;</button>
+        <span id="p-backing-name" class="muted">none</span>
+        <button id="p-backing-clear" type="button" hidden title="Remove backing track">&times;</button>
+        <label title="Seconds into the backing track where bar 1 of the tab starts">Bar 1 at
+          <input id="p-offset" type="number" step="0.01" value="0" /> s
+        </label>
+        <label title="Backing track volume">Vol
+          <input id="p-volume" type="range" min="0" max="150" step="5" value="100" />
+        </label>
+      </span>
+
+      <div class="break"></div>
+
+      <span id="loop-info" class="muted">Loop: click a bar, then Shift+click another to mark a practice loop</span>
+      <button id="loop-clear" type="button" hidden>Clear loop</button>
+
       <span class="spacer"></span>
       <span id="status" class="muted">Waiting for Studio Pro&hellip;</span>
     </header>
 
     <main id="viewport">
       <div id="score-wrap">
+        <div id="overlays"></div>
         <div id="bar-highlight" hidden></div>
         <div id="cursor" hidden></div>
         <div id="alphatab"></div>

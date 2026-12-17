@@ -8,7 +8,19 @@ can practice songs without leaving the DAW.
 - Follows Studio Pro by **beats**, not seconds. Slow the song tempo down to practice and the tab stays in step. Looping and cycle work the same way.
 - Shows a cursor and a bar highlight, and turns the page automatically (turn off **Follow** to scroll yourself).
 - **Starts at bar**: the Studio Pro bar where bar 1 of the tab begins, so you can leave room for a count-in or line the tab up with a recording.
-- Lets you choose the track, the view (as in file / tab only / notation + tab / notation only) and the zoom.
+- Lets you choose the track, the view (as in file / tab only / notation + tab / notation only) and the zoom. You can swap tracks at any time, including during playback (also with the `[` and `]` keys). The cursor comes from Studio Pro's playhead and the song's shared bar timeline, so it stays in place on the new track. To see two guitar parts at once, insert a second instance and pick the other track in it. Both instances follow the same playhead.
+- **Loops**
+  - **Practice loop:** click a bar, then Shift+click another bar to mark a range. The range is shaded with an orange top line. The toolbar shows the exact Studio Pro positions to type into the loop's left and right locators (e.g. `3.3.1 → 5.4.1`), taking **Starts at bar** and the song's time signatures into account, and turns green once Studio Pro is looping that range. Press Esc or **Clear loop** to remove it. The range is saved with the song.
+  - **Studio Pro's loop:** while the loop is switched on in Studio Pro, its range is shaded in the tab with a blue bottom line, and the cursor wraps with it.
+- **Practice player**: set **Follow** to *Practice player* to use the plugin's own transport instead of Studio Pro's:
+  - **Play / Stop** (or Space). Stop goes back to where you pressed Play.
+  - **Speed** from 25% to 150%. Pitch stays the same (time-stretching by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT).
+  - **Backing track…** loads the song audio (mp3/wav/flac/ogg). It plays through the plugin's output on the track it's inserted on, mixed with whatever is already on that track. Without a backing track the player runs as a silent clock, so you can still follow the tab at any speed.
+  - **Bar 1 at … s** sets where bar 1 of the tab falls in the backing track. Song time is mapped to the tab through the Guitar Pro file's tempo map.
+  - The practice loop you mark in the tab repeats automatically. Alt+click a bar to jump there.
+  - The backing track's path, speed, offset and volume are saved with the song (the audio file itself is not embedded).
+
+  A VST3 plugin can't start Studio Pro's transport or change its tempo, which is why practice playback runs inside the plugin.
 - **Export MIDI** writes a multi-track MIDI file with the song's tempo map. Drag it into Studio Pro to get the parts on instrument tracks and the song tempo on the tempo track.
 - The loaded file and all view settings are saved inside your Studio Pro song.
 
@@ -24,6 +36,7 @@ Studio Pro ──playhead (ppq, bpm, time sig)──▶ PluginProcessor (audio t
 ```
 
 * `Source/PluginProcessor.*` is an audio pass-through effect. It reads the host playhead in `processBlock` and keeps the score bytes and view settings in the plugin state.
+* `Source/PracticePlayer.*` is the built-in practice transport. It plays a backing track through a pitch-preserving time-stretcher, wraps around the loop, and runs a clock even without audio. It's controlled from the UI through the `practice` event.
 * `Source/PluginEditor.*` hosts the web UI in a `juce::WebBrowserComponent` (WebView2 on Windows). It serves the UI from an embedded zip and bridges events in both directions: `session` and `transport` go to the page; `uiReady`, `openFile`, `viewSettings` and `saveMidi` come back.
 * `ui/src/main.ts` renders the score with alphaTab and builds a tick lookup in playback order (repeats expanded). It maps the host position to a tick as `(ppq − startOffset) × 960`, then draws the cursor between the current beat and the next one. Between host updates it extrapolates from the tempo, so the cursor moves smoothly.
 
@@ -83,10 +96,13 @@ picker, and a fake 120 bpm transport runs (Space = play/stop, Home = rewind).
 * The cursor follows Studio Pro's bars and beats. If your Studio Pro tempo map
   doesn't match the GP file (e.g. you're playing along to an original recording),
   export the MIDI tempo map or adjust **Starts at bar**.
+* The practice player needs Studio Pro to keep processing the plugin while its own transport is stopped. If playback doesn't move, make sure the track isn't disabled or frozen and that the audio engine is running.
 * No built-in GP playback sound yet. Use Export MIDI and an instrument track.
   A possible next step is an instrument version of the plugin that outputs the
   GP notes as MIDI in sync.
-* Clicking in the tab can't move Studio Pro's playhead, because VST3 plugins can't control host transport.
+* Clicking in the tab can't move Studio Pro's playhead or set its loop, because VST3 plugins can't control the host transport. That's why the practice loop shows the positions for you to type into Studio Pro instead of setting them.
+* alphaTab 1.9 crashes while drawing a part that forces a beam to join beats from different tuplets, which some Guitar Pro files do. The plugin switches those beats back to automatic beaming after loading (only the beam drawing changes; `ui/src/sanitize.ts`). If a part still can't be drawn, it retries with simplified beaming, then with rhythm marks hidden. The bar number in the status bar keeps following the playhead even while a part fails to draw.
+* Studio Pro positions shown for the practice loop assume a single time signature in the Studio Pro song.
 * CLAP isn't built because JUCE has no CLAP target yet. `clap-juce-extensions` could add it.
 
 ## Licenses

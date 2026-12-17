@@ -1,6 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
 import { base64ToBytes, bytesToBase64, createBridge, type Session, type Transport } from './bridge';
+import { fixForcedBeamsAcrossTuplets, resetAllForcedBeams } from './sanitize';
 
 /** alphaTab's MIDI resolution: ticks per quarter note. */
 const TICKS_PER_QUARTER = 960;
@@ -21,6 +22,21 @@ const ui = {
   follow: el<HTMLInputElement>('follow'),
   exportMidi: el<HTMLButtonElement>('export-midi'),
   status: el<HTMLSpanElement>('status'),
+  loopInfo: el<HTMLSpanElement>('loop-info'),
+  loopClear: el<HTMLButtonElement>('loop-clear'),
+  overlays: el<HTMLDivElement>('overlays'),
+  scoreWrap: el<HTMLDivElement>('score-wrap'),
+  mode: el<HTMLSelectElement>('mode'),
+  practiceControls: el<HTMLSpanElement>('practice-controls'),
+  pPlay: el<HTMLButtonElement>('p-play'),
+  pStop: el<HTMLButtonElement>('p-stop'),
+  pSpeed: el<HTMLInputElement>('p-speed'),
+  pSpeedLabel: el<HTMLSpanElement>('p-speed-label'),
+  pBacking: el<HTMLButtonElement>('p-backing'),
+  pBackingName: el<HTMLSpanElement>('p-backing-name'),
+  pBackingClear: el<HTMLButtonElement>('p-backing-clear'),
+  pOffset: el<HTMLInputElement>('p-offset'),
+  pVolume: el<HTMLInputElement>('p-volume'),
   viewport: el<HTMLElement>('viewport'),
   empty: el<HTMLElement>('empty'),
   cursor: el<HTMLDivElement>('cursor'),
@@ -38,17 +54,33 @@ const staveProfiles: Record<string, alphaTab.StaveProfile> = {
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
-const view = { startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default' };
+const view = {
+  startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
+  mode: 'host' as 'host' | 'practice', audioOffset: 0, speed: 1, volume: 1,
+};
+/** Song tempo map in playback order: tick <-> milliseconds for the practice player. */
+let tempoMap: { tick: number; ms: number; bpm: number }[] = [];
+/** Practice position (s) where the current Play started; Stop returns here. */
+let playStartPos = 0;
+let practiceLoopKey = '';
 let fileName = '';
 let score: alphaTab.model.Score | null = null;
 let tickLookup: alphaTab.midi.MidiTickLookup | null = null;
 let rendered = false;
 let transport: Transport & { receivedAt: number } = {
   ppq: 0, bpm: 120, num: 4, den: 4, playing: false, valid: false, receivedAt: performance.now(),
+  looping: false, loopStart: 0, loopEnd: 0,
 };
 let lastBeat: FindBeatResult | null = null;
 let lastSystem: unknown = null;
 let lastStatus = '';
+/** Render-failure recovery step for the current track: 0 none, 1 beams reset, 2 rhythm hidden. */
+let recoveryStep = 0;
+let renderNote = '';
+let renderGeneration = 0;
+let loopAnchor = 0;
+let overlayKey = '';
+let loopInfoKey = '';
 let errorText = '';
 
 // ---------------------------------------------------------------------------
@@ -81,6 +113,8 @@ api.scoreLoaded.on((s) => {
   const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi));
   generator.generate();
   tickLookup = generator.tickLookup;
+  tempoMap = buildTempoMap(tickLookup);
+  practiceLoopKey = '';
 
   ui.track.replaceChildren(
     ...s.tracks.map((t, i) => new Option(t.name || `Track ${i + 1}`, String(i))),
@@ -96,14 +130,62 @@ api.scoreLoaded.on((s) => {
 
 api.renderStarted.on(() => {
   rendered = false;
+  overlayKey = '';
   hideCursor();
 });
 api.postRenderFinished.on(() => {
   rendered = true;
+  renderGeneration++;
   lastBeat = null;
   lastSystem = null;
 });
-api.error.on((e) => showError(`Could not open file: ${(e as Error)?.message ?? e}`));
+api.error.on((e) => {
+  const message = (e as Error)?.message ?? String(e);
+  if (score) onRenderFailed(message);
+  else showError(`Could not open file: ${message}`);
+});
+
+/**
+ * Drawing a part failed (an alphaTab bug triggered by unusual data). Retry with
+ * progressively simpler display settings so the cursor still gets a layout,
+ * and if even that fails, keep whatever layout exists so the cursor works
+ * wherever bars were drawn.
+ */
+function onRenderFailed(message: string) {
+  console.error(`Render failed (step ${recoveryStep}): ${message}`);
+  const track = score?.tracks[view.trackIndex];
+  if (score && track && recoveryStep === 0) {
+    recoveryStep = 1;
+    resetAllForcedBeams(track);
+    renderNote = 'Simplified beaming in this part so it could be drawn';
+    api.render();
+    return;
+  }
+  if (score && recoveryStep === 1) {
+    recoveryStep = 2;
+    api.settings.notation.rhythmMode = alphaTab.TabRhythmMode.Hidden;
+    api.updateSettings();
+    renderNote = 'Rhythm marks hidden for this part because it could not be drawn';
+    api.render();
+    return;
+  }
+  renderNote = `Part could not be fully drawn (${message})`;
+  // Use the partial layout, if any, rather than leaving the cursor off.
+  rendered = !!api.renderer.boundsLookup;
+  renderGeneration++;
+  lastBeat = null;
+  lastSystem = null;
+}
+
+/** Undo recovery settings before drawing a different part. */
+function resetRecovery() {
+  recoveryStep = 0;
+  renderNote = '';
+  if (api.settings.notation.rhythmMode !== alphaTab.TabRhythmMode.Automatic) {
+    api.settings.notation.rhythmMode = alphaTab.TabRhythmMode.Automatic;
+    api.updateSettings();
+  }
+}
 window.addEventListener('error', (e) => showError(e.message));
 window.addEventListener('unhandledrejection', (e) => showError(String(e.reason?.message ?? e.reason)));
 
@@ -126,6 +208,18 @@ bridge.onSession((s: Session) => {
   view.trackIndex = s.trackIndex ?? 0;
   view.zoom = s.zoom || 1;
   view.staveProfile = s.staveProfile || 'default';
+  view.loopFromBar = s.loopFromBar ?? 0;
+  view.loopToBar = s.loopToBar ?? 0;
+  view.mode = s.mode === 'practice' ? 'practice' : 'host';
+  view.audioOffset = s.audioOffset ?? 0;
+  view.speed = s.speed || 1;
+  view.volume = s.volume ?? 1;
+  loopAnchor = view.loopFromBar;
+  ui.pBackingName.textContent = s.backingTrack || (s.hasBackingTrack ? 'loaded' : 'none (silent clock)');
+  ui.pBackingClear.hidden = !s.hasBackingTrack;
+  bridge.practice({ cmd: 'speed', speed: view.speed });
+  bridge.practice({ cmd: 'volume', volume: view.volume });
+  practiceLoopKey = '';
   syncControls();
 
   if (!s.data) {
@@ -143,7 +237,21 @@ bridge.onSession((s: Session) => {
   fileName = s.name;
   ui.fileName.textContent = s.name;
   applyDisplaySettings();
-  api.load(base64ToBytes(s.data), [view.trackIndex]);
+  resetRecovery();
+
+  let loaded: alphaTab.model.Score;
+  try {
+    loaded = alphaTab.importer.ScoreLoader.loadScoreFromBytes(base64ToBytes(s.data), api.settings);
+  } catch (e) {
+    score = null;
+    tickLookup = null;
+    showError(`Could not open file: ${(e as Error)?.message ?? e}`);
+    return;
+  }
+  const fixed = fixForcedBeamsAcrossTuplets(loaded);
+  if (fixed > 0) console.info(`Adjusted beaming on ${fixed} beat(s) to avoid an alphaTab drawing bug`);
+  if (view.trackIndex >= loaded.tracks.length) view.trackIndex = 0;
+  api.renderScore(loaded, [view.trackIndex]);
 });
 
 function saveView() {
@@ -155,6 +263,12 @@ function syncControls() {
   ui.zoom.value = String(view.zoom);
   ui.stave.value = view.staveProfile;
   if (score) ui.track.value = String(view.trackIndex);
+  ui.mode.value = view.mode;
+  ui.practiceControls.hidden = view.mode !== 'practice';
+  ui.pSpeed.value = String(Math.round(view.speed * 100));
+  ui.pSpeedLabel.textContent = `${Math.round(view.speed * 100)}%`;
+  ui.pOffset.value = String(view.audioOffset);
+  ui.pVolume.value = String(Math.round(view.volume * 100));
 }
 
 function applyDisplaySettings() {
@@ -168,11 +282,38 @@ function applyDisplaySettings() {
 // ---------------------------------------------------------------------------
 ui.open.addEventListener('click', () => bridge.openFile());
 
-ui.track.addEventListener('change', () => {
-  if (!score) return;
-  view.trackIndex = Number(ui.track.value);
-  api.renderTracks([score.tracks[view.trackIndex]]);
+function selectTrack(index: number) {
+  if (!score || index < 0 || index >= score.tracks.length) return;
+  view.trackIndex = index;
+  ui.track.value = String(index);
+  // The cursor is derived from Studio Pro's playhead and the shared bar timeline,
+  // so swapping tracks only needs a re-render; drop cached beat/layout data now so
+  // nothing from the previous track's layout is reused while the new one renders.
+  rendered = false;
+  lastBeat = null;
+  lastSystem = null;
+  hideCursor();
+  resetRecovery();
+  api.renderTracks([score.tracks[index]]);
   saveView();
+}
+
+ui.track.addEventListener('change', () => selectTrack(Number(ui.track.value)));
+
+window.addEventListener('keydown', (e) => {
+  if (view.mode !== 'practice' || e.code !== 'Space') return;
+  if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (transport.pPlaying) practiceStop();
+  else practicePlay();
+}, true);
+
+window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+  if (e.key === '[') selectTrack(view.trackIndex - 1);
+  else if (e.key === ']') selectTrack(view.trackIndex + 1);
+  else if (e.key === 'Escape') setLoop(0, 0);
 });
 
 ui.startBar.addEventListener('change', () => {
@@ -207,12 +348,311 @@ ui.exportMidi.addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Cursor following Studio Pro's playhead
+// Practice loop (picked in the tab) and Studio Pro's loop range
+// ---------------------------------------------------------------------------
+function setLoop(from: number, to: number) {
+  view.loopFromBar = from;
+  view.loopToBar = to;
+  if (!from) loopAnchor = 0;
+  saveView();
+}
+
+ui.loopClear.addEventListener('click', () => setLoop(0, 0));
+
+/** Index of the bar (0-based) under a point in alphaTab's coordinates, or -1. */
+function barAtPos(x: number, y: number): number {
+  const lookup = api.renderer.boundsLookup;
+  if (!score || !lookup) return -1;
+  for (let i = 0; i < score.masterBars.length; i++) {
+    const b = lookup.findMasterBarByIndex(i)?.realBounds;
+    if (b && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return i;
+  }
+  return -1;
+}
+
+// Shift+click would otherwise start a text selection in the notation.
+ui.scoreWrap.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); });
+
+ui.scoreWrap.addEventListener('click', (e) => {
+  if (!score || !rendered) return;
+  const rect = ui.alphaTab.getBoundingClientRect();
+  const bar = barAtPos(e.clientX - rect.left, e.clientY - rect.top);
+  if (bar < 0) return;
+  const n = bar + 1;
+  if (e.altKey) {
+    // Alt+click: jump the practice player to this bar.
+    if (view.mode === 'practice') practiceSeekToBar(bar);
+    return;
+  }
+  if (e.shiftKey && loopAnchor) {
+    setLoop(Math.min(loopAnchor, n), Math.max(loopAnchor, n));
+  } else {
+    loopAnchor = n;
+    setLoop(n, n);
+  }
+});
+
+function quartersPerHostBar() {
+  return (transport.num * 4) / transport.den;
+}
+
+function startOffsetQuarters() {
+  return (view.startBar - 1) * quartersPerHostBar();
+}
+
+/** Score tick -> Studio Pro position "bar.beat.16th" (assumes one host time signature). */
+function hostPosition(tick: number): string {
+  const qPerBar = quartersPerHostBar();
+  const q = startOffsetQuarters() + tick / TICKS_PER_QUARTER;
+  const bar = Math.floor(q / qPerBar);
+  let rest = q - bar * qPerBar;
+  const beatLen = 4 / transport.den;
+  const beat = Math.floor(rest / beatLen + 1e-6);
+  rest -= beat * beatLen;
+  const sixteenth = Math.floor(rest / 0.25 + 1e-6);
+  return `${bar + 1}.${beat + 1}.${sixteenth + 1}`;
+}
+
+/** Tick range of the practice loop, following the song's playback order. */
+function practiceLoopTicks(): { start: number; end: number } | null {
+  if (!tickLookup || !view.loopFromBar) return null;
+  const bars = tickLookup.masterBars;
+  const i = bars.findIndex((m) => m.masterBar.index === view.loopFromBar - 1);
+  if (i < 0) return null;
+  let j = i;
+  while (j < bars.length && bars[j].masterBar.index !== view.loopToBar - 1) j++;
+  if (j >= bars.length) j = i;
+  return { start: bars[i].start, end: bars[j].end };
+}
+
+/** Studio Pro's loop range as score ticks, or null when it isn't looping. */
+function hostLoopTicks(): { start: number; end: number } | null {
+  if (view.mode !== 'host' || !transport.valid || !transport.looping) return null;
+  const off = startOffsetQuarters();
+  const start = ((transport.loopStart ?? 0) - off) * TICKS_PER_QUARTER;
+  const end = ((transport.loopEnd ?? 0) - off) * TICKS_PER_QUARTER;
+  return end > start ? { start, end } : null;
+}
+
+function barRangeLabel(start: number, end: number): string {
+  const bars = tickLookup?.masterBars ?? [];
+  const first = bars.find((m) => end > m.start && start < m.end);
+  const last = [...bars].reverse().find((m) => end > m.start && start < m.end);
+  if (!first || !last) return 'outside the song';
+  const a = first.masterBar.index + 1;
+  const b = last.masterBar.index + 1;
+  return a === b ? `bar ${a}` : `bars ${a}\u2013${b}`;
+}
+
+function updateLoopInfo() {
+  const practice = practiceLoopTicks();
+  const host = hostLoopTicks();
+  const key = JSON.stringify([practice, host, view.startBar, transport.num, transport.den, view.mode]);
+  if (key === loopInfoKey) return;
+  loopInfoKey = key;
+
+  ui.loopClear.hidden = !practice;
+  ui.loopInfo.classList.remove('active', 'match');
+
+  if (practice) {
+    const label = view.loopFromBar === view.loopToBar ? `bar ${view.loopFromBar}` : `bars ${view.loopFromBar}\u2013${view.loopToBar}`;
+    const matches = host && Math.abs(host.start - practice.start) < 2 && Math.abs(host.end - practice.end) < 2;
+    if (view.mode === 'practice') {
+      ui.loopInfo.textContent = `Loop: ${label} \u00b7 the practice player repeats it`;
+      ui.loopInfo.classList.add('match');
+    } else if (matches) {
+      ui.loopInfo.textContent = `Loop: ${label} \u00b7 Studio Pro is looping it`;
+      ui.loopInfo.classList.add('match');
+    } else {
+      ui.loopInfo.textContent =
+        `Loop: ${label} \u00b7 set Studio Pro's loop to ${hostPosition(practice.start)} \u2192 ${hostPosition(practice.end)}` +
+        (host ? ` (now looping ${barRangeLabel(host.start, host.end)})` : '');
+      ui.loopInfo.classList.add('active');
+    }
+  } else if (host) {
+    ui.loopInfo.textContent = `Studio Pro is looping ${barRangeLabel(host.start, host.end)}`;
+  } else {
+    ui.loopInfo.textContent = 'Loop: click a bar, then Shift+click another to mark a practice loop';
+  }
+}
+
+function overlayBox(cls: string, x: number, y: number, w: number, h: number) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.style.transform = `translate(${x}px, ${y}px)`;
+  d.style.width = `${w}px`;
+  d.style.height = `${h}px`;
+  return d;
+}
+
+function updateOverlays() {
+  const lookup = api.renderer.boundsLookup;
+  const host = hostLoopTicks();
+  const key = JSON.stringify([rendered, renderGeneration, view.loopFromBar, view.loopToBar, host]);
+  if (key === overlayKey) return;
+  overlayKey = key;
+
+  const boxes: HTMLElement[] = [];
+  if (rendered && lookup && score && tickLookup) {
+    if (view.loopFromBar) {
+      for (let i = view.loopFromBar - 1; i <= view.loopToBar - 1; i++) {
+        const b = lookup.findMasterBarByIndex(i)?.realBounds;
+        if (b) boxes.push(overlayBox('sel', b.x, b.y, b.w, b.h));
+      }
+    }
+    if (host) {
+      const seen = new Set<string>();
+      for (const m of tickLookup.masterBars) {
+        if (host.end <= m.start || host.start >= m.end) continue;
+        const b = lookup.findMasterBarByIndex(m.masterBar.index)?.realBounds;
+        if (!b) continue;
+        const len = Math.max(1, m.end - m.start);
+        const x0 = b.x + b.w * Math.max(0, (host.start - m.start) / len);
+        const x1 = b.x + b.w * Math.min(1, (host.end - m.start) / len);
+        const k = `${m.masterBar.index}:${Math.round(x0)}:${Math.round(x1)}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        boxes.push(overlayBox('host', x0, b.y, x1 - x0, b.h));
+      }
+    }
+  }
+  ui.overlays.replaceChildren(...boxes);
+}
+
+// ---------------------------------------------------------------------------
+// Built-in practice player
+// ---------------------------------------------------------------------------
+function buildTempoMap(lookup: alphaTab.midi.MidiTickLookup) {
+  const points: { tick: number; ms: number; bpm: number }[] = [];
+  for (const m of lookup.masterBars) {
+    const changes = m.tempoChanges.length ? m.tempoChanges : [{ tick: m.start, tempo: m.tempo }];
+    for (const c of changes) {
+      const prev = points[points.length - 1];
+      if (!prev) {
+        points.push({ tick: c.tick, ms: (c.tick / TICKS_PER_QUARTER) * (60000 / c.tempo), bpm: c.tempo });
+      } else if (c.tick >= prev.tick) {
+        const ms = prev.ms + ((c.tick - prev.tick) / TICKS_PER_QUARTER) * (60000 / prev.bpm);
+        if (c.tick === prev.tick) prev.bpm = c.tempo;
+        else points.push({ tick: c.tick, ms, bpm: c.tempo });
+      }
+    }
+  }
+  return points;
+}
+
+function tickAtMs(ms: number): number {
+  if (!tempoMap.length) return (ms / 500) * TICKS_PER_QUARTER;
+  let p = tempoMap[0];
+  for (const q of tempoMap) {
+    if (q.ms > ms) break;
+    p = q;
+  }
+  return p.tick + ((ms - p.ms) * p.bpm / 60000) * TICKS_PER_QUARTER;
+}
+
+function msAtTick(tick: number): number {
+  if (!tempoMap.length) return (tick / TICKS_PER_QUARTER) * 500;
+  let p = tempoMap[0];
+  for (const q of tempoMap) {
+    if (q.tick > tick) break;
+    p = q;
+  }
+  return p.ms + ((tick - p.tick) / TICKS_PER_QUARTER) * (60000 / p.bpm);
+}
+
+/** Score tick -> seconds in the backing track's timeline. */
+function practiceSecondsAt(tick: number) {
+  return msAtTick(tick) / 1000 + view.audioOffset;
+}
+
+function currentPracticePos(): number {
+  const pos = transport.pPos ?? 0;
+  if (!transport.pPlaying) return pos;
+  const elapsed = Math.min(performance.now() - transport.receivedAt, MAX_EXTRAPOLATION_MS);
+  return pos + (elapsed / 1000) * (transport.pSpeed ?? 1);
+}
+
+function practicePlay() {
+  const loop = practiceLoopTicks();
+  let pos = transport.pPos ?? 0;
+  if (loop) {
+    const start = practiceSecondsAt(loop.start);
+    const end = practiceSecondsAt(loop.end);
+    if (pos < start - 0.05 || pos >= end) {
+      pos = start;
+      bridge.practice({ cmd: 'seek', seconds: pos });
+    }
+  }
+  playStartPos = pos;
+  bridge.practice({ cmd: 'play' });
+}
+
+function practiceStop() {
+  bridge.practice({ cmd: 'stop' });
+  bridge.practice({ cmd: 'seek', seconds: playStartPos });
+}
+
+function practiceSeekToBar(barIndex: number) {
+  const m = tickLookup?.masterBars.find((x) => x.masterBar.index === barIndex);
+  if (!m) return;
+  const seconds = Math.max(0, practiceSecondsAt(m.start));
+  playStartPos = seconds;
+  bridge.practice({ cmd: 'seek', seconds });
+}
+
+/** Keep the player's loop in step with the loop picked in the tab. */
+function syncPracticeLoop() {
+  const loop = view.mode === 'practice' ? practiceLoopTicks() : null;
+  const msg = loop
+    ? { cmd: 'loop' as const, enabled: true, start: practiceSecondsAt(loop.start), end: practiceSecondsAt(loop.end) }
+    : { cmd: 'loop' as const, enabled: false, start: 0, end: 0 };
+  const key = JSON.stringify(msg);
+  if (key === practiceLoopKey) return;
+  practiceLoopKey = key;
+  bridge.practice(msg);
+}
+
+ui.mode.addEventListener('change', () => {
+  view.mode = ui.mode.value === 'practice' ? 'practice' : 'host';
+  if (view.mode === 'host') bridge.practice({ cmd: 'stop' });
+  syncControls();
+  saveView();
+});
+ui.pPlay.addEventListener('click', () => practicePlay());
+ui.pStop.addEventListener('click', () => practiceStop());
+ui.pSpeed.addEventListener('input', () => {
+  view.speed = Math.min(1.5, Math.max(0.25, Number(ui.pSpeed.value) / 100));
+  ui.pSpeedLabel.textContent = `${Math.round(view.speed * 100)}%`;
+  bridge.practice({ cmd: 'speed', speed: view.speed });
+});
+ui.pSpeed.addEventListener('change', () => saveView());
+ui.pVolume.addEventListener('input', () => {
+  view.volume = Number(ui.pVolume.value) / 100;
+  bridge.practice({ cmd: 'volume', volume: view.volume });
+});
+ui.pVolume.addEventListener('change', () => saveView());
+ui.pOffset.addEventListener('change', () => {
+  const v = Number(ui.pOffset.value);
+  view.audioOffset = Number.isFinite(v) ? v : 0;
+  ui.pOffset.value = String(view.audioOffset);
+  saveView();
+});
+ui.pBacking.addEventListener('click', () => bridge.openBackingTrack());
+ui.pBackingClear.addEventListener('click', () => bridge.clearBackingTrack());
+
+// ---------------------------------------------------------------------------
+// Cursor following Studio Pro's playhead (or the practice player)
 // ---------------------------------------------------------------------------
 function currentPpq(): number {
   if (!transport.playing) return transport.ppq;
   const elapsed = Math.min(performance.now() - transport.receivedAt, MAX_EXTRAPOLATION_MS);
-  return transport.ppq + (elapsed / 60000) * transport.bpm;
+  let ppq = transport.ppq + (elapsed / 60000) * transport.bpm;
+  // Wrap like the host does, so the cursor doesn't overshoot the loop end between updates.
+  const { looping, loopStart = 0, loopEnd = 0 } = transport;
+  if (looping && loopEnd > loopStart && transport.ppq < loopEnd && ppq >= loopEnd) {
+    ppq = loopStart + (ppq - loopEnd);
+  }
+  return ppq;
 }
 
 function hideCursor() {
@@ -221,6 +661,7 @@ function hideCursor() {
 }
 
 function setStatus(text: string) {
+  if (renderNote) text = `${renderNote} · ${text}`;
   if (errorText) text = `${errorText} · ${text}`;
   if (text !== lastStatus) {
     ui.status.textContent = text;
@@ -266,15 +707,22 @@ function scrollIntoView(mbb: MasterBarBounds) {
   const lineChanged = system !== lastSystem;
   lastSystem = system;
 
-  if (!visible || (lineChanged && transport.playing)) {
+  const playing = view.mode === 'practice' ? transport.pPlaying : transport.playing;
+  if (!visible || (lineChanged && playing)) {
     vp.scrollTo({ top: Math.max(0, top - vp.clientHeight * 0.15), behavior: 'smooth' });
   }
 }
 
 function update() {
   requestAnimationFrame(update);
+  updateLoopInfo();
+  updateOverlays();
+  syncPracticeLoop();
+  ui.pPlay.classList.toggle('active', !!transport.pPlaying);
 
-  if (!transport.valid) {
+  const practiceMode = view.mode === 'practice';
+
+  if (!transport.valid && !practiceMode) {
     hideCursor();
     setStatus(bridge.inPlugin
       ? 'No playhead from the host. Insert the plugin on a track in Studio Pro.'
@@ -282,27 +730,43 @@ function update() {
     return;
   }
 
-  const hostInfo = `Studio Pro ${transport.bpm.toFixed(1)} bpm${transport.playing ? '' : ' (stopped)'}`;
+  const hostInfo = practiceMode
+    ? `Practice ${Math.round((transport.pSpeed ?? view.speed) * 100)}%${transport.pPlaying ? '' : ' (stopped)'}`
+    : `Studio Pro ${transport.bpm.toFixed(1)} bpm${transport.playing ? '' : ' (stopped)'}`;
 
-  if (!score || !tickLookup || !rendered) {
+  if (!score || !tickLookup) {
     hideCursor();
     setStatus(hostInfo);
     return;
   }
 
-  const quartersPerBar = (transport.num * 4) / transport.den;
-  const songQuarters = currentPpq() - (view.startBar - 1) * quartersPerBar;
-  const tick = songQuarters * TICKS_PER_QUARTER;
   const lastBar = tickLookup.masterBars[tickLookup.masterBars.length - 1];
+  let tick: number;
 
-  if (tick < 0) {
-    hideCursor();
-    const barsToGo = Math.ceil(-songQuarters / quartersPerBar);
-    setStatus(`Song starts in ${barsToGo} bar${barsToGo === 1 ? '' : 's'} · ${hostInfo}`);
-    return;
+  if (practiceMode) {
+    const songMs = (currentPracticePos() - view.audioOffset) * 1000;
+    if (songMs < 0) {
+      hideCursor();
+      setStatus(`Song starts in ${(-songMs / 1000).toFixed(1)} s · ${hostInfo}`);
+      return;
+    }
+    tick = tickAtMs(songMs);
+  } else {
+    const quartersPerBar = quartersPerHostBar();
+    const songQuarters = currentPpq() - startOffsetQuarters();
+    tick = songQuarters * TICKS_PER_QUARTER;
+    if (tick < 0) {
+      hideCursor();
+      const barsToGo = Math.ceil(-songQuarters / quartersPerBar);
+      setStatus(`Song starts in ${barsToGo} bar${barsToGo === 1 ? '' : 's'} · ${hostInfo}`);
+      return;
+    }
   }
+
   if (!lastBar || tick >= lastBar.end) {
     hideCursor();
+    // A silent practice clock has no natural end; stop it after the last bar.
+    if (practiceMode && transport.pPlaying && !(transport.pDuration ?? 0)) bridge.practice({ cmd: 'stop' });
     setStatus(`End of song · ${hostInfo}`);
     return;
   }
@@ -311,10 +775,19 @@ function update() {
   lastBeat = beat;
 
   const masterBar = beat?.masterBar ?? findMasterBarLookup(tick);
-  const lookup = api.renderer.boundsLookup;
-  const mbb = masterBar && lookup ? lookup.findMasterBarByIndex(masterBar.masterBar.index) : null;
-  if (!masterBar || !mbb) {
+  if (!masterBar) {
     hideCursor();
+    setStatus(hostInfo);
+    return;
+  }
+  const barStatus = `Bar ${masterBar.masterBar.index + 1} · Song ${Math.round(masterBar.tempo)} bpm · ${hostInfo}`;
+
+  // The bar position comes from the timeline alone; drawing needs a layout.
+  const lookup = rendered ? api.renderer.boundsLookup : null;
+  const mbb = lookup ? lookup.findMasterBarByIndex(masterBar.masterBar.index) : null;
+  if (!mbb) {
+    hideCursor();
+    setStatus(rendered ? barStatus : `Drawing\u2026 · ${barStatus}`);
     return;
   }
 
@@ -332,7 +805,7 @@ function update() {
 
   if (ui.follow.checked) scrollIntoView(mbb);
 
-  setStatus(`Bar ${masterBar.masterBar.index + 1} · Song ${Math.round(masterBar.tempo)} bpm · ${hostInfo}`);
+  setStatus(barStatus);
 }
 
 requestAnimationFrame(update);

@@ -68,10 +68,26 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                    .withEventListener ("openFile", [this] (const juce::var&) { openFile(); })
                    .withEventListener ("viewSettings", [this] (const juce::var& v)
                    {
-                       processor.setViewSettings ((int) v.getProperty ("startBar", 1),
-                                                  (int) v.getProperty ("trackIndex", 0),
-                                                  (double) v.getProperty ("zoom", 1.0),
-                                                  v.getProperty ("staveProfile", "default").toString());
+                       StudioProTabProcessor::ViewSettings settings;
+                       settings.startBar = (int) v.getProperty ("startBar", 1);
+                       settings.trackIndex = (int) v.getProperty ("trackIndex", 0);
+                       settings.zoom = (double) v.getProperty ("zoom", 1.0);
+                       settings.staveProfile = v.getProperty ("staveProfile", "default").toString();
+                       settings.loopFromBar = (int) v.getProperty ("loopFromBar", 0);
+                       settings.loopToBar = (int) v.getProperty ("loopToBar", 0);
+                       settings.mode = v.getProperty ("mode", "host").toString();
+                       settings.audioOffset = (double) v.getProperty ("audioOffset", 0.0);
+                       settings.speed = (double) v.getProperty ("speed", 1.0);
+                       settings.volume = (double) v.getProperty ("volume", 1.0);
+                       processor.setViewSettings (settings);
+                   })
+                   .withEventListener ("practice", [this] (const juce::var& v) { handlePracticeCommand (v); })
+                   .withEventListener ("openBackingTrack", [this] (const juce::var&) { openBackingTrack(); })
+                   .withEventListener ("clearBackingTrack", [this] (const juce::var&)
+                   {
+                       juce::String error;
+                       processor.setBackingTrack ({}, error);
+                       sendSession();
                    })
                    .withEventListener ("saveMidi", [this] (const juce::var& v)
                    {
@@ -127,6 +143,15 @@ void StudioProTabEditor::timerCallback()
     obj->setProperty ("num", t.timeSigNumerator);
     obj->setProperty ("den", t.timeSigDenominator);
     obj->setProperty ("playing", t.isPlaying);
+    obj->setProperty ("looping", t.isLooping);
+    obj->setProperty ("loopStart", t.loopStartPpq);
+    obj->setProperty ("loopEnd", t.loopEndPpq);
+
+    const auto p = processor.getPracticePlayer().getState();
+    obj->setProperty ("pPos", p.position);
+    obj->setProperty ("pSpeed", p.speed);
+    obj->setProperty ("pPlaying", p.isPlaying);
+    obj->setProperty ("pDuration", p.duration);
     obj->setProperty ("valid", t.isValid);
 
     webView.emitEventIfBrowserIsVisible ("transport", juce::var (obj));
@@ -145,6 +170,15 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("trackIndex", s.trackIndex);
     obj->setProperty ("zoom", s.zoom);
     obj->setProperty ("staveProfile", s.staveProfile);
+    obj->setProperty ("loopFromBar", s.loopFromBar);
+    obj->setProperty ("loopToBar", s.loopToBar);
+    obj->setProperty ("mode", s.mode);
+    obj->setProperty ("backingTrack", juce::File::isAbsolutePath (s.backingTrackPath)
+                                          ? juce::File (s.backingTrackPath).getFileName() : juce::String());
+    obj->setProperty ("hasBackingTrack", processor.getPracticePlayer().getState().hasTrack);
+    obj->setProperty ("audioOffset", s.audioOffset);
+    obj->setProperty ("speed", s.speed);
+    obj->setProperty ("volume", s.volume);
 
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
 }
@@ -173,6 +207,48 @@ void StudioProTabEditor::openFile()
             return;
 
         safeThis->processor.setScore (std::move (data), file.getFileName());
+        safeThis->sendSession();
+    });
+}
+
+void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
+{
+    auto& player = processor.getPracticePlayer();
+    const auto cmd = v.getProperty ("cmd", {}).toString();
+
+    if (cmd == "play")        player.play();
+    else if (cmd == "stop")   player.stop();
+    else if (cmd == "seek")   player.seek ((double) v.getProperty ("seconds", 0.0));
+    else if (cmd == "speed")  player.setSpeed ((double) v.getProperty ("speed", 1.0));
+    else if (cmd == "volume") player.setVolume ((float) (double) v.getProperty ("volume", 1.0));
+    else if (cmd == "loop")   player.setLoop ((bool) v.getProperty ("enabled", false),
+                                              (double) v.getProperty ("start", 0.0),
+                                              (double) v.getProperty ("end", 0.0));
+}
+
+void StudioProTabEditor::openBackingTrack()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Open a backing track",
+                                                   juce::File{},
+                                                   "*.mp3;*.wav;*.aif;*.aiff;*.flac;*.ogg");
+
+    const auto chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+
+    chooser->launchAsync (chooserFlags, [safeThis = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        const auto file = fc.getResult();
+
+        if (! file.existsAsFile())
+            return;
+
+        juce::String error;
+
+        if (! safeThis->processor.setBackingTrack (file, error))
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "StudioProTab", error);
+
         safeThis->sendSession();
     });
 }

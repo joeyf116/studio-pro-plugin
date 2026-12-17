@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "PracticePlayer.h"
 
 //==============================================================================
 /** Audio pass-through effect that reads the host transport (playhead) and
@@ -14,7 +15,7 @@ public:
     ~StudioProTabProcessor() override = default;
 
     //==========================================================================
-    void prepareToPlay (double, int) override {}
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
@@ -48,6 +49,9 @@ public:
         int timeSigNumerator = 4;
         int timeSigDenominator = 4;
         bool isPlaying = false;
+        bool isLooping = false;    // host loop/cycle is switched on and its range is known
+        double loopStartPpq = 0.0;
+        double loopEndPpq = 0.0;
         bool isValid = false;      // false when there is no host playhead (e.g. Standalone)
     };
 
@@ -63,11 +67,35 @@ public:
         int trackIndex = 0;
         double zoom = 1.0;
         juce::String staveProfile { "default" };
+        int loopFromBar = 0;       // practice loop picked in the tab (score bar numbers, 0 = none)
+        int loopToBar = 0;
+
+        // Practice player
+        juce::String mode { "host" };   // "host" = follow Studio Pro, "practice" = built-in player
+        juce::String backingTrackPath;
+        double audioOffset = 0.0;       // seconds into the backing track where bar 1 starts
+        double speed = 1.0;
+        double volume = 1.0;
     };
 
     Session getSession() const;
     void setScore (juce::MemoryBlock data, const juce::String& name);
-    void setViewSettings (int startBar, int trackIndex, double zoom, const juce::String& staveProfile);
+    struct ViewSettings
+    {
+        int startBar = 1, trackIndex = 0;
+        double zoom = 1.0;
+        juce::String staveProfile;
+        int loopFromBar = 0, loopToBar = 0;
+        juce::String mode;
+        double audioOffset = 0.0, speed = 1.0, volume = 1.0;
+    };
+
+    void setViewSettings (const ViewSettings&);
+
+    PracticePlayer& getPracticePlayer() noexcept { return practice; }
+
+    /** Loads (or with an empty file, clears) the practice backing track and remembers its path. */
+    bool setBackingTrack (const juce::File& file, juce::String& error);
 
     /** Incremented whenever setStateInformation replaces the session, so an
         open editor can push the restored score to the web view. */
@@ -76,7 +104,10 @@ public:
 private:
     std::atomic<double> ppq { 0.0 }, bpm { 120.0 };
     std::atomic<int> timeSigNumerator { 4 }, timeSigDenominator { 4 };
-    std::atomic<bool> isPlaying { false }, transportValid { false };
+    std::atomic<bool> isPlaying { false }, isLooping { false }, transportValid { false };
+    std::atomic<double> loopStartPpq { 0.0 }, loopEndPpq { 0.0 };
+
+    PracticePlayer practice;
 
     mutable juce::CriticalSection sessionLock;
     Session session;

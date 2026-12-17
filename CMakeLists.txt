@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.24)
 
 project(StudioProTab VERSION 0.1.0 LANGUAGES C CXX)
 
@@ -20,6 +20,16 @@ else()
         GIT_SHALLOW    TRUE)
     FetchContent_MakeAvailable(JUCE)
 endif()
+
+# ---------------------------------------------------------------------------
+# Signalsmith Stretch (MIT): pitch-preserving time-stretch for the practice player
+# ---------------------------------------------------------------------------
+include(FetchContent)
+FetchContent_Declare(signalsmith-stretch
+    GIT_REPOSITORY https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+    GIT_TAG        1.4.0
+    GIT_SHALLOW    TRUE)
+FetchContent_MakeAvailable(signalsmith-stretch)
 
 # ---------------------------------------------------------------------------
 # Web UI (alphaTab). Built with npm, zipped, and embedded as binary data.
@@ -82,16 +92,19 @@ juce_add_plugin(StudioProTab
 
 target_sources(StudioProTab PRIVATE
     Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    Source/PluginEditor.cpp
+    Source/PracticePlayer.cpp)
 
 target_compile_definitions(StudioProTab PUBLIC
     JUCE_USE_CURL=0
+    JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(StudioProTab
     PRIVATE
         StudioProTabAssets
+        signalsmith-stretch
         juce::juce_audio_utils
         juce::juce_gui_extra
     PUBLIC

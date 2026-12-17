@@ -27,6 +27,8 @@ private:
     void sendSession();
     void openFile();
     void saveMidi (const juce::String& suggestedName, const juce::String& base64Data);
+    void handlePracticeCommand (const juce::var&);
+    void openBackingTrack();
 
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
 

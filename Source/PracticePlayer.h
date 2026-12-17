@@ -1,0 +1,84 @@
+#pragma once
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <signalsmith-stretch/signalsmith-stretch.h>
+
+//==============================================================================
+/** A small practice transport that runs inside the plugin, independent of the
+    host's transport: Play / Stop / Seek / Loop and a speed control that slows
+    a backing track down without changing its pitch (Signalsmith Stretch).
+
+    Without a backing track it still runs as a silent clock, so the tab can be
+    followed at any speed.
+
+    Threading: control methods are called on the message thread and only touch
+    atomics; process() runs on the audio thread. The backing track is swapped
+    under a SpinLock that the audio thread only try-locks.
+*/
+class PracticePlayer
+{
+public:
+    PracticePlayer();
+
+    //==========================================================================
+    // Audio thread
+    void prepare (double sampleRate, int maximumBlockSize);
+    /** Adds the backing track (if any) to the buffer and advances the clock. */
+    void process (juce::AudioBuffer<float>& buffer);
+
+    //==========================================================================
+    // Message thread
+    bool loadBackingTrack (const juce::File& file, juce::String& error);
+    void clearBackingTrack();
+
+    void play();
+    void stop();
+    void seek (double seconds);
+    void setSpeed (double ratio);                 // 0.25 .. 1.5, 1 = original
+    void setLoop (bool enabled, double startSeconds, double endSeconds);
+    void setVolume (float gain);
+
+    struct State
+    {
+        double position = 0.0;   // seconds in the backing track's timeline
+        double speed = 1.0;
+        double duration = 0.0;   // 0 when there is no backing track
+        bool isPlaying = false;
+        bool hasTrack = false;
+    };
+
+    State getState() const;
+
+    static constexpr double minSpeed = 0.25, maxSpeed = 1.5;
+
+private:
+    struct Track
+    {
+        juce::AudioBuffer<float> audio;
+        double sampleRate = 44100.0;
+    };
+
+    void configureStretch (const Track&);
+    void fillInput (const Track&, double startSample, int numSamples);
+
+    juce::AudioFormatManager formatManager;
+
+    juce::SpinLock trackLock;                 // guards track + stretch configuration
+    std::unique_ptr<Track> track;
+    signalsmith::stretch::SignalsmithStretch<float> stretch;
+
+    std::atomic<bool> playing { false }, loopEnabled { false };
+    std::atomic<double> speed { 1.0 }, position { 0.0 }, pendingSeek { -1.0 };
+    std::atomic<double> loopStart { 0.0 }, loopEnd { 0.0 }, duration { 0.0 };
+    std::atomic<float> volume { 1.0f };
+
+    // Audio-thread state
+    double hostSampleRate = 44100.0;
+    int maxBlockSize = 512;
+    double readPosition = 0.0;   // next source sample to feed the stretcher
+    double inputCarry = 0.0;
+    std::atomic<bool> needsSeek { true };
+    std::vector<float> inputScratch[2], outputScratch[2];
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PracticePlayer)
+};

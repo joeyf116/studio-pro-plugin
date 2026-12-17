@@ -37,6 +37,9 @@ body {
 #toolbar label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 #toolbar label.check { gap: 4px; }
 #toolbar .spacer { flex: 1; }
+#toolbar .break { flex-basis: 100%; height: 0; }
+#loop-info.active { color: #ffb38a; }
+#loop-info.match { color: #8fd48f; }
 
 button, select, input {
   font: inherit;
@@ -83,6 +86,20 @@ input[type='checkbox'] { padding: 0; }
 
 #bar-highlight { background: rgba(255, 196, 0, 0.16); }
 
+#score-wrap { cursor: pointer; user-select: none; -webkit-user-select: none; }
+#overlays { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+#overlays div { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* Practice loop picked in the tab */
+#overlays .sel {
+  background: rgba(255, 90, 54, 0.08);
+  border-top: 3px solid rgba(255, 90, 54, 0.8);
+}
+/* Studio Pro's own loop range */
+#overlays .host {
+  background: rgba(60, 130, 255, 0.12);
+  border-bottom: 3px solid rgba(60, 130, 255, 0.85);
+}
+
 #empty {
   position: absolute;
   inset: 0;
@@ -97,3 +114,13 @@ input[type='checkbox'] { padding: 0; }
 }
 #empty .muted { color: #666; max-width: 520px; }
 #empty[hidden] { display: none; }
+
+#practice-controls { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+#practice-controls[hidden] { display: none; }
+#p-speed { width: 110px; }
+#p-speed-label { min-width: 38px; color: var(--text); }
+#p-volume { width: 70px; }
+#p-offset { width: 72px; }
+#p-backing-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#p-play.active { background: #2e6b3a; border-color: #3f8d4e; }
+input[type='range'] { padding: 0; }

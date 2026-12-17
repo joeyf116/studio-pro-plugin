@@ -8,8 +8,25 @@ export interface Transport {
   num: number;
   den: number;
   playing: boolean;
+  /** Studio Pro's loop is switched on (loopStart/loopEnd are in quarter notes). */
+  looping?: boolean;
+  loopStart?: number;
+  loopEnd?: number;
   valid: boolean;
+  /** Built-in practice player: position (s), speed ratio, playing, backing track length (s, 0 = none). */
+  pPos?: number;
+  pSpeed?: number;
+  pPlaying?: boolean;
+  pDuration?: number;
 }
+
+export type PracticeCommand =
+  | { cmd: 'play' }
+  | { cmd: 'stop' }
+  | { cmd: 'seek'; seconds: number }
+  | { cmd: 'speed'; speed: number }
+  | { cmd: 'volume'; volume: number }
+  | { cmd: 'loop'; enabled: boolean; start: number; end: number };
 
 export interface Session {
   name: string;
@@ -18,6 +35,15 @@ export interface Session {
   trackIndex: number;
   zoom: number;
   staveProfile: string;
+  /** Practice loop picked in the tab, as score bar numbers (0 = none). */
+  loopFromBar?: number;
+  loopToBar?: number;
+  mode?: string;
+  backingTrack?: string;
+  hasBackingTrack?: boolean;
+  audioOffset?: number;
+  speed?: number;
+  volume?: number;
 }
 
 interface JuceBackend {
@@ -40,6 +66,9 @@ export interface Bridge {
   ready(): void;
   openFile(): void;
   saveViewSettings(s: Omit<Session, 'name' | 'data'>): void;
+  practice(c: PracticeCommand): void;
+  openBackingTrack(): void;
+  clearBackingTrack(): void;
   saveMidi(name: string, base64: string): void;
 }
 
@@ -56,6 +85,9 @@ function juceBridge(backend: JuceBackend): Bridge {
     ready: () => backend.emitEvent('uiReady', {}),
     openFile: () => backend.emitEvent('openFile', {}),
     saveViewSettings: (s) => backend.emitEvent('viewSettings', s),
+    practice: (c) => backend.emitEvent('practice', c),
+    openBackingTrack: () => backend.emitEvent('openBackingTrack', {}),
+    clearBackingTrack: () => backend.emitEvent('clearBackingTrack', {}),
     saveMidi: (name, data) => backend.emitEvent('saveMidi', { name, data }),
   };
 }
@@ -63,13 +95,20 @@ function juceBridge(backend: JuceBackend): Bridge {
 function devBridge(): Bridge {
   let sessionHandler: Handler<Session> | null = null;
   let transportHandler: Handler<Transport> | null = null;
-  const settings = { startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default' };
+  const settings = { startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0 };
 
-  const t: Transport = { ppq: 0, bpm: 120, num: 4, den: 4, playing: false, valid: true };
+  const t: Transport = { ppq: 0, bpm: 120, num: 4, den: 4, playing: false, valid: true, looping: false, loopStart: 12, loopEnd: 24 };
+  const p = { pos: 0, speed: 1, playing: false, loop: { enabled: false, start: 0, end: 0 } };
   let last = performance.now();
   setInterval(() => {
     const now = performance.now();
+    if (p.playing) {
+      p.pos += ((now - last) / 1000) * p.speed;
+      if (p.loop.enabled && p.pos >= p.loop.end) p.pos = p.loop.start;
+    }
+    Object.assign(t, { pPos: p.pos, pSpeed: p.speed, pPlaying: p.playing, pDuration: 0 });
     if (t.playing) t.ppq += ((now - last) / 60000) * t.bpm;
+    if (t.looping && t.ppq >= t.loopEnd!) t.ppq = t.loopStart! + (t.ppq - t.loopEnd!);
     last = now;
     transportHandler?.({ ...t });
   }, 33);
@@ -79,6 +118,8 @@ function devBridge(): Bridge {
       t.playing = !t.playing;
     } else if (e.code === 'Home') {
       t.ppq = 0;
+    } else if (e.code === 'KeyL') {
+      t.looping = !t.looping; // fake host loop over host bars 4-6
     }
   });
 
@@ -89,7 +130,7 @@ function devBridge(): Bridge {
     const file = input.files?.[0];
     if (!file) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
-    sessionHandler?.({ ...settings, trackIndex: 0, name: file.name, data: bytesToBase64(bytes) });
+    sessionHandler?.({ ...settings, trackIndex: 0, loopFromBar: 0, loopToBar: 0, name: file.name, data: bytesToBase64(bytes) });
     input.value = '';
   });
 
@@ -100,6 +141,17 @@ function devBridge(): Bridge {
     ready: () => undefined,
     openFile: () => input.click(),
     saveViewSettings: (s) => Object.assign(settings, s),
+    practice: (c) => {
+      if (c.cmd === 'play') {
+        if (p.loop.enabled && (p.pos < p.loop.start - 0.5 || p.pos >= p.loop.end)) p.pos = p.loop.start;
+        p.playing = true;
+      } else if (c.cmd === 'stop') p.playing = false;
+      else if (c.cmd === 'seek') p.pos = Math.max(0, c.seconds);
+      else if (c.cmd === 'speed') p.speed = c.speed;
+      else if (c.cmd === 'loop') p.loop = { enabled: c.enabled, start: c.start, end: c.end };
+    },
+    openBackingTrack: () => undefined,
+    clearBackingTrack: () => undefined,
     saveMidi: (name, data) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([base64ToBytes(data) as BlobPart], { type: 'audio/midi' }));

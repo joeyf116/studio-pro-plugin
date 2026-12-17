@@ -8,6 +8,11 @@ StudioProTabProcessor::StudioProTabProcessor()
 {
 }
 
+void StudioProTabProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    practice.prepare (sampleRate, samplesPerBlock);
+}
+
 bool StudioProTabProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
@@ -25,6 +30,9 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     // Audio passes straight through; clear any extra outputs.
     for (auto ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, buffer.getNumSamples());
+
+    // Built-in practice player (adds the slowed-down backing track, if playing).
+    practice.process (buffer);
 
     auto* hostPlayHead = getPlayHead();
 
@@ -59,6 +67,20 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
 
     isPlaying = position->getIsPlaying();
+
+    const auto loop = position->getLoopPoints();
+
+    if (loop.hasValue() && loop->ppqEnd > loop->ppqStart)
+    {
+        loopStartPpq = loop->ppqStart;
+        loopEndPpq = loop->ppqEnd;
+        isLooping = position->getIsLooping();
+    }
+    else
+    {
+        isLooping = false;
+    }
+
     transportValid = true;
 }
 
@@ -70,6 +92,9 @@ StudioProTabProcessor::Transport StudioProTabProcessor::getTransport() const
     t.timeSigNumerator = timeSigNumerator.load();
     t.timeSigDenominator = timeSigDenominator.load();
     t.isPlaying = isPlaying.load();
+    t.isLooping = isLooping.load();
+    t.loopStartPpq = loopStartPpq.load();
+    t.loopEndPpq = loopEndPpq.load();
     t.isValid = transportValid.load();
     return t;
 }
@@ -87,15 +112,43 @@ void StudioProTabProcessor::setScore (juce::MemoryBlock data, const juce::String
     session.scoreData = std::move (data);
     session.scoreName = name;
     session.trackIndex = 0;
+    session.loopFromBar = 0;
+    session.loopToBar = 0;
 }
 
-void StudioProTabProcessor::setViewSettings (int startBar, int trackIndex, double zoom, const juce::String& staveProfile)
+void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
 {
     const juce::ScopedLock sl (sessionLock);
-    session.startBar = juce::jlimit (-999, 9999, startBar);
-    session.trackIndex = juce::jmax (0, trackIndex);
-    session.zoom = juce::jlimit (0.25, 4.0, zoom);
-    session.staveProfile = staveProfile.isNotEmpty() ? staveProfile : juce::String ("default");
+    session.startBar = juce::jlimit (-999, 9999, v.startBar);
+    session.trackIndex = juce::jmax (0, v.trackIndex);
+    session.zoom = juce::jlimit (0.25, 4.0, v.zoom);
+    session.staveProfile = v.staveProfile.isNotEmpty() ? v.staveProfile : juce::String ("default");
+    session.loopFromBar = juce::jmax (0, v.loopFromBar);
+    session.loopToBar = juce::jmax (session.loopFromBar, v.loopToBar);
+    session.mode = v.mode == "practice" ? juce::String ("practice") : juce::String ("host");
+    session.audioOffset = v.audioOffset;
+    session.speed = juce::jlimit (PracticePlayer::minSpeed, PracticePlayer::maxSpeed, v.speed);
+    session.volume = juce::jlimit (0.0, 2.0, v.volume);
+    practice.setSpeed (session.speed);
+    practice.setVolume ((float) session.volume);
+}
+
+bool StudioProTabProcessor::setBackingTrack (const juce::File& file, juce::String& error)
+{
+    if (file == juce::File{})
+    {
+        practice.clearBackingTrack();
+        const juce::ScopedLock sl (sessionLock);
+        session.backingTrackPath = {};
+        return true;
+    }
+
+    if (! practice.loadBackingTrack (file, error))
+        return false;
+
+    const juce::ScopedLock sl (sessionLock);
+    session.backingTrackPath = file.getFullPathName();
+    return true;
 }
 
 //==============================================================================
@@ -110,6 +163,13 @@ void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("trackIndex", s.trackIndex);
     xml.setAttribute ("zoom", s.zoom);
     xml.setAttribute ("staveProfile", s.staveProfile);
+    xml.setAttribute ("loopFromBar", s.loopFromBar);
+    xml.setAttribute ("loopToBar", s.loopToBar);
+    xml.setAttribute ("mode", s.mode);
+    xml.setAttribute ("backingTrack", s.backingTrackPath);
+    xml.setAttribute ("audioOffset", s.audioOffset);
+    xml.setAttribute ("speed", s.speed);
+    xml.setAttribute ("volume", s.volume);
 
     if (s.scoreData.getSize() > 0)
         xml.createNewChildElement ("Score")->addTextElement (s.scoreData.toBase64Encoding());
@@ -130,6 +190,27 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
     s.trackIndex = xml->getIntAttribute ("trackIndex", 0);
     s.zoom = xml->getDoubleAttribute ("zoom", 1.0);
     s.staveProfile = xml->getStringAttribute ("staveProfile", "default");
+    s.loopFromBar = xml->getIntAttribute ("loopFromBar", 0);
+    s.loopToBar = xml->getIntAttribute ("loopToBar", 0);
+    s.mode = xml->getStringAttribute ("mode", "host");
+    s.backingTrackPath = xml->getStringAttribute ("backingTrack");
+    s.audioOffset = xml->getDoubleAttribute ("audioOffset", 0.0);
+    s.speed = juce::jlimit (PracticePlayer::minSpeed, PracticePlayer::maxSpeed, xml->getDoubleAttribute ("speed", 1.0));
+    s.volume = juce::jlimit (0.0, 2.0, xml->getDoubleAttribute ("volume", 1.0));
+
+    practice.stop();
+    practice.setSpeed (s.speed);
+    practice.setVolume ((float) s.volume);
+
+    if (const juce::File backing (s.backingTrackPath); s.backingTrackPath.isNotEmpty() && backing.existsAsFile())
+    {
+        juce::String error;
+        practice.loadBackingTrack (backing, error);
+    }
+    else
+    {
+        practice.clearBackingTrack();
+    }
 
     if (auto* score = xml->getChildByName ("Score"))
         s.scoreData.fromBase64Encoding (score->getAllSubText());
