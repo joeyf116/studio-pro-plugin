@@ -85,13 +85,6 @@ const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 /** In a normal browser, ?app shows the standalone app's layout (for UI work). */
 const devAppMode = new URLSearchParams(location.search).has('app');
 
-const staveProfiles: Record<string, alphaTab.StaveProfile> = {
-  default: alphaTab.StaveProfile.Default,
-  tab: alphaTab.StaveProfile.Tab,
-  scoretab: alphaTab.StaveProfile.ScoreTab,
-  score: alphaTab.StaveProfile.Score,
-};
-
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
@@ -156,21 +149,26 @@ api.scoreLoaded.on((s) => {
 
   // One MIDI pass gives both the tick lookup (playback order, repeats expanded)
   // for the cursor and the standard MIDI file the built-in synth plays.
-  const midi = new alphaTab.midi.MidiFile();
-  midi.format = alphaTab.midi.MidiFileFormat.MultiTrack;
-  const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi, true));
-  generator.generate();
-  tickLookup = generator.tickLookup;
-  tempoMap = buildTempoMap(tickLookup);
+  // Each step is guarded so one problem (unusual file data) doesn't stop the rest.
+  let midi: alphaTab.midi.MidiFile | null = null;
+  guarded('timing', () => {
+    const m = new alphaTab.midi.MidiFile();
+    m.format = alphaTab.midi.MidiFileFormat.MultiTrack;
+    const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(m, true));
+    generator.generate();
+    tickLookup = generator.tickLookup;
+    tempoMap = buildTempoMap(tickLookup);
+    midi = m;
+  });
   practiceLoopKey = '';
 
-  if (view.trackIndex >= s.tracks.length) {
+  if (!(view.trackIndex >= 0 && view.trackIndex < s.tracks.length)) {
     view.trackIndex = 0;
     api.renderTracks([s.tracks[0]]);
   }
-  buildTrackList();
-  buildStrip();
-  loadSynth(midi);
+  guarded('track list', buildTrackList);
+  guarded('timeline', buildStrip);
+  guarded('tab sound', () => loadSynth(midi));
   ui.exportMidi.disabled = false;
   ui.empty.hidden = true;
 });
@@ -234,7 +232,24 @@ function resetRecovery() {
     api.updateSettings();
   }
 }
-window.addEventListener('error', (e) => showError(e.message));
+/** Run one step of loading; report a failure (with where it happened) instead of aborting. */
+function guarded(what: string, fn: () => void) {
+  try {
+    fn();
+  } catch (e) {
+    console.error(`${what} failed`, e);
+    showError(`${what}: ${(e as Error)?.message ?? e}`);
+  }
+}
+
+window.addEventListener('error', (e) => {
+  console.error('Uncaught', e.error ?? e.message, e.filename, e.lineno);
+  // Name the first frame of our own code (or the source), so a report says where it came from.
+  const stack = String((e.error as Error | undefined)?.stack ?? '');
+  const frame = stack.split('\n').slice(1).find((l) => l.includes('/assets/')) ?? '';
+  const where = frame.match(/at (\S+)/)?.[1] ?? '';
+  showError(`${e.message}${where ? ` (in ${where})` : ''}`);
+});
 window.addEventListener('unhandledrejection', (e) => showError(String(e.reason?.message ?? e.reason)));
 
 function showError(text: string) {
@@ -343,6 +358,7 @@ bridge.onSession((s: Session) => {
   const fixed = fixForcedBeamsAcrossTuplets(loaded);
   if (fixed > 0) console.info(`Adjusted beaming on ${fixed} beat(s) to avoid an alphaTab drawing bug`);
   if (view.trackIndex >= loaded.tracks.length) view.trackIndex = 0;
+  applyStaffDisplay(loaded);
   api.renderScore(loaded, [view.trackIndex]);
 });
 
@@ -532,8 +548,42 @@ ui.sidebarToggle.addEventListener('click', () => setSidebar(document.body.classL
 
 function applyDisplaySettings() {
   api.settings.display.scale = view.zoom;
-  api.settings.display.staveProfile = staveProfiles[view.staveProfile] ?? alphaTab.StaveProfile.Default;
+  // The Tab / Both / Notes choice is applied to the staves themselves (below), not
+  // through alphaTab's stave profiles: a profile that asks for notation a staff
+  // doesn't have (e.g. "Notes" on a tab-only part, "Tab" on drums) leaves the
+  // system empty and alphaTab 1.9 crashes ("reading 'staves'").
+  api.settings.display.staveProfile = alphaTab.StaveProfile.Default;
   api.updateSettings();
+  if (score) applyStaffDisplay(score);
+}
+
+interface StaffDisplay { tab: boolean; notation: boolean; slash: boolean; numbered: boolean }
+const fileStaffDisplay = new WeakMap<alphaTab.model.Staff, StaffDisplay>();
+
+/** Show tab / notation per staff for the chosen view, always leaving something drawable. */
+function applyStaffDisplay(s: alphaTab.model.Score) {
+  for (const track of s.tracks) {
+    for (const staff of track.staves) {
+      let file = fileStaffDisplay.get(staff);
+      if (!file) {
+        file = { tab: staff.showTablature, notation: staff.showStandardNotation, slash: staff.showSlash, numbered: staff.showNumbered };
+        fileStaffDisplay.set(staff, file);
+      }
+      const canTab = !staff.isPercussion && staff.tuning.length > 0;
+      let d: StaffDisplay;
+      switch (view.staveProfile) {
+        case 'tab': d = { tab: canTab, notation: !canTab, slash: false, numbered: false }; break;
+        case 'scoretab': d = { tab: canTab, notation: true, slash: false, numbered: false }; break;
+        case 'score': d = { tab: false, notation: true, slash: false, numbered: false }; break;
+        default: d = { ...file, tab: file.tab && canTab };
+      }
+      if (!d.tab && !d.notation && !d.slash && !d.numbered) d.notation = true;
+      staff.showTablature = d.tab;
+      staff.showStandardNotation = d.notation;
+      staff.showSlash = d.slash;
+      staff.showNumbered = d.numbered;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -800,8 +850,10 @@ ui.zoomIn.addEventListener('click', () => stepZoom(1));
 for (const r of staveRadios) {
   r.addEventListener('change', () => {
     view.staveProfile = r.value;
+    resetRecovery();
     applyDisplaySettings();
-    if (score) api.render();
+    // renderScore: the staves changed, and the render worker keeps its own copy of the score.
+    if (score) api.renderScore(score, [view.trackIndex]);
     saveView();
   });
 }
