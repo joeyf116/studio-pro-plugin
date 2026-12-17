@@ -7,6 +7,16 @@
 **Download:** the [latest release](https://github.com/joeyf116/studio-pro-plugin/releases/latest) has the VST3 plugin and the
 StudioProTab Practice app for Windows (x64) and Linux (x64). Every push also builds both on GitHub Actions.
 
+**Windows install / update:** run `StudioProTab-Setup-<version>-x64.exe` from the release. It installs the app
+(Program Files\StudioProTab, Start menu) and the VST3 (Common Files\VST3) together. Running the installer of a newer
+release **upgrades the existing install in place**: same folder, one entry in *Installed apps*, the old VST3 bundle is
+replaced, and the app is closed first if it's running (close Studio Pro too if it has the plugin loaded). Your settings and
+songs in `%APPDATA%\StudioProTab` are kept, also when uninstalling. Uninstall from *Settings > Apps > Installed apps*.
+The zip is still there for a manual install.
+
+**Making a release:** publish a GitHub release with a tag like `v1.0.1` (always higher than the last). The build takes the
+version from the tag and attaches the installer, the Windows zip and the Linux tarball to the release.
+
 A VST3 plugin for **Fender Studio Pro 8** (formerly Studio One) that opens a
 Guitar Pro file and scrolls the tab along with Studio Pro's playhead, so you
 can practice songs without leaving the DAW.
