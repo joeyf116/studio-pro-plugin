@@ -30,7 +30,11 @@ export type PracticeCommand =
   | { cmd: 'speed'; speed: number }
   | { cmd: 'volume'; volume: number }
   | { cmd: 'loop'; enabled: boolean; start: number; end: number }
-  | { cmd: 'mix'; input: number; master: number };
+  | { cmd: 'mix'; input: number; master: number }
+  /** Built-in synth: the tab's MIDI (base64 standard MIDI file, '' = none), its level, per-channel gains. */
+  | { cmd: 'synthLoad'; data: string }
+  | { cmd: 'synthVolume'; volume: number }
+  | { cmd: 'synthChannels'; gains: number[] };
 
 export interface Session {
   name: string;
@@ -54,6 +58,10 @@ export interface Session {
   inputMute?: boolean;
   backingMute?: boolean;
   loopEnabled?: boolean;
+  synthGain?: number;
+  synthMute?: boolean;
+  /** Per-track mute / solo / volume for the synth, as JSON (kept by the host for the UI). */
+  trackMix?: string;
   /** True in the standalone practice app (no host transport: always the practice player). */
   app?: boolean;
 }
@@ -166,6 +174,7 @@ function devBridge(): Bridge {
       else if (c.cmd === 'seek') p.pos = Math.max(0, c.seconds);
       else if (c.cmd === 'speed') p.speed = c.speed;
       else if (c.cmd === 'loop') p.loop = { enabled: c.enabled, start: c.start, end: c.end };
+      (window as any).__lastPractice = { ...(window as any).__lastPractice, [c.cmd]: c };
     },
     openBackingTrack: () => undefined,
     clearBackingTrack: () => undefined,

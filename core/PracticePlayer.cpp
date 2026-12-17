@@ -30,6 +30,7 @@ void PracticePlayer::prepare (double sampleRate, int maximumBlockSize)
         configureStretch (*track);
 
     needsSeek = true;
+    synth.prepare (hostSampleRate, maxBlockSize);
 }
 
 void PracticePlayer::configureStretch (const Track& t)
@@ -70,7 +71,11 @@ void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
     }
 
     if (! playing.load())
+    {
+        const auto at = position.load() - scoreOffset.load();
+        synth.render (buffer, at, at);   // release tails only
         return;
+    }
 
     const auto currentSpeed = juce::jlimit (minSpeed, maxSpeed, speed.load());
     auto pos = position.load();
@@ -122,11 +127,22 @@ void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             buffer.addFrom (ch, 0, outputScratch[(size_t) juce::jmin (ch, 1)].data(), outCount, gain);
 
-        if (pos >= duration.load() + 0.5)
+        if (pos >= duration.load() + 0.5 && ! synth.hasSong())
             playing = false;   // ran off the end of the backing track
     }
 
-    position = pos + numSamples * currentSpeed / hostSampleRate;
+    const auto next = pos + numSamples * currentSpeed / hostSampleRate;
+    const auto offset = scoreOffset.load();
+    synth.render (buffer, pos - offset, next - offset);
+    position = next;
+
+    // Without a backing track, stop a moment after the last note of the tab.
+    if (synth.hasSong() && next - offset > synth.getLength() + 2.0
+        && next >= duration.load() + 0.5 && ! loopEnabled.load())
+    {
+        playing = false;
+        synth.allNotesOff();
+    }
 }
 
 //==============================================================================
@@ -186,6 +202,7 @@ void PracticePlayer::play()
 void PracticePlayer::stop()
 {
     playing = false;
+    synth.allNotesOff();
 }
 
 void PracticePlayer::seek (double seconds)

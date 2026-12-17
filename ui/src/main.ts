@@ -15,7 +15,7 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const ui = {
   open: el<HTMLButtonElement>('open'),
   fileName: el<HTMLSpanElement>('file-name'),
-  trackList: el<HTMLDivElement>('track-list'),
+  trackList: el<HTMLUListElement>('track-list'),
   noTracks: el<HTMLParagraphElement>('no-tracks'),
   startBar: el<HTMLInputElement>('start-bar'),
   zoomOut: el<HTMLButtonElement>('zoom-out'),
@@ -70,6 +70,9 @@ const ui = {
   mixInputVal: el<HTMLOutputElement>('mix-input-val'),
   muteInput: el<HTMLButtonElement>('mute-input'),
   mixMaster: el<HTMLInputElement>('mix-master'),
+  mixSynth: el<HTMLInputElement>('mix-synth'),
+  mixSynthVal: el<HTMLOutputElement>('mix-synth-val'),
+  muteSynth: el<HTMLButtonElement>('mute-synth'),
   mixMasterVal: el<HTMLOutputElement>('mix-master-val'),
   meterInput: el<HTMLDivElement>('meter-input'),
   meterOutput: el<HTMLDivElement>('meter-output'),
@@ -95,6 +98,7 @@ const view = {
   startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
   mode: 'host' as 'host' | 'practice', audioOffset: 0, speed: 1, volume: 1,
   inputGain: 1, masterGain: 1, inputMute: false, backingMute: false, loopEnabled: true,
+  synthGain: 1, synthMute: false, trackMix: '',
 };
 /** Song tempo map in playback order: tick <-> milliseconds for the practice player. */
 let tempoMap: { tick: number; ms: number; bpm: number }[] = [];
@@ -160,6 +164,7 @@ api.scoreLoaded.on((s) => {
   }
   buildTrackList();
   buildStrip();
+  loadSynth(s);
   ui.exportMidi.disabled = false;
   ui.empty.hidden = true;
 });
@@ -255,12 +260,17 @@ bridge.onSession((s: Session) => {
   view.inputMute = !!s.inputMute;
   view.backingMute = !!s.backingMute;
   view.loopEnabled = s.loopEnabled ?? true;
+  view.synthGain = s.synthGain ?? 1;
+  view.synthMute = !!s.synthMute;
+  view.trackMix = s.trackMix ?? '';
+  try { trackMix = view.trackMix ? JSON.parse(view.trackMix) : {}; } catch { trackMix = {}; }
+  document.body.classList.toggle('has-backing', !!s.hasBackingTrack);
   view.audioOffset = s.audioOffset ?? 0;
   view.speed = s.speed || 1;
   view.volume = s.volume ?? 1;
   loopAnchor = view.loopFromBar;
-  ui.pBackingName.textContent = s.backingTrack || (s.hasBackingTrack ? 'Loaded' : 'None');
-  ui.pBackingName.title = s.hasBackingTrack ? '' : 'Without a backing track the player runs as a silent clock';
+  ui.pBackingName.textContent = s.backingTrack ? s.backingTrack.split(/[\\/]/).pop()! : s.hasBackingTrack ? 'Loaded' : 'Optional';
+  ui.pBackingName.title = s.backingTrack || 'The tab plays by itself; add a recording to play along with it too';
   ui.pBackingClear.hidden = !s.hasBackingTrack;
   bridge.practice({ cmd: 'speed', speed: view.speed });
   sendMix();
@@ -273,6 +283,7 @@ bridge.onSession((s: Session) => {
     fileName = '';
     buildTrackList();
     buildStrip();
+    loadSynth(null);
     ui.fileName.textContent = 'No file loaded';
     ui.exportMidi.disabled = true;
     ui.empty.hidden = false;
@@ -319,6 +330,7 @@ function syncControls() {
   ui.pVolume.value = String(Math.round(view.volume * 100));
   ui.mixInput.value = String(Math.round(view.inputGain * 100));
   ui.mixMaster.value = String(Math.round(view.masterGain * 100));
+  ui.mixSynth.value = String(Math.round(view.synthGain * 100));
   showMix();
 }
 
@@ -342,6 +354,7 @@ function showMix() {
     [ui.mixInput, ui.mixInputVal, ui.muteInput, view.inputGain, view.inputMute],
     [ui.pVolume, ui.pVolumeVal, ui.muteBacking, view.volume, view.backingMute],
     [ui.mixMaster, ui.mixMasterVal, null, view.masterGain, false],
+    [ui.mixSynth, ui.mixSynthVal, ui.muteSynth, view.synthGain, view.synthMute],
   ];
   for (const [slider, out, mute, gain, muted] of rows) {
     const text = muted ? 'Muted' : dbText(gain);
@@ -354,6 +367,7 @@ function showMix() {
 function sendMix() {
   bridge.practice({ cmd: 'mix', input: view.inputMute ? 0 : view.inputGain, master: view.masterGain });
   bridge.practice({ cmd: 'volume', volume: view.backingMute ? 0 : view.volume });
+  bridge.practice({ cmd: 'synthVolume', volume: view.synthMute ? 0 : view.synthGain });
 }
 
 function bindFader(slider: HTMLInputElement, set: (gain: number) => void) {
@@ -375,6 +389,13 @@ function bindFader(slider: HTMLInputElement, set: (gain: number) => void) {
 bindFader(ui.mixInput, (g) => (view.inputGain = g));
 bindFader(ui.pVolume, (g) => (view.volume = g));
 bindFader(ui.mixMaster, (g) => (view.masterGain = g));
+bindFader(ui.mixSynth, (g) => (view.synthGain = g));
+ui.muteSynth.addEventListener('click', () => {
+  view.synthMute = !view.synthMute;
+  showMix();
+  sendMix();
+  saveView();
+});
 
 ui.muteInput.addEventListener('click', () => {
   view.inputMute = !view.inputMute;
@@ -487,44 +508,163 @@ function applyDisplaySettings() {
 ui.open.addEventListener('click', () => bridge.openFile());
 ui.emptyOpen.addEventListener('click', () => bridge.openFile());
 
+// ---------------------------------------------------------------------------
+// Track list: pick the track to show; mute / solo / volume for the tab's sound
+// ---------------------------------------------------------------------------
+interface TrackMixEntry { m?: boolean; s?: boolean; v?: number }
+let trackMix: Record<number, TrackMixEntry> = {};
+const TRACK_COLORS = ['#e8833a', '#4f8fd6', '#3aa676', '#b067c9', '#d6b23a', '#d65a6f', '#3ab0b0', '#8a8f99'];
+let expandedTrack = -1;
+
+function trackLabel(t: alphaTab.model.Track) {
+  if (t.isPercussion) return 'Drums';
+  const strings = t.staves[0]?.tuning?.length ?? 0;
+  return strings ? `${strings}-string` : '';
+}
+
 function buildTrackList() {
   const tracks = score?.tracks ?? [];
   ui.noTracks.hidden = tracks.length > 0;
   ui.trackList.replaceChildren(...tracks.map((t, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'track';
-    b.setAttribute('role', 'option');
-    b.dataset.index = String(i);
-    const name = document.createElement('span');
-    name.className = 'track-name';
-    name.textContent = t.name || `Track ${i + 1}`;
-    const info = document.createElement('span');
-    info.className = 'track-info';
-    const strings = t.staves[0]?.tuning?.length ?? 0;
-    info.textContent = t.isPercussion ? 'Drums' : strings ? `${strings} strings` : '';
-    b.append(name, info);
-    b.addEventListener('click', () => selectTrack(i));
-    return b;
+    const mix = trackMix[i] ?? {};
+    const li = document.createElement('li');
+    li.className = 'track';
+    li.dataset.index = String(i);
+    li.style.setProperty('--track-color', TRACK_COLORS[i % TRACK_COLORS.length]);
+    const name = t.name || `Track ${i + 1}`;
+    li.innerHTML = `
+      <div class="track-row">
+        <button class="track-pick" type="button" title="Show this track">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="track-text"><span class="track-name"></span><span class="track-info"></span></span>
+        </button>
+        <button class="track-more icon-btn small" type="button" aria-expanded="false" title="Track volume">
+          <svg aria-hidden="true"><use href="#i-chevron" /></svg><span class="sr-only">Volume for ${escapeHtml(name)}</span>
+        </button>
+        <button class="track-mute" type="button" aria-pressed="false" title="Mute this track's sound">M<span class="sr-only"> (mute ${escapeHtml(name)})</span></button>
+        <button class="track-solo" type="button" aria-pressed="false" title="Solo: hear only this track">S<span class="sr-only"> (solo ${escapeHtml(name)})</span></button>
+      </div>
+      <div class="track-vol" hidden>
+        <input type="range" min="0" max="150" step="1" aria-label="Volume for ${escapeHtml(name)}" title="Double-click for 0 dB" />
+        <output></output>
+      </div>`;
+    li.querySelector('.track-name')!.textContent = name;
+    li.querySelector('.track-info')!.textContent = trackLabel(t);
+    li.querySelector<HTMLButtonElement>('.track-pick')!.addEventListener('click', () => selectTrack(i));
+    li.querySelector<HTMLButtonElement>('.track-mute')!.addEventListener('click', () => setTrackMix(i, { m: !trackMix[i]?.m }));
+    li.querySelector<HTMLButtonElement>('.track-solo')!.addEventListener('click', () => setTrackMix(i, { s: !trackMix[i]?.s }));
+    li.querySelector<HTMLButtonElement>('.track-more')!.addEventListener('click', () => {
+      expandedTrack = expandedTrack === i ? -1 : i;
+      markTracks();
+    });
+    const vol = li.querySelector<HTMLInputElement>('.track-vol input')!;
+    vol.value = String(Math.round((mix.v ?? 1) * 100));
+    vol.addEventListener('input', () => setTrackMix(i, { v: Number(vol.value) / 100 }, false));
+    vol.addEventListener('change', () => saveView());
+    vol.addEventListener('dblclick', () => { vol.value = '100'; setTrackMix(i, { v: 1 }); });
+    return li;
   }));
-  markSelectedTrack();
+  markTracks();
+  updateSongInfo();
 }
 
-function markSelectedTrack() {
-  for (const b of ui.trackList.querySelectorAll<HTMLButtonElement>('.track')) {
-    const on = Number(b.dataset.index) === view.trackIndex;
-    b.setAttribute('aria-selected', String(on));
-    b.tabIndex = on ? 0 : -1;
+function escapeHtml(text: string) {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+function markSelectedTrack() { markTracks(); }
+
+function markTracks() {
+  const anySolo = Object.values(trackMix).some((m) => m.s);
+  for (const li of ui.trackList.querySelectorAll<HTMLLIElement>('.track')) {
+    const i = Number(li.dataset.index);
+    const mix = trackMix[i] ?? {};
+    const selected = i === view.trackIndex;
+    li.classList.toggle('selected', selected);
+    li.querySelector('.track-pick')!.setAttribute('aria-current', selected ? 'true' : 'false');
+    li.querySelector('.track-mute')!.setAttribute('aria-pressed', String(!!mix.m));
+    li.querySelector('.track-solo')!.setAttribute('aria-pressed', String(!!mix.s));
+    li.classList.toggle('silent', !!mix.m || (anySolo && !mix.s));
+    const open = expandedTrack === i;
+    li.querySelector('.track-more')!.setAttribute('aria-expanded', String(open));
+    (li.querySelector('.track-vol') as HTMLElement).hidden = !open;
+    const out = li.querySelector('.track-vol output')!;
+    out.textContent = dbText(mix.v ?? 1);
   }
 }
 
-// Arrow keys move between tracks inside the list (listbox pattern).
+function setTrackMix(i: number, change: TrackMixEntry, save = true) {
+  const next = { ...(trackMix[i] ?? {}), ...change };
+  if (!next.m) delete next.m;
+  if (!next.s) delete next.s;
+  if (next.v === undefined || Math.abs(next.v - 1) < 0.001) delete next.v;
+  if (Object.keys(next).length) trackMix[i] = next; else delete trackMix[i];
+  markTracks();
+  sendTrackMix();
+  if (save) saveView();
+}
+
+/** Per-MIDI-channel gains for the synth, from each track's mute / solo / volume. */
+function sendTrackMix() {
+  view.trackMix = Object.keys(trackMix).length ? JSON.stringify(trackMix) : '';
+  if (!score) return;
+  const gains = new Array<number>(16).fill(1);
+  const anySolo = Object.values(trackMix).some((m) => m.s);
+  score.tracks.forEach((t, i) => {
+    const m = trackMix[i] ?? {};
+    const g = m.m || (anySolo && !m.s) ? 0 : (m.v ?? 1);
+    for (const ch of [t.playbackInfo.primaryChannel, t.playbackInfo.secondaryChannel])
+      if (ch >= 0 && ch < 16) gains[ch] = g;
+  });
+  bridge.practice({ cmd: 'synthChannels', gains });
+}
+
+/** Send the tab's MIDI to the built-in synth (standard MIDI, same timeline as the cursor). */
+function loadSynth(s: alphaTab.model.Score | null) {
+  if (!s) {
+    bridge.practice({ cmd: 'synthLoad', data: '' });
+    return;
+  }
+  const midi = new alphaTab.midi.MidiFile();
+  midi.format = alphaTab.midi.MidiFileFormat.MultiTrack;
+  new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi, true)).generate();
+  bridge.practice({ cmd: 'synthLoad', data: bytesToBase64(midi.toBinary()) });
+  sendTrackMix();
+}
+
+// Song facts at the bottom of the sidebar.
+const KEYS = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
+const MINOR_KEYS = ['Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#'];
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+function updateSongInfo() {
+  const section = document.getElementById('song-info')!;
+  const track = score?.tracks[view.trackIndex];
+  section.hidden = !score;
+  if (!score || !track) return;
+  const first = score.masterBars[0];
+  const set = (id: string, text: string) => { document.getElementById(id)!.textContent = text; };
+  set('info-tempo', `\u2669 = ${Math.round(score.tempo)}`);
+  set('info-time', first ? `${first.timeSignatureNumerator}/${first.timeSignatureDenominator}` : '');
+  const bar = track.staves[0]?.bars[0];
+  const ks = (bar?.keySignature ?? 0) as number;
+  const minor = ((bar?.keySignatureType ?? 0) as number) === 1;
+  set('info-key', `${(minor ? MINOR_KEYS : KEYS)[ks + 7] ?? ''} ${minor ? 'minor' : 'major'}`);
+  set('info-bars', String(score.masterBars.length));
+  const staff = track.staves[0];
+  const tuning = staff?.tuning ?? [];
+  set('info-tuning', track.isPercussion || !tuning.length ? '\u2014' : [...tuning].reverse().map((v) => NOTE_NAMES[v % 12]).join(' '));
+  set('info-capo', staff?.capo ? String(staff.capo) : '\u2014');
+}
+
+// Arrow keys move between tracks inside the list.
 ui.trackList.addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  if (!(e.target as HTMLElement).classList.contains('track-pick')) return;
   e.preventDefault();
   e.stopPropagation();
   selectTrack(view.trackIndex + (e.key === 'ArrowDown' ? 1 : -1));
-  ui.trackList.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+  ui.trackList.querySelector<HTMLButtonElement>('.selected .track-pick')?.focus();
 });
 
 function selectTrack(index: number) {
@@ -540,6 +680,7 @@ function selectTrack(index: number) {
   hideCursor();
   resetRecovery();
   api.renderTracks([score.tracks[index]]);
+  updateSongInfo();
   saveView();
 }
 

@@ -31,6 +31,13 @@ FetchContent_Declare(signalsmith-stretch
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(signalsmith-stretch)
 
+# TinySoundFont (MIT): plays the tab's own MIDI through a General MIDI sound bank,
+# so a Guitar Pro file can be heard without a backing track.
+FetchContent_Declare(tinysoundfont
+    GIT_REPOSITORY https://github.com/schellingb/TinySoundFont.git
+    GIT_TAG        a3621a19c6504885cd9583e6e26c35bc954fc8ec)
+FetchContent_MakeAvailable(tinysoundfont)
+
 # ---------------------------------------------------------------------------
 # Web UI (alphaTab). Built with npm, zipped, and embedded as binary data.
 # ---------------------------------------------------------------------------
@@ -68,7 +75,7 @@ add_custom_command(
 
 add_custom_target(StudioProTabUI DEPENDS "${UI_ZIP}")
 
-juce_add_binary_data(StudioProTabAssets SOURCES "${UI_ZIP}")
+juce_add_binary_data(StudioProTabAssets SOURCES "${UI_ZIP}" "${CMAKE_CURRENT_SOURCE_DIR}/core/soundfont/sonivox.sf2")
 add_dependencies(StudioProTabAssets StudioProTabUI)
 
 # ---------------------------------------------------------------------------
@@ -80,9 +87,10 @@ add_library(StudioProTabCore INTERFACE)
 target_sources(StudioProTabCore INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/core/PluginProcessor.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/PluginEditor.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/core/PracticePlayer.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/PracticePlayer.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/TabSynth.cpp")
 
-target_include_directories(StudioProTabCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/core")
+target_include_directories(StudioProTabCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/core" "${tinysoundfont_SOURCE_DIR}")
 
 target_compile_definitions(StudioProTabCore INTERFACE
     JUCE_USE_CURL=0

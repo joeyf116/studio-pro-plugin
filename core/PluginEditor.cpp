@@ -84,6 +84,9 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        settings.masterGain = (double) v.getProperty ("masterGain", 1.0);
                        settings.inputMute = (bool) v.getProperty ("inputMute", false);
                        settings.backingMute = (bool) v.getProperty ("backingMute", false);
+                       settings.synthGain = (double) v.getProperty ("synthGain", 1.0);
+                       settings.synthMute = (bool) v.getProperty ("synthMute", false);
+                       settings.trackMix = v.getProperty ("trackMix", {}).toString();
                        processor.setViewSettings (settings);
                    })
                    .withEventListener ("practice", [this] (const juce::var& v) { handlePracticeCommand (v); })
@@ -193,6 +196,9 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("masterGain", s.masterGain);
     obj->setProperty ("inputMute", s.inputMute);
     obj->setProperty ("backingMute", s.backingMute);
+    obj->setProperty ("synthGain", s.synthGain);
+    obj->setProperty ("synthMute", s.synthMute);
+    obj->setProperty ("trackMix", s.trackMix);
     obj->setProperty ("app", processor.isRunningInApp());
 
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
@@ -238,6 +244,34 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
     else if (cmd == "volume") player.setVolume ((float) (double) v.getProperty ("volume", 1.0));
     else if (cmd == "mix")    processor.setMix ((float) (double) v.getProperty ("input", 1.0),
                                                 (float) (double) v.getProperty ("master", 1.0));
+    else if (cmd == "synthVolume")
+        player.getSynth().setGain ((float) (double) v.getProperty ("volume", 1.0));
+    else if (cmd == "synthChannels")
+    {
+        std::array<float, TabSynth::numChannels> gains;
+        gains.fill (1.0f);
+
+        if (const auto* arr = v.getProperty ("gains", {}).getArray())
+            for (int i = 0; i < juce::jmin ((int) gains.size(), arr->size()); ++i)
+                gains[(size_t) i] = (float) (double) (*arr)[i];
+
+        player.getSynth().setChannelGains (gains);
+    }
+    else if (cmd == "synthLoad")
+    {
+        juce::MemoryOutputStream decoded;
+
+        if (juce::Base64::convertFromBase64 (decoded, v.getProperty ("data", {}).toString()) && decoded.getDataSize() > 0)
+        {
+            juce::String error;
+            if (! player.getSynth().loadMidi (decoded.getData(), decoded.getDataSize(), error))
+                DBG (error);
+        }
+        else
+        {
+            player.getSynth().clear();
+        }
+    }
     else if (cmd == "loop")   player.setLoop ((bool) v.getProperty ("enabled", false),
                                               (double) v.getProperty ("start", 0.0),
                                               (double) v.getProperty ("end", 0.0));

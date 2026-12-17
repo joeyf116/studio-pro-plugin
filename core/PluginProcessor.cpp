@@ -126,6 +126,7 @@ void StudioProTabProcessor::applyMix (const Session& s)
 {
     setMix (s.inputMute ? 0.0f : (float) s.inputGain, (float) s.masterGain);
     practice.setVolume (s.backingMute ? 0.0f : (float) s.volume);
+    practice.getSynth().setGain (s.synthMute ? 0.0f : (float) s.synthGain);
 }
 
 StudioProTabProcessor::Transport StudioProTabProcessor::getTransport() const
@@ -158,6 +159,7 @@ void StudioProTabProcessor::setScore (juce::MemoryBlock data, const juce::String
     session.trackIndex = 0;
     session.loopFromBar = 0;
     session.loopToBar = 0;
+    session.trackMix = {};
 }
 
 void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
@@ -178,7 +180,11 @@ void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
     session.masterGain = juce::jlimit (0.0, 2.0, v.masterGain);
     session.inputMute = v.inputMute;
     session.backingMute = v.backingMute;
+    session.synthGain = juce::jlimit (0.0, 2.0, v.synthGain);
+    session.synthMute = v.synthMute;
+    session.trackMix = v.trackMix;
     practice.setSpeed (session.speed);
+    practice.setScoreOffset (session.audioOffset);
     applyMix (session);
 }
 
@@ -224,6 +230,9 @@ void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("masterGain", s.masterGain);
     xml.setAttribute ("inputMute", s.inputMute);
     xml.setAttribute ("backingMute", s.backingMute);
+    xml.setAttribute ("synthGain", s.synthGain);
+    xml.setAttribute ("synthMute", s.synthMute);
+    xml.setAttribute ("trackMix", s.trackMix);
 
     if (s.scoreData.getSize() > 0)
         xml.createNewChildElement ("Score")->addTextElement (s.scoreData.toBase64Encoding());
@@ -256,9 +265,13 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
     s.masterGain = juce::jlimit (0.0, 2.0, xml->getDoubleAttribute ("masterGain", 1.0));
     s.inputMute = xml->getBoolAttribute ("inputMute", false);
     s.backingMute = xml->getBoolAttribute ("backingMute", false);
+    s.synthGain = juce::jlimit (0.0, 2.0, xml->getDoubleAttribute ("synthGain", 1.0));
+    s.synthMute = xml->getBoolAttribute ("synthMute", false);
+    s.trackMix = xml->getStringAttribute ("trackMix");
 
     practice.stop();
     practice.setSpeed (s.speed);
+    practice.setScoreOffset (s.audioOffset);
     applyMix (s);
 
     if (const juce::File backing (s.backingTrackPath); s.backingTrackPath.isNotEmpty() && backing.existsAsFile())

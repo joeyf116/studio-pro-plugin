@@ -2,6 +2,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <signalsmith-stretch/signalsmith-stretch.h>
+#include "TabSynth.h"
 
 //==============================================================================
 /** A small practice transport that runs inside the plugin, independent of the
@@ -37,6 +38,12 @@ public:
     void setSpeed (double ratio);                 // 0.25 .. 1.5, 1 = original
     void setLoop (bool enabled, double startSeconds, double endSeconds);
     void setVolume (float gain);
+    /** Seconds into the backing track where bar 1 of the tab starts (also used
+        to place the tab synth on the same timeline). */
+    void setScoreOffset (double seconds) { scoreOffset = seconds; }
+
+    /** The tab's own sound (General MIDI synth), following this transport. */
+    TabSynth& getSynth() noexcept { return synth; }
 
     struct State
     {
@@ -62,6 +69,8 @@ private:
     void fillInput (const Track&, double startSample, int numSamples);
 
     juce::AudioFormatManager formatManager;
+    TabSynth synth;
+    std::atomic<double> scoreOffset { 0.0 };
 
     juce::SpinLock trackLock;                 // guards track + stretch configuration
     std::unique_ptr<Track> track;

@@ -121,6 +121,9 @@ void AppEngine::restoreSettings()
         v.masterGain = s.masterGain;
         v.inputMute = s.inputMute;
         v.backingMute = s.backingMute;
+        v.synthGain = s.synthGain;
+        v.synthMute = s.synthMute;
+        v.trackMix = s.trackMix;
         tab->setViewSettings (v);
     }
 

@@ -83,6 +83,9 @@ public:
         double masterGain = 1.0;        // final output
         bool inputMute = false;
         bool backingMute = false;
+        double synthGain = 1.0;         // the tab's own sound (built-in synth)
+        bool synthMute = false;
+        juce::String trackMix;          // per-track mute / solo / volume, JSON kept for the UI
     };
 
     Session getSession() const;
@@ -98,6 +101,9 @@ public:
         double audioOffset = 0.0, speed = 1.0, volume = 1.0;
         double inputGain = 1.0, masterGain = 1.0;
         bool inputMute = false, backingMute = false;
+        double synthGain = 1.0;
+        bool synthMute = false;
+        juce::String trackMix;
     };
 
     void setViewSettings (const ViewSettings&);

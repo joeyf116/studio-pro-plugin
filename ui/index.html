@@ -36,6 +36,7 @@
         <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></symbol>
         <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
         <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
         <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="12" cy="17" r="1.2" fill="currentColor" /></symbol>
       </defs>
     </svg>
@@ -88,7 +89,7 @@
       <aside id="sidebar" aria-label="Song settings">
         <section aria-labelledby="sec-tracks">
           <h2 id="sec-tracks">Tracks</h2>
-          <div id="track-list" class="track-list" role="listbox" aria-labelledby="sec-tracks" aria-keyshortcuts="[ ]"></div>
+          <ul id="track-list" class="track-list" aria-labelledby="sec-tracks"></ul>
           <p id="no-tracks" class="muted small">Open a file to see its tracks.</p>
         </section>
 
@@ -125,35 +126,26 @@
           </div>
         </section>
 
-        <section id="practice-controls" aria-labelledby="sec-backing">
-          <h2 id="sec-backing">Backing track</h2>
-          <div class="file-row">
-            <span id="p-backing-name" class="file-name">None</span>
-            <button id="p-backing" class="small-btn" type="button" title="mp3, wav, flac or ogg">Choose&hellip;</button>
-            <button id="p-backing-clear" class="icon-btn small" type="button" hidden title="Remove backing track">
-              <svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Remove backing track</span>
-            </button>
-          </div>
-          <div class="row">
-            <label for="p-offset" title="Seconds into the backing track where bar 1 of the tab starts">Bar 1 starts at</label>
-            <span class="unit"><input id="p-offset" type="number" step="0.01" value="0" /> s</span>
-          </div>
-        </section>
-
         <section aria-labelledby="sec-mix">
-          <h2 id="sec-mix">Mix</h2>
+          <h2 id="sec-mix">Sound</h2>
+          <div class="mix-row practice-only">
+            <label for="mix-synth" title="The tab played by the built-in synth">Tab</label>
+            <button id="mute-synth" class="mute" type="button" aria-pressed="false" title="Mute the tab's sound">M<span class="sr-only"> (mute the tab)</span></button>
+            <input id="mix-synth" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
+            <output id="mix-synth-val" for="mix-synth">0.0 dB</output>
+          </div>
+          <div class="mix-row practice-only when-backing">
+            <label for="p-volume">Backing</label>
+            <button id="mute-backing" class="mute" type="button" aria-pressed="false" title="Mute backing track">M<span class="sr-only"> (mute backing track)</span></button>
+            <input id="p-volume" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
+            <output id="p-volume-val" for="p-volume">0.0 dB</output>
+          </div>
           <div class="mix-row">
             <label for="mix-input">Guitar</label>
             <button id="mute-input" class="mute" type="button" aria-pressed="false" title="Mute guitar">M<span class="sr-only"> (mute guitar)</span></button>
             <input id="mix-input" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
             <output id="mix-input-val" for="mix-input">0.0 dB</output>
             <div class="meter" aria-hidden="true"><div id="meter-input" class="meter-fill"></div></div>
-          </div>
-          <div class="mix-row practice-only">
-            <label for="p-volume">Backing</label>
-            <button id="mute-backing" class="mute" type="button" aria-pressed="false" title="Mute backing track">M<span class="sr-only"> (mute backing track)</span></button>
-            <input id="p-volume" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
-            <output id="p-volume-val" for="p-volume">0.0 dB</output>
           </div>
           <div class="mix-row">
             <label for="mix-master">Master</label>
@@ -162,6 +154,33 @@
             <output id="mix-master-val" for="mix-master">0.0 dB</output>
             <div class="meter" aria-hidden="true"><div id="meter-output" class="meter-fill"></div></div>
           </div>
+
+          <div id="practice-controls" class="backing practice-only">
+            <div class="file-row">
+              <span class="label">Backing track</span>
+              <span id="p-backing-name" class="file-name muted">Optional</span>
+              <button id="p-backing" class="small-btn" type="button" title="Add a recording to play along with (mp3, wav, flac or ogg)">Add&hellip;</button>
+              <button id="p-backing-clear" class="icon-btn small" type="button" hidden title="Remove backing track">
+                <svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Remove backing track</span>
+              </button>
+            </div>
+            <div class="row when-backing">
+              <label for="p-offset" title="Seconds into the backing track where bar 1 of the tab starts">Bar 1 starts at</label>
+              <span class="unit"><input id="p-offset" type="number" step="0.01" value="0" /> s</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="song-info" aria-labelledby="sec-song" hidden>
+          <h2 id="sec-song">Song</h2>
+          <dl class="song-facts">
+            <dt>Tempo</dt><dd id="info-tempo"></dd>
+            <dt>Time</dt><dd id="info-time"></dd>
+            <dt>Key</dt><dd id="info-key"></dd>
+            <dt>Bars</dt><dd id="info-bars"></dd>
+            <dt>Tuning</dt><dd id="info-tuning"></dd>
+            <dt>Capo</dt><dd id="info-capo"></dd>
+          </dl>
         </section>
 
         <footer class="sidebar-footer">

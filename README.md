@@ -24,7 +24,8 @@ can practice songs without leaving the DAW.
 - **Practice player**: set **Cursor follows** to *Practice player* to use the plugin's own transport instead of Studio Pro's:
   - **Play / Pause** (or Space). Stop goes back to where you pressed Play. Click any note in the tab to move the playhead there.
   - **Speed** from 25% to 150%. Pitch stays the same (time-stretching by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT).
-  - **Backing track…** loads the song audio (mp3/wav/flac/ogg). It plays through the plugin's output on the track it's inserted on, mixed with whatever is already on that track. Without a backing track the player runs as a silent clock, so you can still follow the tab at any speed.
+  - **The tab plays by itself.** The Guitar Pro file's own notes are played by a built-in General MIDI synth ([TinySoundFont](https://github.com/schellingb/TinySoundFont) with alphaTab's Sonivox sound bank), in time with the cursor, at any speed and around loops. The **Tab** fader in **Sound** sets its level, and each track in the track list has **M** (mute), **S** (solo) and a volume (the arrow), so you can mute the part you're playing.
+  - **Backing track (optional)**: **Add…** loads a recording (mp3/wav/flac/ogg) to play along with as well, for example a full mix or a stem. It plays through the plugin's output on the track it's inserted on, mixed with whatever is already on that track.
   - **Bar 1 at … s** sets where bar 1 of the tab falls in the backing track. Song time is mapped to the tab through the Guitar Pro file's tempo map.
   - The practice loop repeats while it's switched on.
   - The backing track's path, speed, offset and volume are saved with the song (the audio file itself is not embedded).
@@ -152,3 +153,5 @@ picker, and a fake 120 bpm transport runs (Space = play/stop, Home = rewind).
 
 * JUCE is used under AGPLv3 (or a commercial JUCE licence). Pick a licence for this repo that is compatible, or get a JUCE licence before distributing builds.
 * alphaTab is MPL-2.0. Its Bravura font is SIL OFL.
+* TinySoundFont is MIT. The Sonivox sound bank (`core/soundfont/sonivox.sf2`) is Apache 2.0.
+* Signalsmith Stretch is MIT.
