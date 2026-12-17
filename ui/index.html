@@ -281,17 +281,47 @@
             <input id="video-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link" />
             <button class="primary" type="submit">Load</button>
           </div>
-          <p class="muted small">It follows play, pause, speed and loops. Press <b>Synced</b> to line it up.</p>
+          <p class="muted small">It follows play, pause, speed and loops. Then press <b>Line up&hellip;</b> and tap along on the beat.</p>
         </form>
         <p id="video-error" class="video-error" role="alert" hidden></p>
       </div>
+      <div id="video-syncbar" class="video-syncbar" hidden>
+        <div class="sync-head">
+          <div class="seg-buttons" role="group" aria-label="How to line up the video">
+            <button type="button" data-sync-mode="tap" aria-pressed="true">Tap the beat</button>
+            <button type="button" data-sync-mode="match" aria-pressed="false">Match a bar</button>
+          </div>
+          <button id="sync-clear" class="link-btn" type="button" hidden title="Forget all sync points for this video">Clear sync</button>
+          <button id="sync-close" class="icon-btn small" type="button" title="Done"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Close</span></button>
+        </div>
+        <div class="sync-tap">
+          <p id="sync-tap-status" class="sync-status" aria-live="polite"></p>
+          <div class="sync-row">
+            <button id="sync-play" class="small-btn" type="button">Play / pause video</button>
+            <button id="sync-tap" class="primary tap-btn" type="button" aria-keyshortcuts="T">Tap <kbd>T</kbd></button>
+            <button id="sync-tap-restart" class="link-btn" type="button">Start over</button>
+            <button id="sync-tap-apply" class="primary" type="button" disabled>Apply</button>
+          </div>
+        </div>
+        <div class="sync-match">
+          <p id="sync-match-status" class="sync-status"></p>
+          <div class="sync-row">
+            <span class="nudges" role="group" aria-label="Move the video">
+              <button class="small-btn" type="button" data-nudge="-1" title="Back 1 second">&minus;1s</button>
+              <button class="small-btn" type="button" data-nudge="-0.1" title="Back 0.1 second">&minus;.1</button>
+              <button class="small-btn" type="button" data-nudge="-0.04" title="Back one frame">&lsaquo;</button>
+              <button class="small-btn" type="button" data-nudge="0.04" title="Forward one frame">&rsaquo;</button>
+              <button class="small-btn" type="button" data-nudge="0.1" title="Forward 0.1 second">+.1</button>
+              <button class="small-btn" type="button" data-nudge="1" title="Forward 1 second">+1s</button>
+            </span>
+            <button id="sync-set" class="primary" type="button">Set</button>
+          </div>
+        </div>
+      </div>
       <footer id="video-foot" class="video-foot">
         <button id="video-link" class="icon-btn toggle labeled small" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#i-link" /></svg><span>Synced</span></button>
-        <span class="offset" role="group" aria-label="Video offset">
-          <button id="video-earlier" class="icon-btn small" type="button" title="Nudge the video back 0.05 s">&minus;</button>
-          <output id="video-offset" title="Where bar 1 of the tab is in the video">0.00 s</output>
-          <button id="video-later" class="icon-btn small" type="button" title="Nudge the video forward 0.05 s">+</button>
-        </span>
+        <span id="video-sync-info" class="sync-info"></span>
+        <button id="video-sync" class="small-btn" type="button" aria-expanded="false" aria-controls="video-syncbar" title="Line the video up with the tab: tap along on the beat, or match a bar">Line up&hellip;</button>
         <button id="video-sound" class="icon-btn toggle small labeled" type="button" aria-pressed="false" title="The video's own sound plays through Windows' default output, not the audio interface"><svg aria-hidden="true"><use href="#i-sound" /></svg><span>Muted</span></button>
         <button id="video-remove" class="icon-btn small" type="button" title="Remove the video from this song"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Remove the video</span></button>
       </footer>
@@ -313,6 +343,7 @@
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
         <dt><kbd>F</kbd></dt><dd>Scroll with the cursor on / off</dd>
         <dt><kbd>V</kbd></dt><dd>Show / hide the video</dd>
+        <dt><kbd>T</kbd></dt><dd>Tap the beat while lining up the video</dd>
         <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Open a file</dd>
         <dt><kbd>?</kbd></dt><dd>Show this list</dd>
       </dl>

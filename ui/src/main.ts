@@ -1,4 +1,4 @@
-import { VideoSync } from './video';
+import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
 import { base64ToBytes, bytesToBase64, createBridge, type Session, type Transport } from './bridge';
@@ -92,7 +92,7 @@ const view = {
   startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
   mode: 'host' as 'host' | 'practice', audioOffset: 0, speed: 1, volume: 1,
   inputGain: 1, masterGain: 1, inputMute: false, backingMute: false, loopEnabled: true,
-  synthGain: 1, synthMute: false, trackMix: '', youtubeId: '', videoOffset: 0,
+  synthGain: 1, synthMute: false, trackMix: '', youtubeId: '', videoOffset: 0, videoSync: '',
 };
 /** Song tempo map in playback order: tick <-> milliseconds for the practice player. */
 let tempoMap: { tick: number; ms: number; bpm: number }[] = [];
@@ -232,6 +232,15 @@ function resetRecovery() {
     api.updateSettings();
   }
 }
+/** The song's video sync points (older songs saved a single offset). */
+function videoSyncPoints(): SyncPoint[] {
+  try {
+    const p = view.videoSync ? JSON.parse(view.videoSync) : null;
+    if (Array.isArray(p)) return p;
+  } catch { /* fall back to the offset */ }
+  return view.videoOffset ? [{ s: 0, v: view.videoOffset }] : [];
+}
+
 /** Run one step of loading; report a failure (with where it happened) instead of aborting. */
 function guarded(what: string, fn: () => void) {
   try {
@@ -265,6 +274,23 @@ const bridge = createBridge();
 // YouTube video in a floating panel, following the tab's clock.
 const video = new VideoSync(
   {
+    barAtCursor: () => {
+      const bars = tickLookup?.masterBars;
+      if (!bars?.length) return null;
+      const i = Math.max(0, playbackBarAt(currentTick() + 2));
+      return { bar: bars[i].masterBar.index + 1, seconds: msAtTick(bars[i].start) / 1000 };
+    },
+    beatsFrom: (fromSeconds, count) => {
+      const out: number[] = [];
+      const bars = tickLookup?.masterBars ?? [];
+      let tick = tickAtMs(fromSeconds * 1000);
+      for (let k = 0; k < count; k++) {
+        out.push(msAtTick(tick) / 1000);
+        const m = bars[Math.max(0, playbackBarAt(tick + 1))]?.masterBar;
+        tick += (TICKS_PER_QUARTER * 4) / (m?.timeSignatureDenominator ?? 4);
+      }
+      return out;
+    },
     scoreSeconds: () => {
       if (!score || !tickLookup) return null;
       if (view.mode === 'practice') return currentPracticePos() - view.audioOffset;
@@ -277,9 +303,10 @@ const video = new VideoSync(
     userPlay: () => { if (view.mode === 'practice' && !transport.pPlaying) practicePlay(); },
     userPause: () => { if (view.mode === 'practice' && transport.pPlaying) togglePlay(); },
     userSeek: (seconds) => { if (view.mode === 'practice') seekToTick(tickAtMs(Math.max(0, seconds) * 1000)); },
-    changed: (id, offset) => {
+    changed: (id, points) => {
       view.youtubeId = id;
-      view.videoOffset = offset;
+      view.videoSync = points.length ? JSON.stringify(points) : '';
+      view.videoOffset = points.length ? points[0].v - points[0].s : 0;
       saveView();
     },
   },
@@ -310,6 +337,7 @@ bridge.onSession((s: Session) => {
   view.trackMix = s.trackMix ?? '';
   view.youtubeId = s.youtubeId ?? '';
   view.videoOffset = s.videoOffset ?? 0;
+  view.videoSync = s.videoSync ?? '';
   try { trackMix = view.trackMix ? JSON.parse(view.trackMix) : {}; } catch { trackMix = {}; }
   document.body.classList.toggle('has-backing', !!s.hasBackingTrack);
   view.audioOffset = s.audioOffset ?? 0;
@@ -331,7 +359,7 @@ bridge.onSession((s: Session) => {
     buildTrackList();
     buildStrip();
     loadSynth(null);
-    video.setSong('', 0);
+    video.setSong('', []);
     ui.fileName.textContent = 'No file loaded';
     ui.exportMidi.disabled = true;
     ui.empty.hidden = false;
@@ -340,7 +368,7 @@ bridge.onSession((s: Session) => {
   }
 
   errorText = '';
-  video.setSong(view.youtubeId, view.videoOffset);
+  video.setSong(view.youtubeId, videoSyncPoints());
   fileName = s.name;
   ui.fileName.textContent = s.name;
   applyDisplaySettings();
@@ -780,6 +808,9 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target) || ui.helpDialog.open) return;
+  if (e.repeat && (e.key === 't' || e.key === 'T')) return;
+  // Space / Enter on the video panel's own buttons press those buttons.
+  if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement | null)?.closest?.('#video-panel')) return;
   // Arrow keys and Home on a slider move the slider.
   if (e.target instanceof HTMLInputElement && e.target.type === 'range' && /^(Arrow|Home|End|Page)/.test(e.key)) return;
 
@@ -800,6 +831,7 @@ window.addEventListener('keydown', (e) => {
     case ']': selectTrack(view.trackIndex + 1); break;
     case 'f': case 'F': setFollow(ui.follow.getAttribute('aria-pressed') !== 'true'); break;
     case 'v': case 'V': video.setOpen(!video.open); break;
+    case 't': case 'T': if (!video.tap()) handled = false; break;
     case '?': openHelp(); break;
     default: handled = false;
   }

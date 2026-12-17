@@ -88,6 +88,7 @@ public:
         juce::String trackMix;          // per-track mute / solo / volume, JSON kept for the UI
         juce::String youtubeId;         // YouTube video played along with the song
         double videoOffset = 0.0;       // seconds into the video where bar 1 starts
+        juce::String videoSync;         // sync points JSON [{s, v}], kept for the UI
     };
 
     Session getSession() const;
@@ -108,6 +109,7 @@ public:
         juce::String trackMix;
         juce::String youtubeId;
         double videoOffset = 0.0;
+        juce::String videoSync;
     };
 
     void setViewSettings (const ViewSettings&);

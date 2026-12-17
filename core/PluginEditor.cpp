@@ -89,6 +89,7 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        settings.trackMix = v.getProperty ("trackMix", {}).toString();
                        settings.youtubeId = v.getProperty ("youtubeId", {}).toString();
                        settings.videoOffset = (double) v.getProperty ("videoOffset", 0.0);
+                       settings.videoSync = v.getProperty ("videoSync", {}).toString();
                        processor.setViewSettings (settings);
                    })
                    .withEventListener ("practice", [this] (const juce::var& v) { handlePracticeCommand (v); })
@@ -203,6 +204,7 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("trackMix", s.trackMix);
     obj->setProperty ("youtubeId", s.youtubeId);
     obj->setProperty ("videoOffset", s.videoOffset);
+    obj->setProperty ("videoSync", s.videoSync);
     obj->setProperty ("app", processor.isRunningInApp());
 
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));

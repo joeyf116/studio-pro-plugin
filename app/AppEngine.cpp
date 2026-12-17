@@ -126,6 +126,7 @@ void AppEngine::restoreSettings()
         v.trackMix = s.trackMix;
         v.youtubeId = s.youtubeId;
         v.videoOffset = s.videoOffset;
+        v.videoSync = s.videoSync;
         tab->setViewSettings (v);
     }
 

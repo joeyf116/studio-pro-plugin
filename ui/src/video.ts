@@ -8,7 +8,11 @@
 // require.
 //
 // The practice player is the clock. The video follows it:
-//   video time = score time + offset   (offset = where bar 1 is in the video)
+//   video time = map(score time), from one or more sync points (score s -> video s).
+//   One point = a constant offset. Several = straight lines between them, for
+//   live videos whose tempo drifts. Sync points come from tapping along on the
+//   beat (averaged) or from matching a bar to a moment in the video, so nobody
+//   has to type seconds.
 
 const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 } as const;
 const MIN_W = 360;           // 16:9 -> 202 px tall: keeps the player above YouTube's 200x200 minimum
@@ -16,7 +20,13 @@ const HEAD_H = 34, FOOT_H = 38;
 const SEEK_TOLERANCE = 0.25; // s: bigger drift while playing -> seek
 const SEEK_COOLDOWN = 1200;  // ms between corrective seeks (seeks buffer)
 
+export interface SyncPoint { s: number; v: number }
+
 export interface VideoClock {
+  /** The bar at the cursor: its number (1-based) and start in score seconds. */
+  barAtCursor(): { bar: number; seconds: number } | null;
+  /** Score seconds of `count` beats starting at `fromSeconds` (a bar start), following the time signature and tempo. */
+  beatsFrom(fromSeconds: number, count: number): number[];
   /** Score seconds at the playhead (0 = bar 1), or null when nothing is loaded. */
   scoreSeconds(): number | null;
   playing(): boolean;
@@ -29,8 +39,8 @@ export interface VideoHost {
   userPlay(): void;
   userPause(): void;
   userSeek(scoreSeconds: number): void;
-  /** Video or offset changed: save with the song. */
-  changed(videoId: string, offset: number): void;
+  /** Video or sync points changed: save with the song. */
+  changed(videoId: string, points: SyncPoint[]): void;
 }
 
 interface Rect { x: number; y: number; w: number }
@@ -92,7 +102,11 @@ export class VideoSync {
   private player: any = null;
   private ready = false;
   private videoId = '';
-  private offset = 0;
+  private points: SyncPoint[] = [];
+  private syncMode: '' | 'tap' | 'match' = '';
+  private taps: { v: number; s: number }[] = [];
+  private tapStart: { bar: number; seconds: number } | null = null;
+  private tapBeats: number[] = [];
   private linked = true;
   private sound = false;
   private lastSeekAt = 0;
@@ -114,7 +128,13 @@ export class VideoSync {
   private foot = el<HTMLElement>('video-foot');
   private linkBtn = el<HTMLButtonElement>('video-link');
   private soundBtn = el<HTMLButtonElement>('video-sound');
-  private offsetOut = el<HTMLOutputElement>('video-offset');
+  private syncBtn = el<HTMLButtonElement>('video-sync');
+  private syncInfo = el<HTMLElement>('video-sync-info');
+  private syncBar = el<HTMLElement>('video-syncbar');
+  private tapBtn = el<HTMLButtonElement>('sync-tap');
+  private tapStatus = el<HTMLElement>('sync-tap-status');
+  private tapApply = el<HTMLButtonElement>('sync-tap-apply');
+  private matchStatus = el<HTMLElement>('sync-match-status');
   private resize = el<HTMLElement>('video-resize');
   private toggleBtn = el<HTMLButtonElement>('video-toggle');
   private dockBtn = el<HTMLButtonElement>('video-dock');
@@ -147,10 +167,11 @@ export class VideoSync {
   }
 
   /** A song was opened: its saved video (or none). */
-  setSong(videoId: string, offset: number) {
+  setSong(videoId: string, points: SyncPoint[]) {
     const changed = videoId !== this.videoId;
     this.videoId = videoId;
-    this.offset = offset;
+    this.points = sortPoints(points);
+    this.closeSync();
     this.render();
     if (!changed) return;
     this.error.hidden = true;
@@ -170,7 +191,7 @@ export class VideoSync {
     this.lastTick = now;
     const score = this.clock.scoreSeconds();
     if (score === null) return;
-    const want = score + this.offset;
+    const want = this.videoAt(score);
     const state = this.player.getPlayerState?.();
     const have: number = this.player.getCurrentTime?.() ?? 0;
 
@@ -203,7 +224,7 @@ export class VideoSync {
       if (this.pausedVideoTime !== null && Math.abs(have - this.pausedVideoTime) > 0.4
           && now - this.lastCommandAt > 800 && now - this.lastSeekAt > 800) {
         this.pausedVideoTime = have;
-        this.host.userSeek(have - this.offset);
+        this.host.userSeek(this.scoreAt(have));
         return;
       }
       if (Math.abs(have - target) > 0.1 && now - this.lastSeekAt > 300) this.seek(target, now);
@@ -340,15 +361,155 @@ export class VideoSync {
     this.dockBtn.setAttribute('aria-pressed', String(this.docked));
     this.dockBtn.title = this.docked ? 'Float the video over the tab' : 'Dock the video beside the tab';
     this.soundBtn.querySelector('span')!.textContent = this.sound ? 'Sound on' : 'Muted';
-    const sign = this.offset < 0 ? '\u2212' : '';
-    this.offsetOut.textContent = `${sign}${Math.abs(this.offset).toFixed(2)} s`;
+    const n = this.points.length;
+    this.syncInfo.textContent = n === 0 ? 'Not lined up' : n === 1 ? 'Lined up' : `${n} sync points`;
+    this.syncInfo.classList.toggle('warn', n === 0);
+    this.syncBtn.setAttribute('aria-expanded', String(!!this.syncMode));
+    this.syncBar.hidden = !this.syncMode;
+    this.syncBar.dataset.mode = this.syncMode;
+    for (const b of this.syncBar.querySelectorAll<HTMLButtonElement>('[data-sync-mode]'))
+      b.setAttribute('aria-pressed', String(b.dataset.syncMode === this.syncMode));
+    el('sync-clear').hidden = n === 0;
+    this.renderTap();
+    this.clampRect();   // the line-up bar makes the panel taller: keep it on screen
   }
 
-  private setOffset(offset: number) {
-    this.offset = Math.round(offset * 100) / 100;
+  // ------------------------------------------------------------- mapping
+  /** Score seconds -> video seconds. */
+  videoAt(s: number): number {
+    const p = this.points;
+    if (!p.length) return s;
+    if (p.length === 1 || s <= p[0].s) return s + (p[0].v - p[0].s);
+    const last = p[p.length - 1];
+    if (s >= last.s) return s + (last.v - last.s);
+    let i = 1;
+    while (p[i].s < s) i++;
+    const a = p[i - 1], b = p[i];
+    return a.v + ((s - a.s) * (b.v - a.v)) / (b.s - a.s);
+  }
+
+  /** Video seconds -> score seconds. */
+  scoreAt(v: number): number {
+    const p = this.points;
+    if (!p.length) return v;
+    if (p.length === 1 || v <= p[0].v) return v - (p[0].v - p[0].s);
+    const last = p[p.length - 1];
+    if (v >= last.v) return v - (last.v - last.s);
+    let i = 1;
+    while (p[i].v < v) i++;
+    const a = p[i - 1], b = p[i];
+    return a.s + ((v - a.v) * (b.s - a.s)) / (b.v - a.v);
+  }
+
+  /** Add a sync point (replacing any within 2 s of the same place in the score). */
+  private addPoint(point: SyncPoint) {
+    const rounded = { s: round3(point.s), v: round3(point.v) };
+    this.points = sortPoints([...this.points.filter((p) => Math.abs(p.s - rounded.s) > 2), rounded]);
+    // Points must move forward in both timelines; drop ones the new point contradicts.
+    this.points = this.points.filter((p) => p === rounded || (p.s < rounded.s) === (p.v < rounded.v));
     this.render();
-    this.host.changed(this.videoId, this.offset);
+    this.host.changed(this.videoId, this.points);
     this.lastSeekAt = 0;   // re-align straight away
+    this.pausedVideoTime = null;
+  }
+
+  // ---------------------------------------------------------------- sync
+  private openSync(mode: 'tap' | 'match') {
+    this.syncMode = mode;
+    this.linked = false;          // the video moves on its own while lining up
+    this.taps = [];
+    this.tapStart = null;
+    if (this.ready) {
+      this.command(() => this.player.pauseVideo(), false);
+      this.player.setPlaybackRate(1);   // tap at the real tempo
+      this.appliedRate = 1;
+    }
+    if (this.clock.playing()) this.host.userPause();
+    this.render();
+    if (mode === 'tap') this.tapBtn.focus();
+  }
+
+  private closeSync() {
+    if (!this.syncMode) return;
+    this.syncMode = '';
+    this.linked = true;
+    this.pausedVideoTime = null;
+    this.render();
+  }
+
+  /** One tap on a beat (T key or the Tap button), while the video plays. */
+  tap(): boolean {
+    if (this.syncMode !== 'tap' || !this.ready) return false;
+    const v: number = this.player.getCurrentTime();
+    if (this.player.getPlayerState() !== YT_STATE.PLAYING) {
+      this.tapStatus.textContent = 'Play the video first, then tap on each beat.';
+      return true;
+    }
+    if (!this.tapStart) {
+      this.tapStart = this.clock.barAtCursor();
+      if (!this.tapStart) return true;
+      this.tapBeats = this.clock.beatsFrom(this.tapStart.seconds, 64);
+      this.taps = [];
+    }
+    // A pause longer than two beats starts over.
+    const prev = this.taps[this.taps.length - 1];
+    if (prev && v - prev.v > 2.5 * Math.max(0.2, beatLength(this.tapBeats, this.taps.length))) {
+      this.taps = [];
+    }
+    const k = this.taps.length;
+    if (k < this.tapBeats.length) this.taps.push({ v, s: this.tapBeats[k] });
+    this.renderTap();
+    return true;
+  }
+
+  private tapResult(): { offset: number; spread: number } | null {
+    if (this.taps.length < 4) return null;
+    const offsets = this.taps.map((t) => t.v - t.s).sort((a, b) => a - b);
+    const median = offsets[Math.floor(offsets.length / 2)];
+    const spread = [...offsets.map((o) => Math.abs(o - median))].sort((a, b) => a - b)[Math.floor(offsets.length / 2)];
+    // Average the taps close to the median (drops a stray early/late tap).
+    const kept = offsets.filter((o) => Math.abs(o - median) <= Math.max(0.06, 3 * spread));
+    return { offset: kept.reduce((a, b) => a + b, 0) / kept.length, spread };
+  }
+
+  private renderTap() {
+    const res = this.tapResult();
+    this.tapApply.disabled = !res;
+    if (!this.tapStart) {
+      const bar = this.clock.barAtCursor()?.bar;
+      this.tapStatus.textContent = `Starting at bar ${bar ?? 1}. Play the video and tap on every beat from that bar\u2019s first beat.`;
+    } else if (!res) {
+      this.tapStatus.textContent = `Bar ${this.tapStart.bar}: ${this.taps.length} tap${this.taps.length === 1 ? '' : 's'}\u2026 keep going (4 or more)`;
+    } else {
+      const ms = Math.round(res.spread * 1000);
+      this.tapStatus.textContent = `${this.taps.length} taps, steady to \u00b1${ms} ms${ms > 60 ? ' (tap a few more for a better fit)' : ''}`;
+    }
+    const cursor = this.clock.barAtCursor();
+    this.matchStatus.textContent = cursor
+      ? `Move the video to where bar ${cursor.bar} starts, then press Set.`
+      : 'Click a bar in the tab first.';
+  }
+
+  private applyTaps() {
+    const res = this.tapResult();
+    if (!res || !this.tapStart) return;
+    const mid = this.taps[Math.floor(this.taps.length / 2)].s;
+    this.addPoint({ s: mid, v: mid + res.offset });
+    this.closeSync();
+  }
+
+  private setMatch() {
+    const cursor = this.clock.barAtCursor();
+    if (!cursor || !this.ready) return;
+    this.addPoint({ s: cursor.seconds, v: this.player.getCurrentTime() });
+    this.closeSync();
+  }
+
+  private nudgeVideo(delta: number) {
+    if (!this.ready) return;
+    const t = Math.max(0, this.player.getCurrentTime() + delta);
+    this.player.pauseVideo();
+    this.seek(t, performance.now());
   }
 
   private wire() {
@@ -370,32 +531,51 @@ export class VideoSync {
       const isNew = id !== this.videoId;
       this.error.hidden = true;
       this.videoId = id;
-      if (isNew) this.offset = 0;
+      if (isNew) this.points = [];
       this.render();
-      this.host.changed(this.videoId, this.offset);
+      this.host.changed(this.videoId, this.points);
       void this.ensurePlayer();
     });
     el('video-remove').addEventListener('click', () => {
       this.videoId = '';
-      this.offset = 0;
+      this.points = [];
+      this.closeSync();
       this.destroyPlayer();
       this.render();
-      this.host.changed('', 0);
+      this.host.changed('', []);
     });
     this.linkBtn.addEventListener('click', () => {
-      if (this.linked) {
-        this.linked = false;
-      } else {
-        // Re-sync: whatever the video shows now is where the tab's cursor is.
-        const score = this.clock.scoreSeconds();
-        if (this.ready && score !== null) this.setOffset(this.player.getCurrentTime() - score);
-        this.linked = true;
-        this.pausedVideoTime = null;
-      }
+      this.closeSync();
+      this.linked = !this.linked;
+      this.pausedVideoTime = null;
       this.render();
     });
-    el('video-earlier').addEventListener('click', () => this.setOffset(this.offset - 0.05));
-    el('video-later').addEventListener('click', () => this.setOffset(this.offset + 0.05));
+    this.syncBtn.addEventListener('click', () => (this.syncMode ? this.closeSync() : this.openSync('tap')));
+    for (const b of this.syncBar.querySelectorAll<HTMLButtonElement>('[data-sync-mode]'))
+      b.addEventListener('click', () => this.openSync(b.dataset.syncMode as 'tap' | 'match'));
+    el('sync-close').addEventListener('click', () => this.closeSync());
+    el('sync-clear').addEventListener('click', () => {
+      this.points = [];
+      this.render();
+      this.host.changed(this.videoId, this.points);
+    });
+    this.tapBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.tap(); });
+    this.tapBtn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.tap(); } });
+    el('sync-tap-restart').addEventListener('click', () => { this.taps = []; this.tapStart = null; this.renderTap(); });
+    this.tapApply.addEventListener('click', () => this.applyTaps());
+    el('sync-play').addEventListener('click', () => {
+      if (!this.ready) return;
+      if (this.player.getPlayerState() === YT_STATE.PLAYING) this.player.pauseVideo(); else this.player.playVideo();
+      if (this.syncMode === 'tap') this.tapBtn.focus();
+    });
+    for (const b of this.syncBar.querySelectorAll<HTMLButtonElement>('[data-nudge]'))
+      b.addEventListener('click', () => this.nudgeVideo(Number(b.dataset.nudge)));
+    el('sync-set').addEventListener('click', () => this.setMatch());
+    // Clicking YouTube's own controls moves keyboard focus into its frame; while tapping, take it back
+    // so T keeps working.
+    window.addEventListener('blur', () => {
+      if (this.syncMode === 'tap') setTimeout(() => this.tapBtn.focus(), 0);
+    });
     this.soundBtn.addEventListener('click', () => {
       this.sound = !this.sound;
       try { localStorage.setItem('spt.videoSound', this.sound ? '1' : '0'); } catch { /* storage unavailable */ }
@@ -466,7 +646,7 @@ export class VideoSync {
       document.documentElement.style.setProperty('--video-dock-w', `${w}px`);
       return;
     }
-    const h = (w * 9) / 16 + HEAD_H + FOOT_H;
+    const h = Math.max((w * 9) / 16 + HEAD_H + FOOT_H, this.panel.offsetHeight);
     const x = Math.min(Math.max(8, r.x), Math.max(8, window.innerWidth - w - 8));
     const y = Math.min(Math.max(8, r.y), Math.max(8, window.innerHeight - h - 8));
     Object.assign(this.panel.style, { left: `${x}px`, top: `${y}px`, width: `${w}px` });
@@ -486,6 +666,18 @@ export class VideoSync {
     const w = 420;
     this.setRect(r ?? { x: window.innerWidth - w - 24, y: window.innerHeight - ((w * 9) / 16 + HEAD_H + FOOT_H) - 96, w });
   }
+}
+
+function sortPoints(points: SyncPoint[]) {
+  return [...points].filter((p) => Number.isFinite(p.s) && Number.isFinite(p.v)).sort((a, b) => a.s - b.s);
+}
+
+function round3(x: number) {
+  return Math.round(x * 1000) / 1000;
+}
+
+function beatLength(beats: number[], k: number) {
+  return k > 0 && k < beats.length ? beats[k] - beats[k - 1] : 0.5;
 }
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {

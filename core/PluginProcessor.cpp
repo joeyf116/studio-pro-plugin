@@ -162,6 +162,7 @@ void StudioProTabProcessor::setScore (juce::MemoryBlock data, const juce::String
     session.trackMix = {};
     session.youtubeId = {};
     session.videoOffset = 0.0;
+    session.videoSync = {};
 }
 
 void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
@@ -187,6 +188,7 @@ void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
     session.trackMix = v.trackMix;
     session.youtubeId = v.youtubeId.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_").substring (0, 32);
     session.videoOffset = juce::jlimit (-36000.0, 36000.0, v.videoOffset);
+    session.videoSync = v.videoSync.substring (0, 16384);
     practice.setSpeed (session.speed);
     practice.setScoreOffset (session.audioOffset);
     applyMix (session);
@@ -239,6 +241,7 @@ void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("trackMix", s.trackMix);
     xml.setAttribute ("youtubeId", s.youtubeId);
     xml.setAttribute ("videoOffset", s.videoOffset);
+    xml.setAttribute ("videoSync", s.videoSync);
 
     if (s.scoreData.getSize() > 0)
         xml.createNewChildElement ("Score")->addTextElement (s.scoreData.toBase64Encoding());
@@ -276,6 +279,7 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
     s.trackMix = xml->getStringAttribute ("trackMix");
     s.youtubeId = xml->getStringAttribute ("youtubeId");
     s.videoOffset = xml->getDoubleAttribute ("videoOffset", 0.0);
+    s.videoSync = xml->getStringAttribute ("videoSync");
 
     practice.stop();
     practice.setSpeed (s.speed);

@@ -65,6 +65,8 @@ export interface Session {
   /** YouTube video played along with the song, and where bar 1 is in it (s). */
   youtubeId?: string;
   videoOffset?: number;
+  /** Video sync points as JSON [{s: score seconds, v: video seconds}, ...]. */
+  videoSync?: string;
   /** True in the standalone practice app (no host transport: always the practice player). */
   app?: boolean;
 }
