@@ -169,6 +169,7 @@ void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
     session.staveProfile = v.staveProfile.isNotEmpty() ? v.staveProfile : juce::String ("default");
     session.loopFromBar = juce::jmax (0, v.loopFromBar);
     session.loopToBar = juce::jmax (session.loopFromBar, v.loopToBar);
+    session.loopEnabled = v.loopEnabled;
     session.mode = v.mode == "practice" ? juce::String ("practice") : juce::String ("host");
     session.audioOffset = v.audioOffset;
     session.speed = juce::jlimit (PracticePlayer::minSpeed, PracticePlayer::maxSpeed, v.speed);
@@ -213,6 +214,7 @@ void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("staveProfile", s.staveProfile);
     xml.setAttribute ("loopFromBar", s.loopFromBar);
     xml.setAttribute ("loopToBar", s.loopToBar);
+    xml.setAttribute ("loopEnabled", s.loopEnabled);
     xml.setAttribute ("mode", s.mode);
     xml.setAttribute ("backingTrack", s.backingTrackPath);
     xml.setAttribute ("audioOffset", s.audioOffset);
@@ -244,6 +246,7 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
     s.staveProfile = xml->getStringAttribute ("staveProfile", "default");
     s.loopFromBar = xml->getIntAttribute ("loopFromBar", 0);
     s.loopToBar = xml->getIntAttribute ("loopToBar", 0);
+    s.loopEnabled = xml->getBoolAttribute ("loopEnabled", true);
     s.mode = xml->getStringAttribute ("mode", "host");
     s.backingTrackPath = xml->getStringAttribute ("backingTrack");
     s.audioOffset = xml->getDoubleAttribute ("audioOffset", 0.0);

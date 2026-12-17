@@ -17,14 +17,16 @@ can practice songs without leaving the DAW.
 - **Starts at bar**: the Studio Pro bar where bar 1 of the tab begins, so you can leave room for a count-in or line the tab up with a recording.
 - Lets you choose the track, the view (as in file / tab only / notation + tab / notation only) and the zoom. You can swap tracks at any time, including during playback (also with the `[` and `]` keys). The cursor comes from Studio Pro's playhead and the song's shared bar timeline, so it stays in place on the new track. To see two guitar parts at once, insert a second instance and pick the other track in it. Both instances follow the same playhead.
 - **Loops**
-  - **Practice loop:** click a bar, then Shift+click another bar to mark a range. The range is shaded with an orange top line. The toolbar shows the exact Studio Pro positions to type into the loop's left and right locators (e.g. `3.3.1 → 5.4.1`), taking **Starts at bar** and the song's time signatures into account, and turns green once Studio Pro is looping that range. Press Esc or **Clear loop** to remove it. The range is saved with the song.
+  - **Practice loop:** drag across bars in the tab, or along the song timeline at the bottom, to mark a range (Shift+click stretches it to another bar). Drag the loop's edges on the timeline to change it, press **L** to switch it on or off, and Esc to clear it. The range is shaded lightly behind the notes with an orange top line. The loop readout shows the exact Studio Pro positions to type into the loop's left and right locators (e.g. `3.3.1 → 5.4.1`), taking **Starts at bar** and the song's time signatures into account, and turns green once Studio Pro is looping that range. The range is saved with the song.
   - **Studio Pro's loop:** while the loop is switched on in Studio Pro, its range is shaded in the tab with a blue bottom line, and the cursor wraps with it.
-- **Practice player**: set **Follow** to *Practice player* to use the plugin's own transport instead of Studio Pro's:
-  - **Play / Stop** (or Space). Stop goes back to where you pressed Play.
+- **Song timeline** under the tab: elapsed time and song length, the current bar out of the total, section names, the playhead and the loop. Click it to jump to a bar. Back / previous bar / next bar buttons sit beside it.
+- **Keyboard:** Space play/pause, ←/→ previous/next bar, Home loop start or song start, −/+ speed in 5% steps, L loop on/off, Esc clear loop, `[` `]` tracks, F scroll with the cursor, Ctrl+O open, ? shows the list.
+- **Practice player**: set **Cursor follows** to *Practice player* to use the plugin's own transport instead of Studio Pro's:
+  - **Play / Pause** (or Space). Stop goes back to where you pressed Play. Click any note in the tab to move the playhead there.
   - **Speed** from 25% to 150%. Pitch stays the same (time-stretching by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT).
   - **Backing track…** loads the song audio (mp3/wav/flac/ogg). It plays through the plugin's output on the track it's inserted on, mixed with whatever is already on that track. Without a backing track the player runs as a silent clock, so you can still follow the tab at any speed.
   - **Bar 1 at … s** sets where bar 1 of the tab falls in the backing track. Song time is mapped to the tab through the Guitar Pro file's tempo map.
-  - The practice loop you mark in the tab repeats automatically. Alt+click a bar to jump there.
+  - The practice loop repeats while it's switched on.
   - The backing track's path, speed, offset and volume are saved with the song (the audio file itself is not embedded).
 
   A VST3 plugin can't start Studio Pro's transport or change its tempo, which is why practice playback runs inside the plugin.

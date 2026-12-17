@@ -75,6 +75,7 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        settings.staveProfile = v.getProperty ("staveProfile", "default").toString();
                        settings.loopFromBar = (int) v.getProperty ("loopFromBar", 0);
                        settings.loopToBar = (int) v.getProperty ("loopToBar", 0);
+                       settings.loopEnabled = (bool) v.getProperty ("loopEnabled", true);
                        settings.mode = v.getProperty ("mode", "host").toString();
                        settings.audioOffset = (double) v.getProperty ("audioOffset", 0.0);
                        settings.speed = (double) v.getProperty ("speed", 1.0);
@@ -180,6 +181,7 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("staveProfile", s.staveProfile);
     obj->setProperty ("loopFromBar", s.loopFromBar);
     obj->setProperty ("loopToBar", s.loopToBar);
+    obj->setProperty ("loopEnabled", s.loopEnabled);
     obj->setProperty ("mode", s.mode);
     obj->setProperty ("backingTrack", juce::File::isAbsolutePath (s.backingTrackPath)
                                           ? juce::File (s.backingTrackPath).getFileName() : juce::String());

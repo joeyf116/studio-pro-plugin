@@ -53,6 +53,7 @@ export interface Session {
   masterGain?: number;
   inputMute?: boolean;
   backingMute?: boolean;
+  loopEnabled?: boolean;
   /** True in the standalone practice app (no host transport: always the practice player). */
   app?: boolean;
 }

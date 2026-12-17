@@ -15,15 +15,35 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const ui = {
   open: el<HTMLButtonElement>('open'),
   fileName: el<HTMLSpanElement>('file-name'),
-  track: el<HTMLSelectElement>('track'),
+  trackList: el<HTMLDivElement>('track-list'),
+  noTracks: el<HTMLParagraphElement>('no-tracks'),
   startBar: el<HTMLInputElement>('start-bar'),
-  stave: el<HTMLSelectElement>('stave'),
-  zoom: el<HTMLSelectElement>('zoom'),
-  follow: el<HTMLInputElement>('follow'),
+  zoomOut: el<HTMLButtonElement>('zoom-out'),
+  zoomIn: el<HTMLButtonElement>('zoom-in'),
+  zoomVal: el<HTMLOutputElement>('zoom-val'),
+  follow: el<HTMLButtonElement>('follow'),
   exportMidi: el<HTMLButtonElement>('export-midi'),
   status: el<HTMLSpanElement>('status'),
   loopInfo: el<HTMLSpanElement>('loop-info'),
   loopClear: el<HTMLButtonElement>('loop-clear'),
+  loopToggle: el<HTMLButtonElement>('loop-toggle'),
+  goStart: el<HTMLButtonElement>('go-start'),
+  goPrev: el<HTMLButtonElement>('go-prev'),
+  goNext: el<HTMLButtonElement>('go-next'),
+  posTime: el<HTMLSpanElement>('pos-time'),
+  posTotal: el<HTMLSpanElement>('pos-total'),
+  posBar: el<HTMLSpanElement>('pos-bar'),
+  strip: el<HTMLDivElement>('strip'),
+  stripBars: el<HTMLDivElement>('strip-bars'),
+  stripSections: el<HTMLDivElement>('strip-sections'),
+  stripLoop: el<HTMLDivElement>('strip-loop'),
+  stripHead: el<HTMLDivElement>('strip-head'),
+  speedDown: el<HTMLButtonElement>('speed-down'),
+  speedUp: el<HTMLButtonElement>('speed-up'),
+  pPlayLabel: el<HTMLSpanElement>('p-play-label'),
+  help: el<HTMLButtonElement>('help'),
+  helpDialog: el<HTMLDialogElement>('help-dialog'),
+  helpClose: el<HTMLButtonElement>('help-close'),
   overlays: el<HTMLDivElement>('overlays'),
   scoreWrap: el<HTMLDivElement>('score-wrap'),
   mode: el<HTMLSelectElement>('mode'),
@@ -56,6 +76,8 @@ const ui = {
   paperScore: el<HTMLInputElement>('paper-score'),
 };
 const themeRadios = [...document.querySelectorAll<HTMLInputElement>('input[name="theme"]')];
+const staveRadios = [...document.querySelectorAll<HTMLInputElement>('input[name="stave"]')];
+const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 /** In a normal browser, ?app shows the standalone app's layout (for UI work). */
 const devAppMode = new URLSearchParams(location.search).has('app');
 
@@ -72,7 +94,7 @@ const staveProfiles: Record<string, alphaTab.StaveProfile> = {
 const view = {
   startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
   mode: 'host' as 'host' | 'practice', audioOffset: 0, speed: 1, volume: 1,
-  inputGain: 1, masterGain: 1, inputMute: false, backingMute: false,
+  inputGain: 1, masterGain: 1, inputMute: false, backingMute: false, loopEnabled: true,
 };
 /** Song tempo map in playback order: tick <-> milliseconds for the practice player. */
 let tempoMap: { tick: number; ms: number; bpm: number }[] = [];
@@ -132,14 +154,12 @@ api.scoreLoaded.on((s) => {
   tempoMap = buildTempoMap(tickLookup);
   practiceLoopKey = '';
 
-  ui.track.replaceChildren(
-    ...s.tracks.map((t, i) => new Option(t.name || `Track ${i + 1}`, String(i))),
-  );
   if (view.trackIndex >= s.tracks.length) {
     view.trackIndex = 0;
     api.renderTracks([s.tracks[0]]);
   }
-  ui.track.value = String(view.trackIndex);
+  buildTrackList();
+  buildStrip();
   ui.exportMidi.disabled = false;
   ui.empty.hidden = true;
 });
@@ -234,11 +254,13 @@ bridge.onSession((s: Session) => {
   view.masterGain = s.masterGain ?? 1;
   view.inputMute = !!s.inputMute;
   view.backingMute = !!s.backingMute;
+  view.loopEnabled = s.loopEnabled ?? true;
   view.audioOffset = s.audioOffset ?? 0;
   view.speed = s.speed || 1;
   view.volume = s.volume ?? 1;
   loopAnchor = view.loopFromBar;
-  ui.pBackingName.textContent = s.backingTrack || (s.hasBackingTrack ? 'loaded' : 'none (silent clock)');
+  ui.pBackingName.textContent = s.backingTrack || (s.hasBackingTrack ? 'Loaded' : 'None');
+  ui.pBackingName.title = s.hasBackingTrack ? '' : 'Without a backing track the player runs as a silent clock';
   ui.pBackingClear.hidden = !s.hasBackingTrack;
   bridge.practice({ cmd: 'speed', speed: view.speed });
   sendMix();
@@ -249,6 +271,8 @@ bridge.onSession((s: Session) => {
     score = null;
     tickLookup = null;
     fileName = '';
+    buildTrackList();
+    buildStrip();
     ui.fileName.textContent = 'No file loaded';
     ui.exportMidi.disabled = true;
     ui.empty.hidden = false;
@@ -283,10 +307,11 @@ function saveView() {
 
 function syncControls() {
   ui.startBar.value = String(view.startBar);
-  ui.zoom.value = String(view.zoom);
-  ui.stave.value = view.staveProfile;
-  if (score) ui.track.value = String(view.trackIndex);
+  ui.zoomVal.textContent = `${Math.round(view.zoom * 100)}%`;
+  for (const r of staveRadios) r.checked = r.value === view.staveProfile;
+  markSelectedTrack();
   ui.mode.value = view.mode;
+  ui.loopToggle.setAttribute('aria-pressed', String(view.loopEnabled && !!view.loopFromBar));
   document.body.classList.toggle('practice', view.mode === 'practice');
   ui.pSpeed.value = String(Math.round(view.speed * 100));
   showSpeed();
@@ -462,10 +487,50 @@ function applyDisplaySettings() {
 ui.open.addEventListener('click', () => bridge.openFile());
 ui.emptyOpen.addEventListener('click', () => bridge.openFile());
 
+function buildTrackList() {
+  const tracks = score?.tracks ?? [];
+  ui.noTracks.hidden = tracks.length > 0;
+  ui.trackList.replaceChildren(...tracks.map((t, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'track';
+    b.setAttribute('role', 'option');
+    b.dataset.index = String(i);
+    const name = document.createElement('span');
+    name.className = 'track-name';
+    name.textContent = t.name || `Track ${i + 1}`;
+    const info = document.createElement('span');
+    info.className = 'track-info';
+    const strings = t.staves[0]?.tuning?.length ?? 0;
+    info.textContent = t.isPercussion ? 'Drums' : strings ? `${strings} strings` : '';
+    b.append(name, info);
+    b.addEventListener('click', () => selectTrack(i));
+    return b;
+  }));
+  markSelectedTrack();
+}
+
+function markSelectedTrack() {
+  for (const b of ui.trackList.querySelectorAll<HTMLButtonElement>('.track')) {
+    const on = Number(b.dataset.index) === view.trackIndex;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+}
+
+// Arrow keys move between tracks inside the list (listbox pattern).
+ui.trackList.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  e.stopPropagation();
+  selectTrack(view.trackIndex + (e.key === 'ArrowDown' ? 1 : -1));
+  ui.trackList.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+});
+
 function selectTrack(index: number) {
   if (!score || index < 0 || index >= score.tracks.length) return;
   view.trackIndex = index;
-  ui.track.value = String(index);
+  markSelectedTrack();
   // The cursor is derived from Studio Pro's playhead and the shared bar timeline,
   // so swapping tracks only needs a re-render; drop cached beat/layout data now so
   // nothing from the previous track's layout is reused while the new one renders.
@@ -478,23 +543,66 @@ function selectTrack(index: number) {
   saveView();
 }
 
-ui.track.addEventListener('change', () => selectTrack(Number(ui.track.value)));
+// ---------------------------------------------------------------------------
+// Keyboard shortcuts (listed in the ? dialog)
+// ---------------------------------------------------------------------------
+function isTyping(t: EventTarget | null) {
+  return (t instanceof HTMLInputElement && t.type !== 'range' && t.type !== 'checkbox' && t.type !== 'radio')
+    || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement;
+}
 
 window.addEventListener('keydown', (e) => {
-  if (view.mode !== 'practice' || e.code !== 'Space') return;
-  if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  if (transport.pPlaying) practiceStop();
-  else practicePlay();
+  if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) {
+    e.preventDefault();
+    bridge.openFile();
+    return;
+  }
+  if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target) || ui.helpDialog.open) return;
+  // Arrow keys and Home on a slider move the slider.
+  if (e.target instanceof HTMLInputElement && e.target.type === 'range' && /^(Arrow|Home|End|Page)/.test(e.key)) return;
+
+  let handled = true;
+  switch (e.key) {
+    case ' ':
+      if (view.mode !== 'practice') { handled = false; break; }
+      togglePlay();
+      break;
+    case 'ArrowLeft': stepBar(-1); break;
+    case 'ArrowRight': stepBar(1); break;
+    case 'Home': goToStart(); break;
+    case '-': case '_': stepSpeed(-0.05); break;
+    case '=': case '+': stepSpeed(0.05); break;
+    case 'l': case 'L': toggleLoop(); break;
+    case 'Escape': setLoop(0, 0); break;
+    case '[': selectTrack(view.trackIndex - 1); break;
+    case ']': selectTrack(view.trackIndex + 1); break;
+    case 'f': case 'F': setFollow(ui.follow.getAttribute('aria-pressed') !== 'true'); break;
+    case '?': openHelp(); break;
+    default: handled = false;
+  }
+  if (handled) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
 }, true);
 
-window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-  if (e.key === '[') selectTrack(view.trackIndex - 1);
-  else if (e.key === ']') selectTrack(view.trackIndex + 1);
-  else if (e.key === 'Escape') setLoop(0, 0);
-});
+function openHelp() {
+  if (!ui.helpDialog.open) ui.helpDialog.showModal();
+}
+ui.help.addEventListener('click', openHelp);
+ui.helpClose.addEventListener('click', () => ui.helpDialog.close());
+ui.helpDialog.addEventListener('click', (e) => { if (e.target === ui.helpDialog) ui.helpDialog.close(); });
+
+function setFollow(on: boolean) {
+  ui.follow.setAttribute('aria-pressed', String(on));
+  try { localStorage.setItem('spt.follow', on ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+ui.follow.addEventListener('click', () => setFollow(ui.follow.getAttribute('aria-pressed') !== 'true'));
+try { if (localStorage.getItem('spt.follow') === '0') setFollow(false); } catch { /* storage unavailable */ }
+
+function following() {
+  return ui.follow.getAttribute('aria-pressed') === 'true';
+}
 
 ui.startBar.addEventListener('change', () => {
   const v = Math.round(Number(ui.startBar.value));
@@ -503,19 +611,27 @@ ui.startBar.addEventListener('change', () => {
   saveView();
 });
 
-ui.zoom.addEventListener('change', () => {
-  view.zoom = Number(ui.zoom.value) || 1;
+function stepZoom(dir: number) {
+  const i = ZOOM_STEPS.findIndex((z) => z >= view.zoom - 1e-6);
+  const next = ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, (i < 0 ? ZOOM_STEPS.length - 1 : i) + dir))];
+  if (next === view.zoom) return;
+  view.zoom = next;
+  ui.zoomVal.textContent = `${Math.round(view.zoom * 100)}%`;
   applyDisplaySettings();
   if (score) api.render();
   saveView();
-});
+}
+ui.zoomOut.addEventListener('click', () => stepZoom(-1));
+ui.zoomIn.addEventListener('click', () => stepZoom(1));
 
-ui.stave.addEventListener('change', () => {
-  view.staveProfile = ui.stave.value;
-  applyDisplaySettings();
-  if (score) api.render();
-  saveView();
-});
+for (const r of staveRadios) {
+  r.addEventListener('change', () => {
+    view.staveProfile = r.value;
+    applyDisplaySettings();
+    if (score) api.render();
+    saveView();
+  });
+}
 
 ui.exportMidi.addEventListener('click', () => {
   if (!score) return;
@@ -533,11 +649,31 @@ ui.exportMidi.addEventListener('click', () => {
 function setLoop(from: number, to: number) {
   view.loopFromBar = from;
   view.loopToBar = to;
+  if (from) view.loopEnabled = true;
   if (!from) loopAnchor = 0;
+  ui.loopToggle.setAttribute('aria-pressed', String(view.loopEnabled && !!from));
+  saveView();
+}
+
+function toggleLoop() {
+  if (!view.loopFromBar) {
+    // No loop yet: loop the current bar.
+    const bar = currentBarIndex();
+    if (bar >= 0) setLoop(bar + 1, bar + 1);
+    return;
+  }
+  view.loopEnabled = !view.loopEnabled;
+  ui.loopToggle.setAttribute('aria-pressed', String(view.loopEnabled));
   saveView();
 }
 
 ui.loopClear.addEventListener('click', () => setLoop(0, 0));
+ui.loopToggle.addEventListener('click', () => toggleLoop());
+
+/** The loop is marked and switched on. */
+function loopActive() {
+  return !!view.loopFromBar && view.loopEnabled;
+}
 
 /** Index of the bar (0-based) under a point in alphaTab's coordinates, or -1. */
 function barAtPos(x: number, y: number): number {
@@ -550,27 +686,63 @@ function barAtPos(x: number, y: number): number {
   return -1;
 }
 
-// Shift+click would otherwise start a text selection in the notation.
-ui.scoreWrap.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); });
+/** Score tick under a point: the clicked note's start, or the bar start. */
+function tickAtPos(x: number, y: number, bar: number): number {
+  const lookup = api.renderer.boundsLookup;
+  const beat = lookup?.getBeatAtPos(x, y);
+  if (beat && tickLookup && beat.voice.bar.masterBar.index === bar) return tickLookup.getBeatStart(beat);
+  const m = tickLookup?.masterBars.find((b) => b.masterBar.index === bar);
+  return m?.start ?? 0;
+}
 
-ui.scoreWrap.addEventListener('click', (e) => {
-  if (!score || !rendered) return;
+// Click on the tab: move the playhead there. Drag across bars: mark a loop.
+// Shift+click: stretch the loop to that bar.
+let tabDrag: { bar: number; x: number; y: number; moved: boolean; pointerId: number } | null = null;
+
+function scorePoint(e: PointerEvent | MouseEvent) {
   const rect = ui.alphaTab.getBoundingClientRect();
-  const bar = barAtPos(e.clientX - rect.left, e.clientY - rect.top);
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+ui.scoreWrap.addEventListener('pointerdown', (e) => {
+  if (!score || !rendered || e.button !== 0) return;
+  const p = scorePoint(e);
+  const bar = barAtPos(p.x, p.y);
   if (bar < 0) return;
-  const n = bar + 1;
-  if (e.altKey) {
-    // Alt+click: jump the practice player to this bar.
-    if (view.mode === 'practice') practiceSeekToBar(bar);
+  e.preventDefault();
+  if (e.shiftKey) {
+    const anchor = loopAnchor || view.loopFromBar || bar + 1;
+    setLoop(Math.min(anchor, bar + 1), Math.max(anchor, bar + 1));
+    loopAnchor = anchor;
     return;
   }
-  if (e.shiftKey && loopAnchor) {
-    setLoop(Math.min(loopAnchor, n), Math.max(loopAnchor, n));
-  } else {
-    loopAnchor = n;
-    setLoop(n, n);
-  }
+  tabDrag = { bar, x: e.clientX, y: e.clientY, moved: false, pointerId: e.pointerId };
+  ui.scoreWrap.setPointerCapture(e.pointerId);
 });
+
+ui.scoreWrap.addEventListener('pointermove', (e) => {
+  if (!tabDrag || e.pointerId !== tabDrag.pointerId) return;
+  if (!tabDrag.moved && Math.hypot(e.clientX - tabDrag.x, e.clientY - tabDrag.y) < 6) return;
+  const p = scorePoint(e);
+  const bar = barAtPos(p.x, p.y);
+  if (bar < 0) return;
+  if (!tabDrag.moved && bar === tabDrag.bar) return;   // still inside the first bar: not a drag yet
+  tabDrag.moved = true;
+  ui.scoreWrap.classList.add('dragging');
+  loopAnchor = tabDrag.bar + 1;
+  setLoop(Math.min(tabDrag.bar, bar) + 1, Math.max(tabDrag.bar, bar) + 1);
+});
+
+ui.scoreWrap.addEventListener('pointerup', (e) => {
+  if (!tabDrag || e.pointerId !== tabDrag.pointerId) return;
+  const drag = tabDrag;
+  tabDrag = null;
+  ui.scoreWrap.classList.remove('dragging');
+  if (drag.moved) return;
+  const p = scorePoint(e);
+  seekToTick(tickAtPos(p.x, p.y, drag.bar));
+});
+ui.scoreWrap.addEventListener('pointercancel', () => { tabDrag = null; ui.scoreWrap.classList.remove('dragging'); });
 
 function quartersPerHostBar() {
   return (transport.num * 4) / transport.den;
@@ -627,32 +799,37 @@ function barRangeLabel(start: number, end: number): string {
 function updateLoopInfo() {
   const practice = practiceLoopTicks();
   const host = hostLoopTicks();
-  const key = JSON.stringify([practice, host, view.startBar, transport.num, transport.den, view.mode]);
+  const key = JSON.stringify([practice, host, view.startBar, transport.num, transport.den, view.mode, view.loopEnabled]);
   if (key === loopInfoKey) return;
   loopInfoKey = key;
 
   ui.loopClear.hidden = !practice;
-  ui.loopInfo.classList.remove('active', 'match');
+  ui.loopToggle.setAttribute('aria-pressed', String(!!practice && view.loopEnabled));
+  ui.loopInfo.classList.remove('active', 'match', 'off');
+  ui.loopInfo.title = '';
 
   if (practice) {
-    const label = view.loopFromBar === view.loopToBar ? `bar ${view.loopFromBar}` : `bars ${view.loopFromBar}\u2013${view.loopToBar}`;
+    const label = view.loopFromBar === view.loopToBar ? `Bar ${view.loopFromBar}` : `Bars ${view.loopFromBar}\u2013${view.loopToBar}`;
     const matches = host && Math.abs(host.start - practice.start) < 2 && Math.abs(host.end - practice.end) < 2;
-    if (view.mode === 'practice') {
-      ui.loopInfo.textContent = `Loop: ${label} \u00b7 the practice player repeats it`;
+    if (!view.loopEnabled) {
+      ui.loopInfo.textContent = `${label} (off)`;
+      ui.loopInfo.classList.add('off');
+    } else if (view.mode === 'practice') {
+      ui.loopInfo.textContent = label;
       ui.loopInfo.classList.add('match');
     } else if (matches) {
-      ui.loopInfo.textContent = `Loop: ${label} \u00b7 Studio Pro is looping it`;
+      ui.loopInfo.textContent = `${label} \u00b7 Studio Pro is looping it`;
       ui.loopInfo.classList.add('match');
     } else {
-      ui.loopInfo.textContent =
-        `Loop: ${label} \u00b7 set Studio Pro's loop to ${hostPosition(practice.start)} \u2192 ${hostPosition(practice.end)}` +
-        (host ? ` (now looping ${barRangeLabel(host.start, host.end)})` : '');
+      ui.loopInfo.textContent = `${label} \u00b7 set Studio Pro to ${hostPosition(practice.start)} \u2192 ${hostPosition(practice.end)}`;
+      ui.loopInfo.title = host ? `Studio Pro is looping ${barRangeLabel(host.start, host.end)}` : 'Studio Pro is not looping';
       ui.loopInfo.classList.add('active');
     }
   } else if (host) {
-    ui.loopInfo.textContent = `Studio Pro is looping ${barRangeLabel(host.start, host.end)}`;
+    ui.loopInfo.textContent = `Studio Pro loops ${barRangeLabel(host.start, host.end)}`;
   } else {
-    ui.loopInfo.textContent = 'Click a bar, then Shift+click another to mark a practice loop.';
+    ui.loopInfo.textContent = 'No loop';
+    ui.loopInfo.title = 'Drag across bars on the tab or the timeline to mark a loop';
   }
 }
 
@@ -668,7 +845,7 @@ function overlayBox(cls: string, x: number, y: number, w: number, h: number) {
 function updateOverlays() {
   const lookup = api.renderer.boundsLookup;
   const host = hostLoopTicks();
-  const key = JSON.stringify([rendered, renderGeneration, view.loopFromBar, view.loopToBar, host]);
+  const key = JSON.stringify([rendered, renderGeneration, view.loopFromBar, view.loopToBar, view.loopEnabled, host]);
   if (key === overlayKey) return;
   overlayKey = key;
 
@@ -677,7 +854,7 @@ function updateOverlays() {
     if (view.loopFromBar) {
       for (let i = view.loopFromBar - 1; i <= view.loopToBar - 1; i++) {
         const b = lookup.findMasterBarByIndex(i)?.realBounds;
-        if (b) boxes.push(overlayBox('sel', b.x, b.y, b.w, b.h));
+        if (b) boxes.push(overlayBox(view.loopEnabled ? 'sel' : 'sel off', b.x, b.y, b.w, b.h));
       }
     }
     if (host) {
@@ -753,7 +930,7 @@ function currentPracticePos(): number {
 }
 
 function practicePlay() {
-  const loop = practiceLoopTicks();
+  const loop = loopActive() ? practiceLoopTicks() : null;
   let pos = transport.pPos ?? 0;
   if (loop) {
     const start = practiceSecondsAt(loop.start);
@@ -767,22 +944,228 @@ function practicePlay() {
   bridge.practice({ cmd: 'play' });
 }
 
+/** Stop and go back to where Play was pressed. */
 function practiceStop() {
   bridge.practice({ cmd: 'stop' });
-  bridge.practice({ cmd: 'seek', seconds: playStartPos });
+  setPracticePos(playStartPos);
 }
 
-function practiceSeekToBar(barIndex: number) {
-  const m = tickLookup?.masterBars.find((x) => x.masterBar.index === barIndex);
-  if (!m) return;
-  const seconds = Math.max(0, practiceSecondsAt(m.start));
-  playStartPos = seconds;
+/** Space / the Play button: play, or pause where you are. */
+function togglePlay() {
+  if (view.mode !== 'practice') return;
+  if (transport.pPlaying) {
+    const pos = currentPracticePos();
+    bridge.practice({ cmd: 'stop' });
+    setPracticePos(pos);
+    playStartPos = pos;
+  } else {
+    practicePlay();
+  }
+}
+
+function setPracticePos(seconds: number) {
   bridge.practice({ cmd: 'seek', seconds });
+  // Show the new position straight away instead of waiting for the next update.
+  transport = { ...transport, pPos: seconds, receivedAt: performance.now() };
+}
+
+/** Move the playhead to a score tick (practice player only; Studio Pro owns its playhead). */
+function seekToTick(tick: number) {
+  if (view.mode !== 'practice') {
+    notice('Studio Pro controls the playhead: move it in Studio Pro');
+    return;
+  }
+  const seconds = Math.max(0, practiceSecondsAt(tick));
+  setPracticePos(seconds);
+  if (!transport.pPlaying) playStartPos = seconds;
+  lastBeat = null;
+}
+
+/** The current position as a score tick (can be negative before the song starts). */
+function currentTick(): number {
+  if (view.mode === 'practice') return tickAtMsSigned((currentPracticePos() - view.audioOffset) * 1000);
+  return (currentPpq() - startOffsetQuarters()) * TICKS_PER_QUARTER;
+}
+
+function tickAtMsSigned(ms: number) {
+  return ms < 0 ? (ms / 1000) * (tempoMap[0]?.bpm ?? 120) / 60 * TICKS_PER_QUARTER : tickAtMs(ms);
+}
+
+/** Index into tickLookup.masterBars (playback order) for a tick, or -1 before the song. */
+function playbackBarAt(tick: number): number {
+  const bars = tickLookup?.masterBars ?? [];
+  if (!bars.length || tick < bars[0].start) return -1;
+  for (let i = 0; i < bars.length; i++) if (tick < bars[i].end) return i;
+  return bars.length - 1;
+}
+
+/** Score bar index (0-based) at the playhead, or -1. */
+function currentBarIndex(): number {
+  const i = playbackBarAt(currentTick());
+  return i >= 0 ? tickLookup!.masterBars[i].masterBar.index : -1;
+}
+
+/** Previous / next bar, in playback order. Back from inside a bar goes to its start first. */
+function stepBar(dir: number) {
+  const bars = tickLookup?.masterBars;
+  if (!bars?.length) return;
+  const tick = currentTick();
+  let i = playbackBarAt(tick);
+  if (dir < 0 && i >= 0 && tick - bars[i].start > TICKS_PER_QUARTER / 4) dir = 0;
+  i = Math.min(bars.length - 1, Math.max(0, i + dir));
+  seekToTick(bars[i].start);
+}
+
+function goToStart() {
+  const loop = loopActive() ? practiceLoopTicks() : null;
+  seekToTick(loop ? loop.start : 0);
+}
+
+function stepSpeed(delta: number) {
+  view.speed = Math.min(1.5, Math.max(0.25, Math.round((view.speed + delta) * 20) / 20));
+  ui.pSpeed.value = String(Math.round(view.speed * 100));
+  showSpeed();
+  bridge.practice({ cmd: 'speed', speed: view.speed });
+  saveView();
+}
+
+ui.speedDown.addEventListener('click', () => stepSpeed(-0.05));
+ui.speedUp.addEventListener('click', () => stepSpeed(0.05));
+ui.goStart.addEventListener('click', () => goToStart());
+ui.goPrev.addEventListener('click', () => stepBar(-1));
+ui.goNext.addEventListener('click', () => stepBar(1));
+
+// ---------------------------------------------------------------------------
+// Timeline strip: the whole song in playback order, the playhead and the loop
+// ---------------------------------------------------------------------------
+let stripTotalMs = 0;
+
+function formatTime(ms: number) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+
+function buildStrip() {
+  const bars = tickLookup?.masterBars ?? [];
+  stripTotalMs = bars.length ? msAtTick(bars[bars.length - 1].end) : 0;
+  ui.posTotal.textContent = formatTime(stripTotalMs);
+  const segs: HTMLElement[] = [];
+  const marks: HTMLElement[] = [];
+  bars.forEach((m, i) => {
+    const d = document.createElement('div');
+    d.className = 'seg';
+    const len = msAtTick(m.end) - msAtTick(m.start);
+    d.style.flexGrow = String(Math.max(1, len));
+    const section = m.masterBar.section;
+    if (section && (i === 0 || bars[i - 1].masterBar.index !== m.masterBar.index)) {
+      d.classList.add('section-start');
+      const label = document.createElement('span');
+      label.className = 'section';
+      label.textContent = section.text || section.marker || '';
+      label.style.left = `${(msAtTick(m.start) / Math.max(1, stripTotalMs)) * 100}%`;
+      label.title = label.textContent;
+      if (label.textContent) marks.push(label);
+    }
+    segs.push(d);
+  });
+  ui.stripBars.replaceChildren(...segs);
+  ui.stripSections.replaceChildren(...marks);
+  ui.strip.classList.toggle('has-sections', marks.length > 0);
+}
+
+function stripFraction(tick: number) {
+  return stripTotalMs > 0 ? Math.min(1, Math.max(0, msAtTick(Math.max(0, tick)) / stripTotalMs)) : 0;
+}
+
+/** Playback-order bar under an x position on the strip. */
+function stripBarAt(clientX: number) {
+  const bars = tickLookup?.masterBars ?? [];
+  if (!bars.length) return null;
+  const r = ui.strip.getBoundingClientRect();
+  const ms = Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * stripTotalMs;
+  const i = playbackBarAt(tickAtMs(ms));
+  return bars[Math.max(0, i)];
+}
+
+let stripKey = '';
+function updateTimeline(tick: number) {
+  const bars = tickLookup?.masterBars ?? [];
+  const songMs = tick < 0 ? 0 : msAtTick(tick);
+  const i = playbackBarAt(tick);
+  const barNo = i >= 0 ? bars[i].masterBar.index + 1 : 0;
+  const total = score?.masterBars.length ?? 0;
+  const timeText = formatTime(songMs);
+  const barText = total ? `Bar ${barNo || 1} / ${total}` : 'Bar \u2013';
+  if (ui.posTime.textContent !== timeText) ui.posTime.textContent = timeText;
+  if (ui.posBar.textContent !== barText) {
+    ui.posBar.textContent = barText;
+    ui.strip.setAttribute('aria-valuenow', String(Math.round(stripFraction(tick) * 100)));
+    ui.strip.setAttribute('aria-valuetext', `${barText}, ${timeText} of ${formatTime(stripTotalMs)}`);
+  }
+  ui.stripHead.style.left = `${(stripFraction(tick) * 100).toFixed(3)}%`;
+
+  const loop = practiceLoopTicks();
+  const key = JSON.stringify([loop, view.loopEnabled, stripTotalMs]);
+  if (key !== stripKey) {
+    stripKey = key;
+    ui.stripLoop.hidden = !loop;
+    if (loop) {
+      const a = stripFraction(loop.start), b = stripFraction(loop.end);
+      ui.stripLoop.style.left = `${a * 100}%`;
+      ui.stripLoop.style.width = `${Math.max(0.4, (b - a) * 100)}%`;
+      ui.stripLoop.classList.toggle('off', !view.loopEnabled);
+    }
+  }
+  const canMove = view.mode === 'practice' && !!bars.length;
+  ui.goStart.disabled = ui.goPrev.disabled = ui.goNext.disabled = !canMove;
+}
+
+let stripDrag: { mode: 'seek' | 'start' | 'end'; x: number; moved: boolean; fromBar: number; pointerId: number } | null = null;
+
+ui.strip.addEventListener('pointerdown', (e) => {
+  if (!tickLookup || e.button !== 0) return;
+  const handle = (e.target as HTMLElement).dataset?.handle as 'start' | 'end' | undefined;
+  const bar = stripBarAt(e.clientX);
+  if (!bar) return;
+  e.preventDefault();
+  ui.strip.setPointerCapture(e.pointerId);
+  stripDrag = { mode: handle ?? 'seek', x: e.clientX, moved: false, fromBar: bar.masterBar.index + 1, pointerId: e.pointerId };
+});
+
+ui.strip.addEventListener('pointermove', (e) => {
+  if (!stripDrag || e.pointerId !== stripDrag.pointerId) return;
+  if (!stripDrag.moved && Math.abs(e.clientX - stripDrag.x) < 4) return;
+  stripDrag.moved = true;
+  const bar = stripBarAt(e.clientX);
+  if (!bar) return;
+  const n = bar.masterBar.index + 1;
+  if (stripDrag.mode === 'start') setLoop(Math.min(n, view.loopToBar), Math.max(n, view.loopToBar));
+  else if (stripDrag.mode === 'end') setLoop(Math.min(view.loopFromBar, n), Math.max(view.loopFromBar, n));
+  else setLoop(Math.min(stripDrag.fromBar, n), Math.max(stripDrag.fromBar, n));
+});
+
+ui.strip.addEventListener('pointerup', (e) => {
+  if (!stripDrag || e.pointerId !== stripDrag.pointerId) return;
+  const drag = stripDrag;
+  stripDrag = null;
+  if (drag.moved || drag.mode !== 'seek') return;
+  const bar = stripBarAt(e.clientX);
+  if (bar) seekToTick(bar.start);
+});
+ui.strip.addEventListener('pointercancel', () => { stripDrag = null; });
+
+let noticeText = '';
+let noticeTimer = 0;
+function notice(text: string) {
+  noticeText = text;
+  lastStatus = '';
+  window.clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => { noticeText = ''; lastStatus = ''; }, 3000);
 }
 
 /** Keep the player's loop in step with the loop picked in the tab. */
 function syncPracticeLoop() {
-  const loop = view.mode === 'practice' ? practiceLoopTicks() : null;
+  const loop = view.mode === 'practice' && loopActive() ? practiceLoopTicks() : null;
   const msg = loop
     ? { cmd: 'loop' as const, enabled: true, start: practiceSecondsAt(loop.start), end: practiceSecondsAt(loop.end) }
     : { cmd: 'loop' as const, enabled: false, start: 0, end: 0 };
@@ -798,7 +1181,7 @@ ui.mode.addEventListener('change', () => {
   syncControls();
   saveView();
 });
-ui.pPlay.addEventListener('click', () => practicePlay());
+ui.pPlay.addEventListener('click', () => togglePlay());
 ui.pStop.addEventListener('click', () => practiceStop());
 ui.pSpeed.addEventListener('input', () => {
   view.speed = Math.min(1.5, Math.max(0.25, Number(ui.pSpeed.value) / 100));
@@ -836,8 +1219,9 @@ function hideCursor() {
 }
 
 function setStatus(text: string) {
-  if (renderNote) text = `${renderNote} · ${text}`;
-  if (errorText) text = `${errorText} · ${text}`;
+  if (renderNote) text = text ? `${renderNote} · ${text}` : renderNote;
+  if (errorText) text = text ? `${errorText} · ${text}` : errorText;
+  if (noticeText) text = noticeText;
   if (text !== lastStatus) {
     ui.status.textContent = text;
     lastStatus = text;
@@ -897,9 +1281,14 @@ function update() {
   updateLoopInfo();
   updateOverlays();
   syncPracticeLoop();
-  ui.pPlay.classList.toggle('active', !!transport.pPlaying);
+  const playing = !!transport.pPlaying;
+  if (ui.pPlay.classList.contains('playing') !== playing) {
+    ui.pPlay.classList.toggle('playing', playing);
+    ui.pPlayLabel.textContent = playing ? 'Pause' : 'Play';
+  }
 
   const practiceMode = view.mode === 'practice';
+  updateTimeline(score && tickLookup && (practiceMode || transport.valid) ? currentTick() : -1);
 
   if (!transport.valid && !practiceMode) {
     hideCursor();
@@ -910,8 +1299,9 @@ function update() {
   }
 
   const hostInfo = practiceMode
-    ? `Practice ${Math.round((transport.pSpeed ?? view.speed) * 100)}%${transport.pPlaying ? '' : ' (stopped)'}`
+    ? ''
     : `Studio Pro ${transport.bpm.toFixed(1)} bpm${transport.playing ? '' : ' (stopped)'}`;
+  const join = (a: string, b: string) => (a && b ? `${a} \u00b7 ${b}` : a || b);
 
   if (!score || !tickLookup) {
     hideCursor();
@@ -926,7 +1316,7 @@ function update() {
     const songMs = (currentPracticePos() - view.audioOffset) * 1000;
     if (songMs < 0) {
       hideCursor();
-      setStatus(`Song starts in ${(-songMs / 1000).toFixed(1)} s · ${hostInfo}`);
+      setStatus(join(`Song starts in ${(-songMs / 1000).toFixed(1)} s`, hostInfo));
       return;
     }
     tick = tickAtMs(songMs);
@@ -937,7 +1327,7 @@ function update() {
     if (tick < 0) {
       hideCursor();
       const barsToGo = Math.ceil(-songQuarters / quartersPerBar);
-      setStatus(`Song starts in ${barsToGo} bar${barsToGo === 1 ? '' : 's'} · ${hostInfo}`);
+      setStatus(join(`Song starts in ${barsToGo} bar${barsToGo === 1 ? '' : 's'}`, hostInfo));
       return;
     }
   }
@@ -946,7 +1336,7 @@ function update() {
     hideCursor();
     // A silent practice clock has no natural end; stop it after the last bar.
     if (practiceMode && transport.pPlaying && !(transport.pDuration ?? 0)) bridge.practice({ cmd: 'stop' });
-    setStatus(`End of song · ${hostInfo}`);
+    setStatus(join('End of song', hostInfo));
     return;
   }
 
@@ -959,14 +1349,14 @@ function update() {
     setStatus(hostInfo);
     return;
   }
-  const barStatus = `Bar ${masterBar.masterBar.index + 1} · Song ${Math.round(masterBar.tempo)} bpm · ${hostInfo}`;
+  const barStatus = join(`${Math.round(masterBar.tempo * (practiceMode ? view.speed : 1))} bpm`, hostInfo);
 
   // The bar position comes from the timeline alone; drawing needs a layout.
   const lookup = rendered ? api.renderer.boundsLookup : null;
   const mbb = lookup ? lookup.findMasterBarByIndex(masterBar.masterBar.index) : null;
   if (!mbb) {
     hideCursor();
-    setStatus(rendered ? barStatus : `Drawing\u2026 · ${barStatus}`);
+    setStatus(rendered ? barStatus : join('Drawing\u2026', barStatus));
     return;
   }
 
@@ -982,7 +1372,7 @@ function update() {
   ui.cursor.style.transform = `translate(${x}px, ${y}px)`;
   ui.cursor.style.height = `${h}px`;
 
-  if (ui.follow.checked) scrollIntoView(mbb);
+  if (following() && !tabDrag) scrollIntoView(mbb);
 
   setStatus(barStatus);
 }

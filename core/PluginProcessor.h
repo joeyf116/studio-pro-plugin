@@ -69,6 +69,7 @@ public:
         juce::String staveProfile { "default" };
         int loopFromBar = 0;       // practice loop picked in the tab (score bar numbers, 0 = none)
         int loopToBar = 0;
+        bool loopEnabled = true;   // loop range kept but switched off when false
 
         // Practice player
         juce::String mode { "host" };   // "host" = follow Studio Pro, "practice" = built-in player
@@ -92,6 +93,7 @@ public:
         double zoom = 1.0;
         juce::String staveProfile;
         int loopFromBar = 0, loopToBar = 0;
+        bool loopEnabled = true;
         juce::String mode;
         double audioOffset = 0.0, speed = 1.0, volume = 1.0;
         double inputGain = 1.0, masterGain = 1.0;

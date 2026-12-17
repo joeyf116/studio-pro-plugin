@@ -112,6 +112,7 @@ void AppEngine::restoreSettings()
         v.staveProfile = s.staveProfile;
         v.loopFromBar = s.loopFromBar;
         v.loopToBar = s.loopToBar;
+        v.loopEnabled = s.loopEnabled;
         v.mode = "practice";
         v.audioOffset = s.audioOffset;
         v.speed = s.speed;

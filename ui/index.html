@@ -25,14 +25,25 @@
           </g>
           <rect x="140" y="44" width="16" height="140" rx="8" fill="#fff8ec" />
         </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" /></symbol>
+        <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor" /></symbol>
+        <symbol id="i-start" viewBox="0 0 24 24"><path d="M6 5h2v14H6zM18 5v14L9 12z" fill="currentColor" /></symbol>
+        <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+        <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 014-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 01-4 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+        <symbol id="i-follow" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2" /></symbol>
+        <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></symbol>
+        <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="12" cy="17" r="1.2" fill="currentColor" /></symbol>
       </defs>
     </svg>
 
-    <!-- Top bar: what you need while playing. Everything else is in the sidebar. -->
+    <!-- Top bar: the song and the playback controls. -->
     <header id="topbar">
-      <button id="sidebar-toggle" class="icon-btn" type="button" aria-controls="sidebar" aria-expanded="true"
-              aria-label="Show or hide the sidebar" title="Sidebar">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+      <button id="sidebar-toggle" class="icon-btn" type="button" aria-controls="sidebar" aria-expanded="true" title="Show or hide the sidebar">
+        <svg aria-hidden="true"><use href="#i-menu" /></svg><span class="sr-only">Sidebar</span>
       </button>
 
       <span class="brand" title="StudioProTab">
@@ -41,93 +52,91 @@
         <span class="brand-edition app-only">Practice</span>
       </span>
 
+      <button id="open" class="ghost" type="button" aria-keyshortcuts="Control+O" title="Open a Guitar Pro file (Ctrl+O)">
+        <svg aria-hidden="true"><use href="#i-open" /></svg><span>Open</span>
+      </button>
       <span id="file-name" class="song-title">No file loaded</span>
 
-      <div id="practice-transport" class="transport" role="group" aria-label="Practice player">
-        <button id="p-play" class="primary" type="button" aria-keyshortcuts="Space" title="Play (Space)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg><span>Play</span>
+      <span class="spacer"></span>
+
+      <div id="practice-transport" class="transport" role="group" aria-label="Playback">
+        <button id="p-play" class="primary play" type="button" aria-keyshortcuts="Space" title="Play / pause (Space)">
+          <svg class="when-stopped" aria-hidden="true"><use href="#i-play" /></svg>
+          <svg class="when-playing" aria-hidden="true"><use href="#i-pause" /></svg>
+          <span id="p-play-label">Play</span>
         </button>
-        <button id="p-stop" type="button" title="Stop and go back to where you started">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z" /></svg><span>Stop</span>
+        <button id="p-stop" class="icon-btn bordered" type="button" title="Stop and go back to where you pressed Play">
+          <svg aria-hidden="true"><use href="#i-stop" /></svg><span class="sr-only">Stop</span>
         </button>
-        <label class="speed" for="p-speed">Speed</label>
-        <input id="p-speed" type="range" min="25" max="150" step="5" value="100" aria-valuetext="100%" />
-        <output id="p-speed-label" for="p-speed">100%</output>
+        <div class="speed" role="group" aria-label="Speed">
+          <button id="speed-down" class="icon-btn small" type="button" aria-keyshortcuts="-" title="Slower (-)">&minus;</button>
+          <input id="p-speed" type="range" min="25" max="150" step="5" value="100" aria-label="Speed" aria-valuetext="100%" />
+          <button id="speed-up" class="icon-btn small" type="button" aria-keyshortcuts="=" title="Faster (+)">+</button>
+          <output id="p-speed-label" for="p-speed">100%</output>
+        </div>
       </div>
-      <span id="host-transport" class="chip host-only">Following Studio Pro</span>
+      <span id="host-transport" class="chip host-only" title="Play, stop and loop in Studio Pro">Following Studio Pro</span>
 
       <span class="spacer"></span>
-      <span id="status" class="status">Waiting for Studio Pro&hellip;</span>
+
+      <button id="help" class="icon-btn" type="button" aria-keyshortcuts="?" aria-haspopup="dialog" title="Keyboard shortcuts (?)">
+        <svg aria-hidden="true"><use href="#i-help" /></svg><span class="sr-only">Keyboard shortcuts</span>
+      </button>
     </header>
 
     <div id="layout">
       <aside id="sidebar" aria-label="Song settings">
-        <section aria-labelledby="sec-song">
-          <h2 id="sec-song">Song</h2>
-          <button id="open" class="primary wide" type="button">Open Guitar Pro file&hellip;</button>
-          <button id="export-midi" class="wide" type="button" disabled
-                  title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI&hellip;</button>
+        <section aria-labelledby="sec-tracks">
+          <h2 id="sec-tracks">Tracks</h2>
+          <div id="track-list" class="track-list" role="listbox" aria-labelledby="sec-tracks" aria-keyshortcuts="[ ]"></div>
+          <p id="no-tracks" class="muted small">Open a file to see its tracks.</p>
         </section>
 
-        <section aria-labelledby="sec-display">
-          <h2 id="sec-display">Display</h2>
-          <div class="field">
-            <label for="track">Track</label>
-            <select id="track" aria-keyshortcuts="[ ]"></select>
+        <section aria-labelledby="sec-view">
+          <h2 id="sec-view">View</h2>
+          <div class="segmented four" role="radiogroup" aria-label="Notation">
+            <label title="Tab only"><input type="radio" name="stave" value="tab" /><span>Tab</span></label>
+            <label title="Notation and tab"><input type="radio" name="stave" value="scoretab" /><span>Both</span></label>
+            <label title="Notation only"><input type="radio" name="stave" value="score" /><span>Notes</span></label>
+            <label title="As saved in the file"><input type="radio" name="stave" value="default" /><span>File</span></label>
           </div>
-          <div class="field">
-            <label for="stave">View</label>
-            <select id="stave">
-              <option value="default">As in file</option>
-              <option value="tab">Tab only</option>
-              <option value="scoretab">Notation + tab</option>
-              <option value="score">Notation only</option>
-            </select>
+          <div class="row">
+            <span class="label" id="zoom-label">Zoom</span>
+            <div class="stepper" role="group" aria-labelledby="zoom-label">
+              <button id="zoom-out" class="icon-btn small" type="button" aria-label="Zoom out">&minus;</button>
+              <output id="zoom-val">100%</output>
+              <button id="zoom-in" class="icon-btn small" type="button" aria-label="Zoom in">+</button>
+            </div>
           </div>
-          <div class="field">
-            <label for="zoom">Zoom</label>
-            <select id="zoom">
-              <option value="0.6">60%</option>
-              <option value="0.8">80%</option>
-              <option value="1" selected>100%</option>
-              <option value="1.25">125%</option>
-              <option value="1.5">150%</option>
-              <option value="2">200%</option>
-            </select>
-          </div>
-          <label class="check" for="follow"><input id="follow" type="checkbox" checked /> Scroll with the cursor</label>
         </section>
 
-        <section aria-labelledby="sec-playback">
-          <h2 id="sec-playback">Playback</h2>
-          <div class="field host-only">
+        <section aria-labelledby="sec-studio" class="host-only">
+          <h2 id="sec-studio">Studio Pro</h2>
+          <div class="row">
             <label for="mode">Cursor follows</label>
             <select id="mode">
               <option value="host">Studio Pro</option>
               <option value="practice">Practice player</option>
             </select>
           </div>
-          <div class="field host-only">
-            <label for="start-bar">Song starts at Studio Pro bar</label>
+          <div class="row">
+            <label for="start-bar" title="The Studio Pro bar where bar 1 of the tab starts">Song starts at bar</label>
             <input id="start-bar" type="number" step="1" value="1" />
           </div>
+        </section>
 
-          <div id="practice-controls">
-            <div class="field">
-              <span class="label" id="backing-label">Backing track</span>
-              <div class="file-row">
-                <span id="p-backing-name" class="file-name muted" aria-describedby="backing-label">none</span>
-                <button id="p-backing-clear" class="icon-btn small" type="button" hidden aria-label="Remove backing track" title="Remove backing track">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                </button>
-              </div>
-              <button id="p-backing" class="wide" type="button" title="mp3, wav, flac or ogg">Choose audio file&hellip;</button>
-            </div>
-            <div class="field">
-              <label for="p-offset">Bar 1 starts at (seconds)</label>
-              <input id="p-offset" type="number" step="0.01" value="0" />
-              <p class="hint">Where the first bar begins in the backing track.</p>
-            </div>
+        <section id="practice-controls" aria-labelledby="sec-backing">
+          <h2 id="sec-backing">Backing track</h2>
+          <div class="file-row">
+            <span id="p-backing-name" class="file-name">None</span>
+            <button id="p-backing" class="small-btn" type="button" title="mp3, wav, flac or ogg">Choose&hellip;</button>
+            <button id="p-backing-clear" class="icon-btn small" type="button" hidden title="Remove backing track">
+              <svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Remove backing track</span>
+            </button>
+          </div>
+          <div class="row">
+            <label for="p-offset" title="Seconds into the backing track where bar 1 of the tab starts">Bar 1 starts at</label>
+            <span class="unit"><input id="p-offset" type="number" step="0.01" value="0" /> s</span>
           </div>
         </section>
 
@@ -135,71 +144,124 @@
           <h2 id="sec-mix">Mix</h2>
           <div class="mix-row">
             <label for="mix-input">Guitar</label>
-            <button id="mute-input" class="mute" type="button" aria-pressed="false" aria-label="Mute guitar" title="Mute guitar">M</button>
-            <input id="mix-input" type="range" min="0" max="150" step="1" value="100" />
+            <button id="mute-input" class="mute" type="button" aria-pressed="false" title="Mute guitar">M<span class="sr-only"> (mute guitar)</span></button>
+            <input id="mix-input" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
             <output id="mix-input-val" for="mix-input">0.0 dB</output>
             <div class="meter" aria-hidden="true"><div id="meter-input" class="meter-fill"></div></div>
           </div>
           <div class="mix-row practice-only">
             <label for="p-volume">Backing</label>
-            <button id="mute-backing" class="mute" type="button" aria-pressed="false" aria-label="Mute backing track" title="Mute backing track">M</button>
-            <input id="p-volume" type="range" min="0" max="150" step="1" value="100" />
+            <button id="mute-backing" class="mute" type="button" aria-pressed="false" title="Mute backing track">M<span class="sr-only"> (mute backing track)</span></button>
+            <input id="p-volume" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
             <output id="p-volume-val" for="p-volume">0.0 dB</output>
           </div>
-          <div class="mix-row master">
+          <div class="mix-row">
             <label for="mix-master">Master</label>
             <span></span>
-            <input id="mix-master" type="range" min="0" max="150" step="1" value="100" />
+            <input id="mix-master" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
             <output id="mix-master-val" for="mix-master">0.0 dB</output>
             <div class="meter" aria-hidden="true"><div id="meter-output" class="meter-fill"></div></div>
           </div>
-          <p class="hint">Double-click a slider to reset it to 0 dB. The meters show the guitar and the final output; keep the output out of the red.</p>
         </section>
 
-        <section aria-labelledby="sec-loop">
-          <h2 id="sec-loop">Loop</h2>
-          <p id="loop-info" class="loop-info" aria-live="polite">Click a bar, then Shift+click another to mark a practice loop</p>
-          <button id="loop-clear" class="wide" type="button" hidden aria-keyshortcuts="Escape">Clear loop</button>
-        </section>
-
-        <section aria-labelledby="sec-appearance">
-          <h2 id="sec-appearance">Appearance</h2>
-          <div class="segmented" role="radiogroup" aria-labelledby="sec-appearance">
-            <label><input type="radio" name="theme" value="system" /> <span>System</span></label>
-            <label><input type="radio" name="theme" value="light" /> <span>Light</span></label>
-            <label><input type="radio" name="theme" value="dark" /> <span>Dark</span></label>
+        <footer class="sidebar-footer">
+          <div class="segmented" role="radiogroup" aria-label="Theme">
+            <label><input type="radio" name="theme" value="system" /><span>Auto</span></label>
+            <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
           </div>
-          <label class="check" for="paper-score"><input id="paper-score" type="checkbox" /> Keep the score light in dark mode</label>
-        </section>
-
-        <section aria-labelledby="sec-keys" class="keys">
-          <h2 id="sec-keys">Shortcuts</h2>
-          <dl>
-            <dt><kbd>Space</kbd></dt><dd>Play / stop (practice player)</dd>
-            <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
-            <dt>Click, <kbd>Shift</kbd>+click</dt><dd>Jump to a bar, mark a loop</dd>
-            <dt><kbd>Esc</kbd></dt><dd>Clear the loop</dd>
-          </dl>
-        </section>
+          <label class="check" for="paper-score"><input id="paper-score" type="checkbox" /> Light score in dark mode</label>
+          <button id="export-midi" class="link-btn" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI&hellip;</button>
+        </footer>
       </aside>
 
-      <main id="viewport" tabindex="-1" aria-label="Score">
-        <div id="score-wrap">
-          <div id="overlays"></div>
-          <div id="bar-highlight" hidden></div>
-          <div id="cursor" hidden></div>
-          <div id="alphatab"></div>
-        </div>
-        <div id="empty">
-          <svg class="empty-logo" aria-hidden="true"><use href="#logo" /></svg>
-          <h1 class="empty-title">Open a Guitar Pro file to get started</h1>
-          <p class="muted">.gp, .gpx, .gp5, .gp4, .gp3 and MusicXML</p>
-          <button id="empty-open" class="primary large" type="button">Open Guitar Pro file&hellip;</button>
-          <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead. Set &ldquo;Song starts at Studio Pro bar&rdquo; in the sidebar to line it up with your arrangement.</p>
-          <p class="muted app-only">Then add the song&rsquo;s backing track in the sidebar, pick a loop and a speed, and press Space to play. Your amp is under <b>Amp</b> in the menu bar.</p>
-        </div>
-      </main>
+      <div id="center">
+        <main id="viewport" tabindex="-1" aria-label="Score">
+          <div id="score-wrap">
+            <div id="overlays"></div>
+            <div id="bar-highlight" hidden></div>
+            <div id="cursor" hidden></div>
+            <div id="alphatab"></div>
+          </div>
+          <div id="empty">
+            <svg class="empty-logo" aria-hidden="true"><use href="#logo" /></svg>
+            <h1 class="empty-title">Open a Guitar Pro file</h1>
+            <p class="muted">.gp, .gpx, .gp5, .gp4, .gp3 or MusicXML</p>
+            <button id="empty-open" class="primary large" type="button">Open file&hellip;</button>
+            <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead.</p>
+          </div>
+        </main>
+
+        <!-- Timeline: where you are, how long the song is, and the loop. -->
+        <footer id="timeline" aria-label="Song position">
+          <div class="nav" role="group" aria-label="Move">
+            <button id="go-start" class="icon-btn" type="button" aria-keyshortcuts="Home" title="Go to the start, or the loop start (Home)">
+              <svg aria-hidden="true"><use href="#i-start" /></svg><span class="sr-only">Go to start</span>
+            </button>
+            <button id="go-prev" class="icon-btn" type="button" aria-keyshortcuts="ArrowLeft" title="Previous bar (Left arrow)">
+              <svg aria-hidden="true"><use href="#i-prev" /></svg><span class="sr-only">Previous bar</span>
+            </button>
+            <button id="go-next" class="icon-btn" type="button" aria-keyshortcuts="ArrowRight" title="Next bar (Right arrow)">
+              <svg aria-hidden="true"><use href="#i-next" /></svg><span class="sr-only">Next bar</span>
+            </button>
+          </div>
+          <div class="pos">
+            <span id="pos-time" class="time">0:00</span><span class="muted"> / </span><span id="pos-total" class="muted">0:00</span>
+            <span id="pos-bar" class="bar-no muted">Bar &ndash;</span>
+          </div>
+          <div id="strip" class="strip" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+               title="Click to jump, drag to mark a loop">
+            <div id="strip-sections" class="strip-sections" aria-hidden="true"></div>
+            <div id="strip-bars" class="strip-bars" aria-hidden="true"></div>
+            <div id="strip-loop" class="strip-loop" hidden>
+              <span class="handle start" data-handle="start" title="Drag to move the loop start"></span>
+              <span class="handle end" data-handle="end" title="Drag to move the loop end"></span>
+            </div>
+            <div id="strip-head" class="strip-head" aria-hidden="true"></div>
+          </div>
+          <div class="loop-controls">
+            <button id="loop-toggle" class="icon-btn toggle" type="button" aria-pressed="false" aria-keyshortcuts="L" title="Loop on / off (L)">
+              <svg aria-hidden="true"><use href="#i-loop" /></svg><span class="sr-only">Loop</span>
+            </button>
+            <span id="loop-info" class="loop-info" aria-live="polite">No loop</span>
+            <button id="loop-clear" class="icon-btn small" type="button" hidden aria-keyshortcuts="Escape" title="Clear the loop (Esc)">
+              <svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Clear the loop</span>
+            </button>
+            <button id="follow" class="icon-btn toggle labeled" type="button" aria-pressed="true" aria-keyshortcuts="F" title="Scroll the tab with the cursor (F)">
+              <svg aria-hidden="true"><use href="#i-follow" /></svg><span>Follow</span>
+            </button>
+          </div>
+          <span id="status" class="status muted"></span>
+        </footer>
+      </div>
     </div>
+
+    <dialog id="help-dialog" aria-labelledby="help-title">
+      <div class="dialog-head">
+        <h2 id="help-title">Keyboard shortcuts</h2>
+        <button id="help-close" class="icon-btn" type="button" title="Close (Esc)"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Close</span></button>
+      </div>
+      <dl class="keys">
+        <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+        <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Previous / next bar</dd>
+        <dt><kbd>Home</kbd></dt><dd>Go to the loop start, or the start of the song</dd>
+        <dt><kbd>&minus;</kbd> <kbd>+</kbd></dt><dd>Slower / faster (5% steps)</dd>
+        <dt><kbd>L</kbd></dt><dd>Loop on / off</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Clear the loop</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
+        <dt><kbd>F</kbd></dt><dd>Scroll with the cursor on / off</dd>
+        <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Open a file</dd>
+        <dt><kbd>?</kbd></dt><dd>Show this list</dd>
+      </dl>
+      <h3>Mouse</h3>
+      <dl class="keys">
+        <dt>Click the tab</dt><dd>Move the playhead to that note</dd>
+        <dt>Drag across bars</dt><dd>Mark a loop (on the tab or the timeline)</dd>
+        <dt><kbd>Shift</kbd>+click</dt><dd>Stretch the loop to that bar</dd>
+        <dt>Drag a loop edge</dt><dd>Move the loop start or end on the timeline</dd>
+      </dl>
+      <p class="muted host-only small">Inside Studio Pro, play, stop and the playhead are Studio Pro&rsquo;s. The loop you mark shows the positions to set in Studio Pro.</p>
+    </dialog>
 
     <script type="module" src="./src/main.ts"></script>
   </body>
