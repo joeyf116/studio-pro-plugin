@@ -1,3 +1,4 @@
+import { Fretboard, pitch } from './fretboard';
 import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
@@ -275,6 +276,7 @@ function showError(text: string) {
 // ---------------------------------------------------------------------------
 // Bridge to the plugin
 // ---------------------------------------------------------------------------
+const fretboard = new Fretboard();
 const bridge = createBridge();
 
 // YouTube video in a floating panel, following the tab's clock.
@@ -783,11 +785,11 @@ function loadSynth(midi: alphaTab.midi.MidiFile | null) {
 // Song facts at the bottom of the sidebar.
 const KEYS = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
 const MINOR_KEYS = ['Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#'];
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 function updateSongInfo() {
   const section = document.getElementById('song-info')!;
   const track = score?.tracks[view.trackIndex];
+  const frettedStaff = fretboard.setTrack(track);
   section.hidden = !score;
   if (!score || !track) return;
   const first = score.masterBars[0];
@@ -799,9 +801,13 @@ function updateSongInfo() {
   const minor = ((bar?.keySignatureType ?? 0) as number) === 1;
   set('info-key', `${(minor ? MINOR_KEYS : KEYS)[ks + 7] ?? ''} ${minor ? 'minor' : 'major'}`);
   set('info-bars', String(score.masterBars.length));
-  const staff = track.staves[0];
+  const staff = frettedStaff ?? track.staves[0];
   const tuning = staff?.tuning ?? [];
-  set('info-tuning', track.isPercussion || !tuning.length ? '\u2014' : [...tuning].reverse().map((v) => NOTE_NAMES[v % 12]).join(' '));
+  const strings = track.isPercussion ? [] : [...tuning].reverse();
+  set('info-tuning', strings.map(v => pitch(v)).join(' ') || '–');
+  document.getElementById('info-tuning')!.title = strings.length
+    ? 'Tuning before capo, last string to first: ' + strings.map(v => pitch(v, true)).join(' ')
+    : '';
   set('info-capo', staff?.capo ? String(staff.capo) : '\u2014');
 }
 
@@ -853,7 +859,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === ' ' && e.target.closest('button, input, summary')) return;
     if (e.key.startsWith('Arrow') && e.target.matches('input[type=radio]')) return;
   }
-  if (e.repeat && [' ', 'l', 'f', 'v', 't'].includes(e.key.toLowerCase())) {
+  if (e.repeat && [' ', 'l', 'f', 'b', 'v', 't'].includes(e.key.toLowerCase())) {
     e.preventDefault();
     return;
   }
@@ -876,6 +882,7 @@ window.addEventListener('keydown', (e) => {
     case '[': selectTrack(view.trackIndex - 1); break;
     case ']': selectTrack(view.trackIndex + 1); break;
     case 'f': case 'F': setFollow(ui.follow.getAttribute('aria-pressed') !== 'true'); break;
+    case 'b': case 'B': fretboard.toggle(); break;
     case 'v': case 'V': video.setOpen(!video.open); break;
     case 't': case 'T': if (!video.tap()) handled = false; break;
     case '?': openHelp(); break;
@@ -1530,6 +1537,7 @@ function currentPpq(): number {
 }
 
 function hideCursor() {
+  fretboard.clear();
   ui.cursor.hidden = true;
   ui.barHighlight.hidden = true;
 }
@@ -1680,6 +1688,7 @@ function update() {
     return;
   }
 
+  fretboard.update(beat);
   const x = cursorX(tick, beat, mbb);
   const { y, w, h } = mbb.realBounds;
 

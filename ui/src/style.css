@@ -579,3 +579,42 @@ body:not(.has-score) #timeline .status { max-width: 100%; }
 @media (max-width: 640px) {
   #topbar #help { margin-left: auto; }
 }
+
+/* Fretboard uses the tab's high-to-low string order in both orientations. */
+#fretboard {
+  background: var(--panel); border-top: 1px solid var(--line);
+  padding: 4px 12px 8px; max-height: 44%; overflow: auto; flex: none;
+}
+.fret-options { display: flex; align-items: center; gap: 12px; min-height: 24px; font-size: 12px; flex-wrap: wrap; }
+#fret-capo { color: var(--muted); }
+.fret-options label { margin-left: auto; }
+#fret-neck {
+  display: grid; grid-template-columns: repeat(var(--columns), minmax(25px, 1fr));
+  grid-auto-rows: clamp(16px, 2.4vh, 21px); overflow-x: auto; scrollbar-width: thin;
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted);
+}
+#fret-neck span { display: grid; place-items: center; position: relative; }
+#fret-neck .inlay { color: var(--accent-text); }
+#fret-neck .wire {
+  background: linear-gradient(var(--control-line), var(--control-line)) center / 100% 1px no-repeat, var(--panel-2);
+  border-inline-end: 1px solid var(--line);
+}
+#fret-neck .nut { border-inline-end: 3px solid var(--control-line); background: var(--panel); position: sticky; inset-inline-start: 0; z-index: 1; }
+#fret-neck .wire.nearby:not(.playing)::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+}
+#fret-neck .nut.nearby:not(.playing) { color: var(--text); text-decoration: underline; }
+#fret-neck .playing { color: var(--accent-ink); font-weight: 750; isolation: isolate; }
+#fret-neck .playing::after {
+  content: ''; position: absolute; z-index: -1; background: var(--accent);
+  width: 22px; height: 100%; border-radius: 12px;
+}
+#fret-neck[dir="rtl"] .nut { unicode-bidi: plaintext; }
+#fret-neck[dir="rtl"] .playing { unicode-bidi: plaintext; }
+#fret-neck[dir="rtl"] .nut.playing { z-index: 2; }
+@media (max-height: 490px) {
+  #fretboard { padding-block: 2px; }
+  .fret-options { min-height: 20px; }
+  #fret-neck { grid-auto-rows: 15px; }
+}
+@media (max-width: 950px) { #fret-toggle span { display: none; } }

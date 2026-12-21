@@ -74,6 +74,10 @@
 
       <span class="spacer"></span>
 
+      <button id="fret-toggle" class="icon-btn toggle labeled" type="button" aria-label="Fretboard" aria-pressed="false" aria-controls="fretboard" aria-keyshortcuts="B" title="Show or hide the fretboard (B)" hidden>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 5h20v14H2zM2 12h20M8 5v14m8-14v14" stroke="currentColor" fill="none" stroke-width="2"/><circle cx="12" cy="9" r="1.6"/></svg>
+        <span>Fretboard</span>
+      </button>
       <button id="video-toggle" aria-label="Video" class="icon-btn toggle labeled" type="button" aria-pressed="false" aria-controls="video-panel" aria-keyshortcuts="V" title="Show or hide the video (V)">
         <svg aria-hidden="true"><use href="#i-video" /></svg><span>Video</span>
       </button>
@@ -210,6 +214,15 @@
             <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead.</p>
           </div>
         </main>
+
+        <section id="fretboard" aria-label="Fretboard viewer" hidden>
+          <div class="fret-options">
+            <strong>Fretboard</strong>
+            <span id="fret-capo"></span>
+            <label class="check"><input type="checkbox" id="fret-mirror"> Left-handed</label>
+          </div>
+          <div id="fret-neck" role="img" aria-label="Fretboard" tabindex="0"></div>
+        </section>
 
         <!-- Timeline: where you are, how long the song is, and the loop. -->
         <footer id="timeline" aria-label="Song position">
@@ -353,6 +366,7 @@
         <dt><kbd>Esc</kbd></dt><dd>Clear the loop</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
         <dt><kbd>F</kbd></dt><dd>Scroll with the cursor on / off</dd>
+        <dt><kbd>B</kbd></dt><dd>Show / hide the fretboard on fretted tracks</dd>
         <dt><kbd>V</kbd></dt><dd>Show / hide the video</dd>
         <dt><kbd>T</kbd></dt><dd>Tap the beat while lining up the video</dd>
         <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Open a file</dd>
