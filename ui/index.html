@@ -58,6 +58,9 @@
         <span class="brand-name">StudioPro<b>Tab</b></span>
       </span>
 
+      <button type="button" id="library" hidden class="ghost" aria-label="Library" title="Song library">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 14" /></svg><span>Library</span>
+      </button>
       <button id="open" aria-label="Open file" class="ghost" type="button" aria-keyshortcuts="Control+O" title="Open a tab or score (Ctrl+O)">
         <svg aria-hidden="true"><use href="#i-open" /></svg><span>Open</span>
       </button>
@@ -81,6 +84,9 @@
       <button id="video-toggle" aria-label="Video" class="icon-btn toggle labeled" type="button" aria-pressed="false" aria-controls="video-panel" aria-keyshortcuts="V" title="Show or hide the video (V)">
         <svg aria-hidden="true"><use href="#i-video" /></svg><span>Video</span>
       </button>
+      <button id="focus" class="icon-btn toggle labeled score-only" type="button" title="Focus mode (Z)" aria-keyshortcuts="Z" aria-label="Focus mode" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg><span>Focus</span>
+      </button>
       <button id="help" class="icon-btn" type="button" aria-keyshortcuts="?" aria-haspopup="dialog" title="Keyboard shortcuts (?)">
         <svg aria-hidden="true"><use href="#i-help" /></svg><span class="sr-only">Keyboard shortcuts</span>
       </button>
@@ -88,6 +94,27 @@
 
     <div id="layout">
       <aside id="sidebar" aria-label="Song settings">
+        <nav id="panels" aria-label="Workspace">
+          <button type="button" aria-controls="score-panel" aria-pressed="true">Score</button>
+          <button type="button" aria-controls="practice-panel" aria-pressed="false" class="practice-only score-only">Practice</button>
+          <button type="button" aria-controls="mixer-panel" aria-pressed="false">Mixer</button>
+        </nav>
+        <div id="score-panel">
+        <section aria-labelledby="sec-studio" class="host-only">
+          <h2 id="sec-studio">Studio Pro</h2>
+          <div class="row">
+            <label for="mode">Cursor follows</label>
+            <select id="mode">
+              <option value="host">Studio Pro</option>
+              <option value="practice">Practice player</option>
+            </select>
+          </div>
+          <div class="row">
+            <label for="start-bar" title="The Studio Pro bar where bar 1 of the tab starts">Song starts at bar</label>
+            <input id="start-bar" type="number" step="1" value="1" />
+          </div>
+        </section>
+
         <section class="score-only" aria-labelledby="sec-tracks">
           <h2 id="sec-tracks">Tracks</h2>
           <ul id="track-list" class="track-list" aria-labelledby="sec-tracks"></ul>
@@ -111,21 +138,42 @@
           </div>
         </section>
 
-        <section aria-labelledby="sec-studio" class="host-only">
-          <h2 id="sec-studio">Studio Pro</h2>
-          <div class="row">
-            <label for="mode">Cursor follows</label>
-            <select id="mode">
-              <option value="host">Studio Pro</option>
-              <option value="practice">Practice player</option>
-            </select>
-          </div>
-          <div class="row">
-            <label for="start-bar" title="The Studio Pro bar where bar 1 of the tab starts">Song starts at bar</label>
-            <input id="start-bar" type="number" step="1" value="1" />
-          </div>
+        <section id="song-info" aria-labelledby="sec-song" hidden>
+          <h2 id="sec-song">Song</h2>
+          <dl class="song-facts">
+            <dt>Tempo</dt><dd id="info-tempo"></dd>
+            <dt>Time</dt><dd id="info-time"></dd>
+            <dt>Key</dt><dd id="info-key"></dd>
+            <dt>Bars</dt><dd id="info-bars"></dd>
+            <dt>Tuning</dt><dd id="info-tuning"></dd>
+            <dt>Capo</dt><dd id="info-capo"></dd>
+          </dl>
         </section>
 
+        <footer class="sidebar-footer">
+          <details id="appearance">
+            <summary>Appearance</summary>
+            <div class="segmented" role="radiogroup" aria-label="Theme">
+              <label><input type="radio" name="theme" value="system" /><span>Auto</span></label>
+              <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+              <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+            </div>
+            <label class="check" for="paper-score"><input id="paper-score" type="checkbox" /> Light score in dark mode</label>
+          </details>
+          <button id="export-midi" class="link-btn score-only" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI&hellip;</button>
+        </footer>
+        </div>
+        <div id="practice-panel" hidden>
+          <section aria-labelledby="sec-rhythm">
+            <h2 id="sec-rhythm">Pulse</h2>
+            <div id="rhythm-slot"></div>
+          </section>
+          <section aria-labelledby="sec-trainer">
+            <h2 id="sec-trainer">Speed trainer</h2>
+            <div id="trainer-slot"></div>
+          </section>
+        </div>
+        <div id="mixer-panel" hidden>
         <section aria-labelledby="sec-mix">
           <h2 id="sec-mix">Sound</h2>
           <div class="mix-row practice-only">
@@ -178,30 +226,7 @@
           </div>
         </section>
 
-        <section id="song-info" aria-labelledby="sec-song" hidden>
-          <h2 id="sec-song">Song</h2>
-          <dl class="song-facts">
-            <dt>Tempo</dt><dd id="info-tempo"></dd>
-            <dt>Time</dt><dd id="info-time"></dd>
-            <dt>Key</dt><dd id="info-key"></dd>
-            <dt>Bars</dt><dd id="info-bars"></dd>
-            <dt>Tuning</dt><dd id="info-tuning"></dd>
-            <dt>Capo</dt><dd id="info-capo"></dd>
-          </dl>
-        </section>
-
-        <footer class="sidebar-footer">
-          <details id="appearance">
-            <summary>Appearance</summary>
-            <div class="segmented" role="radiogroup" aria-label="Theme">
-              <label><input type="radio" name="theme" value="system" /><span>Auto</span></label>
-              <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
-              <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
-            </div>
-            <label class="check" for="paper-score"><input id="paper-score" type="checkbox" /> Light score in dark mode</label>
-          </details>
-          <button id="export-midi" class="link-btn score-only" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI&hellip;</button>
-        </footer>
+        </div>
       </aside>
 
       <div id="center">
@@ -214,10 +239,10 @@
           </div>
           <div id="empty">
             <svg class="empty-logo" aria-hidden="true"><use href="#logo" /></svg>
-            <h1 class="empty-title">Choose a song to play</h1>
-            <p class="muted">Guitar Pro 3–8 or MusicXML</p>
+            <h1 class="empty-title">What are you practicing?</h1>
+            <p class="muted">Open a Guitar Pro 3–8 or MusicXML score.</p>
             <button id="empty-open" class="primary large" type="button">Open score&hellip;</button>
-            <p class="muted practice-only">Choose a track, then drag across bars to loop a passage.</p>
+            <p class="muted practice-only">Drag across bars to loop a passage. Open Practice to build up speed.</p>
             <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead.</p>
           </div>
         </main>
@@ -266,7 +291,7 @@
           </div>
           <div class="pos">
             <span id="pos-time" class="time">0:00</span><span class="muted"> / </span><span id="pos-total" class="muted">0:00</span>
-            <span id="pos-bar" class="bar-no muted">Bar &ndash;</span>
+            <button id="pos-bar" type="button" class="bar-no" title="Go to a bar or section (G)" aria-keyshortcuts="G">Bar &ndash;</button>
           </div>
           <div id="strip" class="strip" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
                title="Click to jump, drag to mark a loop">
@@ -359,6 +384,19 @@
       <div id="video-resize" class="video-resize" title="Drag to resize" aria-hidden="true"></div>
     </section>
 
+    <dialog id="jump" aria-labelledby="jump-title">
+      <div class="dialog-head">
+        <h2 id="jump-title">Go to</h2>
+        <button type="button" class="icon-btn" aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <form class="row">
+        <label for="jump-bar">Bar</label>
+        <input type="number" min="1" step="1" id="jump-bar" required />
+        <button class="primary" type="submit">Go</button>
+      </form>
+      <div id="jump-sections"></div>
+    </dialog>
+
     <dialog id="help-dialog" aria-labelledby="help-title">
       <div class="dialog-head">
         <h2 id="help-title">Keyboard shortcuts</h2>
@@ -373,6 +411,8 @@
         <dt><kbd>Esc</kbd></dt><dd>Clear the loop</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
         <dt><kbd>F</kbd></dt><dd>Follow the cursor or resume after scrolling</dd>
+        <dt><kbd>G</kbd></dt><dd>Go to a bar or section</dd>
+        <dt><kbd>Z</kbd></dt><dd>Toggle focus mode</dd>
         <dt><kbd>B</kbd></dt><dd>Show / hide the fretboard on fretted tracks</dd>
         <dt><kbd>V</kbd></dt><dd>Show / hide the video</dd>
         <dt><kbd>T</kbd></dt><dd>Tap the beat while lining up the video</dd>

@@ -3,6 +3,7 @@ import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
+import { updatePanels, setFocus, openJump, enableJump } from './workspace';
 import { base64ToBytes, bytesToBase64, createBridge, type Session, type Transport } from './bridge';
 import { fixForcedBeamsAcrossTuplets, resetAllForcedBeams } from './sanitize';
 
@@ -34,7 +35,7 @@ const ui = {
   goNext: el<HTMLButtonElement>('go-next'),
   posTime: el<HTMLSpanElement>('pos-time'),
   posTotal: el<HTMLSpanElement>('pos-total'),
-  posBar: el<HTMLSpanElement>('pos-bar'),
+  posBar: el<HTMLButtonElement>('pos-bar'),
   strip: el<HTMLDivElement>('strip'),
   stripBars: el<HTMLDivElement>('strip-bars'),
   stripSections: el<HTMLDivElement>('strip-sections'),
@@ -153,6 +154,9 @@ const api = new alphaTab.AlphaTabApi(ui.alphaTab, {
 
 api.scoreLoaded.on((s) => {
   score = s;
+  const title = s.title.trim() || fileName.replace(/\.[^.]+$/, '');
+  ui.fileName.textContent = s.artist ? title + ' — ' + s.artist : title;
+  ui.fileName.title = fileName;
   resumeFollowing();
   lastBeat = null;
 
@@ -331,6 +335,7 @@ bridge.onTransport((t) => {
 });
 
 bridge.onSession((s: Session) => {
+  enableJump(false);
   resetSync();
   view.startBar = s.startBar ?? 1;
   view.trackIndex = s.trackIndex ?? 0;
@@ -431,6 +436,7 @@ function syncControls() {
   ui.mode.value = view.mode;
   ui.loopToggle.setAttribute('aria-pressed', String(view.loopEnabled && !!view.loopFromBar));
   document.body.classList.toggle('practice', view.mode === 'practice');
+  updatePanels();
   ui.pSpeed.value = String(Math.round(view.speed * 100));
   showSpeed();
   ui.pOffset.value = String(view.audioOffset);
@@ -678,6 +684,7 @@ function buildTrackList() {
   ui.parts.hidden = tracks.length === 0;
   ui.part.replaceChildren(...tracks.map((t, i) => new Option(t.name || `Track ${i + 1}`, String(i))));
   document.body.classList.toggle('has-score', tracks.length > 0);
+  updatePanels();
   ui.trackList.replaceChildren(...tracks.map((t, i) => {
     const mix = trackMix[i] ?? {};
     const li = document.createElement('li');
@@ -854,7 +861,7 @@ function isTyping(t: EventTarget | null) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (ui.helpDialog.open || e.isComposing || e.defaultPrevented) return;
+  if (document.querySelector('dialog[open]') || e.isComposing || e.defaultPrevented) return;
   if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) {
     e.preventDefault();
     if (!e.repeat) bridge.openFile();
@@ -866,7 +873,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === ' ' && e.target.closest('button, input, summary')) return;
     if (e.key.startsWith('Arrow') && e.target.matches('input[type=radio]')) return;
   }
-  if (e.repeat && [' ', 'l', 'f', 'b', 'v', 't'].includes(e.key.toLowerCase())) {
+  if (e.repeat && [' ', 'l', 'f', 'b', 'v', 't', 'z', 'g'].includes(e.key.toLowerCase())) {
     e.preventDefault();
     return;
   }
@@ -885,7 +892,13 @@ window.addEventListener('keydown', (e) => {
     case '-': case '_': stepSpeed(-0.05); break;
     case '=': case '+': stepSpeed(0.05); break;
     case 'l': case 'L': toggleLoop(); break;
-    case 'Escape': setLoop(0, 0); break;
+    case 'Escape':
+      if (document.body.classList.contains('focused')) setFocus(false);
+      else if (compactSidebar.matches && !document.body.classList.contains('sidebar-hidden')) setSidebar(false, false);
+      else setLoop(0, 0);
+      break;
+    case 'z': case 'Z': if (score) setFocus(!document.body.classList.contains('focused')); break;
+    case 'g': case 'G': if (score && view.mode === 'practice') goToBar(); break;
     case '[': selectTrack(view.trackIndex - 1); break;
     case ']': selectTrack(view.trackIndex + 1); break;
     case 'f': case 'F': setFollow(!followEnabled || browsing); break;
@@ -1373,6 +1386,10 @@ function setSpeed(speed: number) {
 
 ui.speedDown.addEventListener('click', () => stepSpeed(-0.05));
 ui.speedUp.addEventListener('click', () => stepSpeed(0.05));
+function goToBar() {
+  openJump(tickLookup, currentBarIndex(), seekToTick);
+}
+ui.posBar.addEventListener('click', goToBar);
 ui.goStart.addEventListener('click', () => goToStart());
 ui.goPrev.addEventListener('click', () => stepBar(-1));
 ui.goNext.addEventListener('click', () => stepBar(1));
@@ -1474,7 +1491,8 @@ function updateTimeline(tick: number) {
     }
   }
   const canMove = view.mode === 'practice' && !!bars.length;
-  ui.goStart.disabled = ui.goPrev.disabled = ui.goNext.disabled = !canMove;
+  if (ui.posBar.disabled === canMove) enableJump(canMove);
+  if (ui.goStart.disabled === canMove) ui.goStart.disabled = ui.goPrev.disabled = ui.goNext.disabled = !canMove;
 }
 
 let stripDrag: { mode: 'seek' | 'start' | 'end'; x: number; moved: boolean; fromBar: number; pointerId: number } | null = null;

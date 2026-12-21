@@ -1,0 +1,74 @@
+/* A charcoal toolbar frames the score in both paper themes. */
+:root { --sidebar-w: 282px; }
+#topbar {
+  background: #1c1d23; color: #f7f5f0; border-color: #36373e;
+  --text: #f7f5f0; --control: #292a32; --control-hover: #36373f; --control-line: #666771;
+  --line: #3e3e48; --muted: #c5c5cd; --accent-text: #ffb361; --focus: #8fcaff;
+  gap: 6px; padding: 9px 14px; min-height: 56px; color-scheme: dark;
+}
+#topbar .brand { padding-right: 17px; margin-right: 4px; gap: 7px; }
+.brand .brand-mark { width: 28px; height: 28px; }
+.brand .brand-name { font-weight: 650; font-size: 16px; letter-spacing: -.5px; }
+#topbar .song-title { padding-inline: 10px; font-weight: 550; }
+#topbar .icon-btn.labeled, #topbar .ghost { font-size: 13px; min-height: 34px; }
+#sidebar { padding-inline: 16px; scrollbar-width: thin; }
+#panels {
+  display: flex; flex: none; gap: 3px; padding: 9px 10px;
+  position: sticky; top: 0; z-index: 4; margin: 0 -16px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+#panels button { flex: 1; border-color: transparent; font-weight: 600; color: var(--muted); }
+#panels button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+}
+#sidebar h2 { font-size: 11px; letter-spacing: 1.45px; }
+#sidebar section { padding-block: 16px; gap: 12px; }
+#sidebar .track-row { padding-block: 6px; }
+#sidebar .track.selected { border-color: var(--accent); }
+#sidebar .track-name { font-weight: 600; }
+#timeline { padding: 8px 14px; }
+#timeline #p-play { min-height: 36px; border-radius: 9px; }
+#timeline .pos { min-width: 0; }
+#pos-bar {
+  color: var(--accent-text); font-size: 12px; font-weight: 600;
+  padding: 1px 5px; background: transparent; border-color: transparent; min-height: 24px;
+}
+#pos-bar:hover:enabled { border-color: var(--line); background: var(--control-hover); }
+#pos-bar:disabled { color: var(--muted); opacity: 1; }
+#empty { background: var(--panel-2); color: var(--text); overflow: auto; justify-content: safe center; }
+#empty .empty-title { font-size: clamp(19px, 3vw, 28px); letter-spacing: -.6px; }
+#empty .empty-logo { width: 68px; height: 68px; }
+#empty .primary { border-radius: 10px; padding: 11px 24px; }
+#empty p { max-width: 350px; }
+#jump {
+  background: var(--panel); color: var(--text); width: min(370px, 90vw);
+  border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+  box-shadow: 0 18px 60px #0004;
+}
+#jump::backdrop { background: #10111680; }
+#jump form { margin-block: 14px 4px; }
+#jump-bar { flex: 1; min-width: 0; }
+#jump-sections { max-height: 45vh; overflow-y: auto; }
+#jump-sections button { width: 100%; justify-content: space-between; border-color: transparent; text-align: left; }
+#jump-sections span { white-space: nowrap; color: var(--muted); }
+body.focused #sidebar, body.focused #topbar > :not(#focus) { display: none !important; }
+body.focused #topbar { position: absolute; right: 14px; top: 8px; padding: 0; min-height: 0; border-radius: 8px; }
+body.focused #focus { background: #22242a; }
+@media (max-width: 1120px) {
+  #topbar .brand-name, #topbar .icon-btn.labeled span { display: none; }
+}
+@media (max-width: 800px) {
+  #topbar { gap: 3px; padding-inline: 6px; min-height: 46px; }
+  #topbar .ghost span, #topbar .brand { display: none; }
+  #topbar .ghost, #topbar .icon-btn.labeled { padding-inline: 6px; }
+}
+@media (max-width: 580px) {
+  #topbar #part-controls { gap: 3px; }
+  #topbar #part { padding: 2px; font-size: 12px; }
+  #topbar #part-controls button { width: 26px; }
+}
+@container (max-width: 540px) {
+  #timeline #pos-bar { display: block; margin: 0; }
+  #timeline { padding-inline: 7px; }
+}
