@@ -289,7 +289,8 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
     if (const juce::File backing (s.backingTrackPath); s.backingTrackPath.isNotEmpty() && backing.existsAsFile())
     {
         juce::String error;
-        practice.loadBackingTrack (backing, error);
+        if (! practice.loadBackingTrack (backing, error))
+            practice.clearBackingTrack();
     }
     else
     {

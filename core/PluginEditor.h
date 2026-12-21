@@ -37,6 +37,7 @@ private:
     bool uiReady = false;
     int lastSessionGeneration = 0;
     std::unique_ptr<juce::FileChooser> chooser;
+    juce::ScopedMessageBox exportConfirmation;
 
     juce::WebBrowserComponent webView;
 

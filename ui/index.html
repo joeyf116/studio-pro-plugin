@@ -59,34 +59,23 @@
         <span class="brand-edition app-only">Practice</span>
       </span>
 
-      <button id="open" class="ghost" type="button" aria-keyshortcuts="Control+O" title="Open a Guitar Pro file (Ctrl+O)">
+      <button id="open" aria-label="Open file" class="ghost" type="button" aria-keyshortcuts="Control+O" title="Open a tab or score (Ctrl+O)">
         <svg aria-hidden="true"><use href="#i-open" /></svg><span>Open</span>
       </button>
       <span id="file-name" class="song-title">No file loaded</span>
 
       <span class="spacer"></span>
 
-      <div id="practice-transport" class="transport" role="group" aria-label="Playback">
-        <button id="p-play" class="primary play" type="button" aria-keyshortcuts="Space" title="Play / pause (Space)">
-          <svg class="when-stopped" aria-hidden="true"><use href="#i-play" /></svg>
-          <svg class="when-playing" aria-hidden="true"><use href="#i-pause" /></svg>
-          <span id="p-play-label">Play</span>
-        </button>
-        <button id="p-stop" class="icon-btn bordered" type="button" title="Stop and go back to where you pressed Play">
-          <svg aria-hidden="true"><use href="#i-stop" /></svg><span class="sr-only">Stop</span>
-        </button>
-        <div class="speed" role="group" aria-label="Speed">
-          <button id="speed-down" class="icon-btn small" type="button" aria-keyshortcuts="-" title="Slower (-)">&minus;</button>
-          <input id="p-speed" type="range" min="25" max="150" step="5" value="100" aria-label="Speed" aria-valuetext="100%" />
-          <button id="speed-up" class="icon-btn small" type="button" aria-keyshortcuts="=" title="Faster (+)">+</button>
-          <output id="p-speed-label" for="p-speed">100%</output>
-        </div>
+      <div id="part-controls" role="group" aria-label="Current track" hidden>
+        <select id="part" aria-label="Displayed track" title="Choose track ([ or ])"></select>
+        <button id="part-mute" class="track-mute" aria-label="Mute current track" title="Mute current track" aria-pressed="false">M</button>
+        <button id="part-solo" class="track-solo" aria-label="Solo current track" title="Solo current track" aria-pressed="false">S</button>
       </div>
       <span id="host-transport" class="chip host-only" title="Play, stop and loop in Studio Pro">Following Studio Pro</span>
 
       <span class="spacer"></span>
 
-      <button id="video-toggle" class="icon-btn toggle labeled" type="button" aria-pressed="false" aria-controls="video-panel" aria-keyshortcuts="V" title="Show or hide the video (V)">
+      <button id="video-toggle" aria-label="Video" class="icon-btn toggle labeled" type="button" aria-pressed="false" aria-controls="video-panel" aria-keyshortcuts="V" title="Show or hide the video (V)">
         <svg aria-hidden="true"><use href="#i-video" /></svg><span>Video</span>
       </button>
       <button id="help" class="icon-btn" type="button" aria-keyshortcuts="?" aria-haspopup="dialog" title="Keyboard shortcuts (?)">
@@ -213,9 +202,10 @@
           </div>
           <div id="empty">
             <svg class="empty-logo" aria-hidden="true"><use href="#logo" /></svg>
-            <h1 class="empty-title">Open a Guitar Pro file</h1>
+            <h1 class="empty-title">Open a tab or score</h1>
             <p class="muted">.gp, .gpx, .gp5, .gp4, .gp3 or MusicXML</p>
             <button id="empty-open" class="primary large" type="button">Open file&hellip;</button>
+            <p class="muted practice-only">Choose a track, then drag across bars to loop a passage.</p>
             <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead.</p>
           </div>
         </main>
@@ -232,6 +222,26 @@
             <button id="go-next" class="icon-btn" type="button" aria-keyshortcuts="ArrowRight" title="Next bar (Right arrow)">
               <svg aria-hidden="true"><use href="#i-next" /></svg><span class="sr-only">Next bar</span>
             </button>
+          </div>
+          <div id="practice-transport" class="transport" role="group" aria-label="Playback">
+            <button id="p-play" aria-label="Play" class="primary play" type="button" aria-keyshortcuts="Space" title="Play / pause (Space)">
+              <svg class="when-stopped" aria-hidden="true"><use href="#i-play" /></svg>
+              <svg class="when-playing" aria-hidden="true"><use href="#i-pause" /></svg>
+              <span id="p-play-label">Play</span>
+            </button>
+            <button id="p-stop" class="icon-btn bordered" type="button" title="Stop and go back to where you pressed Play">
+              <svg aria-hidden="true"><use href="#i-stop" /></svg><span class="sr-only">Stop</span>
+            </button>
+            <div class="speed" role="group" aria-label="Speed">
+              <button id="speed-down" class="icon-btn small" type="button" aria-keyshortcuts="-" title="Slower (-)">&minus;</button>
+              <input id="p-speed" type="range" min="25" max="150" step="5" value="100" aria-label="Speed" aria-valuetext="100%" />
+              <button id="speed-up" class="icon-btn small" type="button" aria-keyshortcuts="=" title="Faster (+)">+</button>
+              <select id="p-speed-label" aria-label="Playback speed preset" title="Choose playback speed">
+                <option disabled hidden value=""></option>
+                <option>25%</option><option>50%</option><option>75%</option>
+                <option>90%</option><option selected>100%</option><option>125%</option><option>150%</option>
+              </select>
+            </div>
           </div>
           <div class="pos">
             <span id="pos-time" class="time">0:00</span><span class="muted"> / </span><span id="pos-total" class="muted">0:00</span>
@@ -255,7 +265,7 @@
             <button id="loop-clear" class="icon-btn small" type="button" hidden aria-keyshortcuts="Escape" title="Clear the loop (Esc)">
               <svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Clear the loop</span>
             </button>
-            <button id="follow" class="icon-btn toggle labeled" type="button" aria-pressed="true" aria-keyshortcuts="F" title="Scroll the tab with the cursor (F)">
+            <button id="follow" aria-label="Follow" class="icon-btn toggle labeled" type="button" aria-pressed="true" aria-keyshortcuts="F" title="Scroll the tab with the cursor (F)">
               <svg aria-hidden="true"><use href="#i-follow" /></svg><span>Follow</span>
             </button>
           </div>

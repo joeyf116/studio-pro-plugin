@@ -167,7 +167,11 @@ bool PracticePlayer::loadBackingTrack (const juce::File& file, juce::String& err
 
     const auto channels = (int) juce::jlimit (1u, 2u, reader->numChannels);
     newTrack->audio.setSize (channels, (int) reader->lengthInSamples);
-    reader->read (&newTrack->audio, 0, (int) reader->lengthInSamples, 0, true, channels > 1);
+    if (! reader->read (&newTrack->audio, 0, (int) reader->lengthInSamples, 0, true, channels > 1))
+    {
+        error = "Could not decode audio: " + file.getFileName();
+        return false;
+    }
 
     duration = newTrack->audio.getNumSamples() / newTrack->sampleRate;
 

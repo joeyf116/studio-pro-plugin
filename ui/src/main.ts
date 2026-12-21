@@ -1,3 +1,4 @@
+import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
@@ -52,7 +53,11 @@ const ui = {
   pPlay: el<HTMLButtonElement>('p-play'),
   pStop: el<HTMLButtonElement>('p-stop'),
   pSpeed: el<HTMLInputElement>('p-speed'),
-  pSpeedLabel: el<HTMLSpanElement>('p-speed-label'),
+  parts: el<HTMLElement>('part-controls'),
+  part: el<HTMLSelectElement>('part'),
+  partMute: el<HTMLButtonElement>('part-mute'),
+  partSolo: el<HTMLButtonElement>('part-solo'),
+  pSpeedLabel: el<HTMLSelectElement>('p-speed-label'),
   pBacking: el<HTMLButtonElement>('p-backing'),
   pBackingName: el<HTMLSpanElement>('p-backing-name'),
   pBackingClear: el<HTMLButtonElement>('p-backing-clear'),
@@ -151,13 +156,15 @@ api.scoreLoaded.on((s) => {
   // for the cursor and the standard MIDI file the built-in synth plays.
   // Each step is guarded so one problem (unusual file data) doesn't stop the rest.
   let midi: alphaTab.midi.MidiFile | null = null;
+  tickLookup = null;
+  tempoMap = [];
   guarded('timing', () => {
     const m = new alphaTab.midi.MidiFile();
     m.format = alphaTab.midi.MidiFileFormat.MultiTrack;
     const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(m, true));
     generator.generate();
+    tempoMap = buildTempoMap(generator.tickLookup);
     tickLookup = generator.tickLookup;
-    tempoMap = buildTempoMap(tickLookup);
     midi = m;
   });
   practiceLoopKey = '';
@@ -346,49 +353,63 @@ bridge.onSession((s: Session) => {
   loopAnchor = view.loopFromBar;
   ui.pBackingName.textContent = s.backingTrack ? s.backingTrack.split(/[\\/]/).pop()! : s.hasBackingTrack ? 'Loaded' : 'Optional';
   ui.pBackingName.title = s.backingTrack || 'The tab plays by itself; add a recording to play along with it too';
-  ui.pBackingClear.hidden = !s.hasBackingTrack;
+  if (s.backingTrack && !s.hasBackingTrack) {
+    ui.pBackingName.textContent = 'Unavailable: ' + ui.pBackingName.textContent;
+    ui.pBackingName.title = 'Could not load ' + s.backingTrack + '. Add the recording again or remove it.';
+  }
+  ui.pBackingClear.hidden = !s.hasBackingTrack && !s.backingTrack;
   bridge.practice({ cmd: 'speed', speed: view.speed });
   sendMix();
   practiceLoopKey = '';
   syncControls();
 
+  errorText = '';
+  resetRecovery();
   if (!s.data) {
-    score = null;
-    tickLookup = null;
-    fileName = '';
-    buildTrackList();
-    buildStrip();
-    loadSynth(null);
-    video.setSong('', []);
-    ui.fileName.textContent = 'No file loaded';
-    ui.exportMidi.disabled = true;
-    ui.empty.hidden = false;
-    hideCursor();
+    clearScore();
     return;
   }
 
-  errorText = '';
-  video.setSong(view.youtubeId, videoSyncPoints());
   fileName = s.name;
   ui.fileName.textContent = s.name;
   applyDisplaySettings();
-  resetRecovery();
 
   let loaded: alphaTab.model.Score;
   try {
     loaded = alphaTab.importer.ScoreLoader.loadScoreFromBytes(base64ToBytes(s.data), api.settings);
   } catch (e) {
-    score = null;
-    tickLookup = null;
+    clearScore();
     showError(`Could not open file: ${(e as Error)?.message ?? e}`);
     return;
   }
+  ui.scoreWrap.hidden = false;
+  video.setSong(view.youtubeId, videoSyncPoints());
   const fixed = fixForcedBeamsAcrossTuplets(loaded);
   if (fixed > 0) console.info(`Adjusted beaming on ${fixed} beat(s) to avoid an alphaTab drawing bug`);
   if (view.trackIndex >= loaded.tracks.length) view.trackIndex = 0;
   applyStaffDisplay(loaded);
   api.renderScore(loaded, [view.trackIndex]);
 });
+
+function clearScore() {
+  score = null;
+  tickLookup = null;
+  tempoMap = [];
+  rendered = false;
+  lastBeat = null;
+  lastSystem = null;
+  fileName = '';
+  ui.fileName.textContent = 'No file loaded';
+  ui.exportMidi.disabled = true;
+  ui.scoreWrap.hidden = true;
+  ui.empty.hidden = false;
+  ui.overlays.replaceChildren();
+  hideCursor();
+  buildTrackList();
+  buildStrip();
+  loadSynth(null);
+  video.setSong('', []);
+}
 
 function saveView() {
   bridge.saveViewSettings({ ...view });
@@ -414,7 +435,11 @@ function syncControls() {
 
 function showSpeed() {
   const pct = `${Math.round(view.speed * 100)}%`;
-  ui.pSpeedLabel.textContent = pct;
+  ui.pSpeedLabel.value = pct;
+  if (ui.pSpeedLabel.selectedIndex < 0) {
+    ui.pSpeedLabel.options[0].text = pct;
+    ui.pSpeedLabel.selectedIndex = 0;
+  }
   ui.pSpeed.setAttribute('aria-valuetext', pct);
 }
 
@@ -560,19 +585,25 @@ darkQuery.addEventListener('change', () => applyTheme());
 // ---------------------------------------------------------------------------
 // Sidebar
 // ---------------------------------------------------------------------------
+const compactSidebar = matchMedia('(max-width: 860px)');
 function setSidebar(open: boolean, remember: boolean) {
   document.body.classList.toggle('sidebar-hidden', !open);
   ui.sidebarToggle.setAttribute('aria-expanded', String(open));
-  if (remember) {
+  if (remember && !compactSidebar.matches) {
     try { localStorage.setItem('spt.sidebar', open ? '1' : '0'); } catch { /* storage unavailable */ }
   }
 }
 ui.sidebarToggle.addEventListener('click', () => setSidebar(document.body.classList.contains('sidebar-hidden'), true));
-{
+function restoreSidebar() {
   let saved: string | null = null;
   try { saved = localStorage.getItem('spt.sidebar'); } catch { /* storage unavailable */ }
-  setSidebar(saved ? saved === '1' : window.innerWidth > 760, false);
+  setSidebar(!compactSidebar.matches && saved !== '0', false);
 }
+restoreSidebar();
+compactSidebar.addEventListener('change', restoreSidebar);
+ui.viewport.addEventListener('pointerdown', () => {
+  if (compactSidebar.matches) setSidebar(false, false);
+});
 
 function applyDisplaySettings() {
   api.settings.display.scale = view.zoom;
@@ -636,6 +667,8 @@ function trackLabel(t: alphaTab.model.Track) {
 
 function buildTrackList() {
   const tracks = score?.tracks ?? [];
+  ui.parts.hidden = tracks.length === 0;
+  ui.part.replaceChildren(...tracks.map((t, i) => new Option(t.name || `Track ${i + 1}`, String(i))));
   ui.noTracks.hidden = tracks.length > 0;
   ui.trackList.replaceChildren(...tracks.map((t, i) => {
     const mix = trackMix[i] ?? {};
@@ -686,7 +719,14 @@ function escapeHtml(text: string) {
 
 function markSelectedTrack() { markTracks(); }
 
+ui.part.addEventListener('change', () => selectTrack(ui.part.selectedIndex));
+ui.partMute.addEventListener('click', () => setTrackMix(view.trackIndex, { m: !trackMix[view.trackIndex]?.m }));
+ui.partSolo.addEventListener('click', () => setTrackMix(view.trackIndex, { s: !trackMix[view.trackIndex]?.s }));
+
 function markTracks() {
+  ui.part.selectedIndex = view.trackIndex;
+  ui.partMute.setAttribute('aria-pressed', String(!!trackMix[view.trackIndex]?.m));
+  ui.partSolo.setAttribute('aria-pressed', String(!!trackMix[view.trackIndex]?.s));
   const anySolo = Object.values(trackMix).some((m) => m.s);
   for (const li of ui.trackList.querySelectorAll<HTMLLIElement>('.track')) {
     const i = Number(li.dataset.index);
@@ -802,15 +842,22 @@ function isTyping(t: EventTarget | null) {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (ui.helpDialog.open || e.isComposing || e.defaultPrevented) return;
   if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) {
     e.preventDefault();
-    bridge.openFile();
+    if (!e.repeat) bridge.openFile();
     return;
   }
-  if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target) || ui.helpDialog.open) return;
-  if (e.repeat && (e.key === 't' || e.key === 'T')) return;
-  // Space / Enter on the video panel's own buttons press those buttons.
-  if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement | null)?.closest?.('#video-panel')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target)) return;
+  if (e.target instanceof HTMLElement) {
+    if (e.target.isContentEditable) return;
+    if (e.key === ' ' && e.target.closest('button, input, summary')) return;
+    if (e.key.startsWith('Arrow') && e.target.matches('input[type=radio]')) return;
+  }
+  if (e.repeat && [' ', 'l', 'f', 'v', 't'].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    return;
+  }
   // Arrow keys and Home on a slider move the slider.
   if (e.target instanceof HTMLInputElement && e.target.type === 'range' && /^(Arrow|Home|End|Page)/.test(e.key)) return;
 
@@ -1156,21 +1203,13 @@ function buildTempoMap(lookup: alphaTab.midi.MidiTickLookup) {
 
 function tickAtMs(ms: number): number {
   if (!tempoMap.length) return (ms / 500) * TICKS_PER_QUARTER;
-  let p = tempoMap[0];
-  for (const q of tempoMap) {
-    if (q.ms > ms) break;
-    p = q;
-  }
+  const p = tempoMap[Math.max(0, upperBound(tempoMap, 'ms', ms) - 1)];
   return p.tick + ((ms - p.ms) * p.bpm / 60000) * TICKS_PER_QUARTER;
 }
 
 function msAtTick(tick: number): number {
   if (!tempoMap.length) return (tick / TICKS_PER_QUARTER) * 500;
-  let p = tempoMap[0];
-  for (const q of tempoMap) {
-    if (q.tick > tick) break;
-    p = q;
-  }
+  const p = tempoMap[Math.max(0, upperBound(tempoMap, 'tick', tick) - 1)];
   return p.ms + ((tick - p.tick) / TICKS_PER_QUARTER) * (60000 / p.bpm);
 }
 
@@ -1252,8 +1291,7 @@ function tickAtMsSigned(ms: number) {
 function playbackBarAt(tick: number): number {
   const bars = tickLookup?.masterBars ?? [];
   if (!bars.length || tick < bars[0].start) return -1;
-  for (let i = 0; i < bars.length; i++) if (tick < bars[i].end) return i;
-  return bars.length - 1;
+  return Math.min(upperBound(bars, 'end', tick), bars.length - 1);
 }
 
 /** Score bar index (0-based) at the playhead, or -1. */
@@ -1279,8 +1317,14 @@ function goToStart() {
   seekToTick(loop ? loop.start : 0);
 }
 
+ui.pSpeedLabel.addEventListener('change', () => setSpeed(parseInt(ui.pSpeedLabel.value, 10) / 100));
+
 function stepSpeed(delta: number) {
-  view.speed = Math.min(1.5, Math.max(0.25, Math.round((view.speed + delta) * 20) / 20));
+  setSpeed(view.speed + delta);
+}
+
+function setSpeed(speed: number) {
+  view.speed = Math.min(1.5, Math.max(0.25, Math.round(speed * 20) / 20));
   ui.pSpeed.value = String(Math.round(view.speed * 100));
   showSpeed();
   bridge.practice({ cmd: 'speed', speed: view.speed });
@@ -1503,7 +1547,9 @@ function setStatus(text: string) {
 
 function findMasterBarLookup(tick: number) {
   if (!tickLookup) return null;
-  return tickLookup.masterBars.find((m) => tick >= m.start && tick < m.end) ?? null;
+  const bars = tickLookup.masterBars;
+  const bar = bars[upperBound(bars, 'end', tick)];
+  return bar && tick >= bar.start ? bar : null;
 }
 
 function cursorX(tick: number, beat: FindBeatResult | null, mbb: MasterBarBounds): number {
@@ -1559,6 +1605,7 @@ function update() {
   if (ui.pPlay.classList.contains('playing') !== playing) {
     ui.pPlay.classList.toggle('playing', playing);
     ui.pPlayLabel.textContent = playing ? 'Pause' : 'Play';
+    ui.pPlay.setAttribute('aria-label', ui.pPlayLabel.textContent);
   }
 
   const practiceMode = view.mode === 'practice';

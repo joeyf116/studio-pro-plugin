@@ -522,3 +522,54 @@ body.video-docked #layout { margin-right: var(--video-dock-w, 420px); }
 .tap-btn:active { transform: scale(0.97); }
 .nudges { display: inline-flex; gap: 2px; margin-right: auto; }
 .nudges button { padding: 2px 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Keep the selected part available when the mixer is collapsed. */
+#part-controls { display: flex; align-items: center; gap: 5px; min-width: 0; }
+#part { width: clamp(130px, 19vw, 270px); min-width: 0; text-overflow: ellipsis; font-weight: 600; }
+#part-controls button { width: 32px; min-height: 32px; flex: none; }
+#topbar .song-title { flex-shrink: 4; }
+@media (max-width: 1050px) {
+  .brand-edition, .brand-name { display: none; }
+}
+@media (max-width: 800px) {
+  #topbar { gap: 6px; padding-inline: 8px; }
+  .brand, #topbar .song-title, #video-toggle span { display: none; }
+  #host-transport { font-size: 11px; }
+}
+@media (max-width: 640px) {
+  #topbar .spacer { display: none; }
+  #host-transport { display: none; }
+  #part-controls { flex: 1; }
+  #part { width: 100%; }
+}
+
+/* In practice mode the seek strip sits directly above playback controls. */
+#practice-transport { grid-area: transport; justify-self: center; }
+body.practice #timeline {
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: 'pos strip strip' 'nav transport loop' 'status status status';
+  row-gap: 5px;
+}
+#p-speed-label { min-width: 74px; padding-inline: 4px; }
+@container (max-width: 850px) {
+  #p-speed { display: none; }
+  #p-play { min-width: 0; }
+  #p-play-label { display: none; }
+  #timeline { column-gap: 5px; }
+}
+@container (max-width: 680px) {
+  #timeline .nav, #follow span { display: none; }
+  body.practice #timeline {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: 'pos strip strip' 'transport transport loop' 'status status status';
+  }
+  #practice-transport { justify-self: start; gap: 4px; }
+  .speed { margin: 0; padding-left: 4px; gap: 2px; }
+  #timeline .loop-controls { gap: 3px; }
+  .loop-info { min-width: 0; font-size: 12px; }
+}
+@container (max-width: 465px) {
+  #speed-down, #speed-up { display: none; }
+  #timeline .pos { min-width: 0; }
+  #timeline .bar-no { display: block; margin: 0; }
+}

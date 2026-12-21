@@ -333,17 +333,37 @@ void StudioProTabEditor::saveMidi (const juce::String& suggestedName, const juce
                      | juce::FileBrowserComponent::canSelectFiles
                      | juce::FileBrowserComponent::warnAboutOverwriting;
 
-    chooser->launchAsync (chooserFlags, [data] (const juce::FileChooser& fc)
+    chooser->launchAsync (chooserFlags, [data, safeThis = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
     {
         auto file = fc.getResult();
 
-        if (file == juce::File{})
+        if (safeThis == nullptr || file == juce::File{})
             return;
 
-        if (! file.hasFileExtension ("mid;midi"))
+        const bool addExtension = ! file.hasFileExtension ("mid;midi");
+        if (addExtension)
             file = file.withFileExtension ("mid");
 
-        file.replaceWithData (data->getData(), data->getSize());
+        auto write = [file, data] (int confirmed)
+        {
+            if (confirmed == 1 && ! file.replaceWithData (data->getData(), data->getSize()))
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                        "Export MIDI", "Could not write " + file.getFullPathName());
+        };
+
+        // The chooser only confirmed the original path.
+        if (addExtension && file.existsAsFile())
+        {
+            const auto options = juce::MessageBoxOptions()
+                                     .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                     .withTitle ("Export MIDI")
+                                     .withMessage ("Replace " + file.getFullPathName() + "?")
+                                     .withButton ("Replace", 1)
+                                     .withButton ("Cancel", 0);
+            safeThis->exportConfirmation = juce::AlertWindow::showScopedAsync (options, write);
+        }
+        else
+            write (1);
     });
 }
 

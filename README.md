@@ -34,10 +34,10 @@ can practice songs without leaving the DAW.
   - **Line up…** without typing times: **Tap the beat**: put the cursor on a bar, play the video and tap T (or the Tap button) on each beat from that bar's first beat; four or more taps are averaged and stray taps ignored, then **Apply**. Or **Match a bar**: put the cursor on a bar, move the video to where that bar starts (frame / 0.1 s / 1 s buttons) and press **Set**.
   - Each line-up is a sync point. One point is a fixed offset; add more at other bars for live videos that speed up or slow down, and the video is stretched between them. **Synced / Free** lets the video run on its own for a moment.
   - The video's own sound is muted by default, because it plays through Windows' default output rather than your audio interface. It uses YouTube's official embedded player (no downloading); the video and its sync points are saved with the song.
-- **Keyboard:** Space play/pause, ←/→ previous/next bar, Home loop start or song start, −/+ speed in 5% steps, L loop on/off, Esc clear loop, `[` `]` tracks, F scroll with the cursor, V video, T tap the beat when lining up, Ctrl+O open, ? shows the list.
+- **Keyboard:** With focus on the score, Space play/pause, ←/→ previous/next bar, Home loop start or song start, −/+ speed in 5% steps, L loop on/off, Esc clear loop, `[` `]` tracks, F scroll with the cursor, V video, T tap the beat when lining up, Ctrl+O open, ? shows the list.
 - **Practice player**: set **Cursor follows** to *Practice player* to use the plugin's own transport instead of Studio Pro's:
   - **Play / Pause** (or Space). Stop goes back to where you pressed Play. Click any note in the tab to move the playhead there.
-  - **Speed** from 25% to 150%. Pitch stays the same (time-stretching by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT).
+  - **Speed** from 25% to 150%. Choose a preset from the percentage menu below the timeline, then use −/+ to adjust in 5% steps. Pitch stays the same (time-stretching by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT).
   - **The tab plays by itself.** The Guitar Pro file's own notes are played by a built-in General MIDI synth ([TinySoundFont](https://github.com/schellingb/TinySoundFont) with alphaTab's Sonivox sound bank), in time with the cursor, at any speed and around loops. The **Tab** fader in **Sound** sets its level, and each track in the track list has **M** (mute), **S** (solo) and a volume (the arrow), so you can mute the part you're playing.
   - **Backing track (optional)**: **Add…** loads a recording (mp3/wav/flac/ogg) to play along with as well, for example a full mix or a stem. It plays through the plugin's output on the track it's inserted on, mixed with whatever is already on that track.
   - **Bar 1 at … s** sets where bar 1 of the tab falls in the backing track. Song time is mapped to the tab through the Guitar Pro file's tempo map.
@@ -47,7 +47,7 @@ can practice songs without leaving the DAW.
   A VST3 plugin can't start Studio Pro's transport or change its tempo, which is why practice playback runs inside the plugin.
 - **Export MIDI** writes a multi-track MIDI file with the song's tempo map. Drag it into Studio Pro to get the parts on instrument tracks and the song tempo on the tempo track.
 - **Mix:** guitar (the live signal), backing track and master levels, with mutes and level meters, in the sidebar.
-- **Light, dark or system theme**, with a dark score to match (or keep the score light). Controls are grouped in a sidebar; the top bar only holds playback. Colours meet WCAG 2.1 AA contrast, every control has a label, and focus is always visible.
+- **Light, dark or system theme**, with a dark score to match (or keep the score light). The top bar keeps the selected track and its mute and solo controls visible. The sidebar holds the full mixer, notation, zoom and theme settings. It collapses automatically in narrow windows. Colours meet WCAG 2.1 AA contrast, every control has a label, and focus is always visible.
 - The loaded file and all view settings are saved inside your Studio Pro song.
 
 ## How it works

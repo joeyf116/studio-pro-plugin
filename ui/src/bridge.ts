@@ -143,7 +143,9 @@ function devBridge(): Bridge {
     transportHandler?.({ ...t });
   }, 33);
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) {
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (e.target instanceof HTMLElement && e.target.closest('dialog, input, textarea, select, [contenteditable]')) return;
+    if (e.code === 'Space' && !(e.target instanceof HTMLElement && e.target.closest('button, summary'))) {
       e.preventDefault();
       t.playing = !t.playing;
     } else if (e.code === 'Home') {
