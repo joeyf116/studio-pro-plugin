@@ -88,8 +88,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 body { display: flex; flex-direction: column; overflow: hidden; }
 
 /* Controls that only make sense inside Studio Pro, or only in the app / practice mode. */
-.app-only { display: none !important; }
-body.app .app-only { display: revert !important; }
 body.app .host-only { display: none !important; }
 body:not(.practice) .practice-only { display: none !important; }
 body.practice #host-transport { display: none; }
@@ -175,12 +173,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 .brand-mark { width: 22px; height: 22px; }
 .brand-name { font-size: 14px; font-weight: 600; letter-spacing: 0.2px; white-space: nowrap; }
 .brand-name b { color: var(--accent-text); font-weight: 700; }
-.brand-edition {
-  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px;
-  color: var(--accent-ink); background: linear-gradient(var(--accent-2), var(--accent));
-  border-radius: 4px; padding: 1px 6px;
-}
-
 .song-title {
   font-size: 14px; font-weight: 600;
   max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -408,7 +400,7 @@ kbd {
   #timeline { grid-template-columns: auto 1fr auto; grid-template-areas: 'nav pos loop' 'strip strip strip' 'status status status'; }
 }
 @media (max-width: 600px) {
-  .brand-name, .brand-edition, #p-play-label, #open span { display: none; }
+  .brand-name, #p-play-label, #open span { display: none; }
   #p-play { min-width: 0; }
   .song-title { display: none; }
 }
@@ -529,7 +521,7 @@ body.video-docked #layout { margin-right: var(--video-dock-w, 420px); }
 #part-controls button { width: 32px; min-height: 32px; flex: none; }
 #topbar .song-title { flex-shrink: 4; }
 @media (max-width: 1050px) {
-  .brand-edition, .brand-name { display: none; }
+  .brand-name { display: none; }
 }
 @media (max-width: 800px) {
   #topbar { gap: 6px; padding-inline: 8px; }
@@ -572,4 +564,18 @@ body.practice #timeline {
   #speed-down, #speed-up { display: none; }
   #timeline .pos { min-width: 0; }
   #timeline .bar-no { display: block; margin: 0; }
+}
+
+/* The mixer already provides track selection, mute and solo on wide screens. */
+body:not(.sidebar-hidden) #part-controls { display: none; }
+body:not(.has-score) :is(.score-only, #file-name, #open, #host-transport, #timeline .nav, #timeline .pos, #strip, .loop-controls) {
+  display: none !important;
+}
+body:not(.has-score):not(.has-backing) #practice-transport { display: none; }
+body:not(.has-score) #timeline { display: flex; flex-direction: column; }
+body:not(.has-score) #timeline .status { max-width: 100%; }
+#appearance summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+#appearance[open] > * + * { margin-top: 10px; }
+@media (max-width: 640px) {
+  #topbar #help { margin-left: auto; }
 }

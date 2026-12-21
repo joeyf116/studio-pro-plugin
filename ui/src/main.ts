@@ -18,7 +18,6 @@ const ui = {
   open: el<HTMLButtonElement>('open'),
   fileName: el<HTMLSpanElement>('file-name'),
   trackList: el<HTMLUListElement>('track-list'),
-  noTracks: el<HTMLParagraphElement>('no-tracks'),
   startBar: el<HTMLInputElement>('start-bar'),
   zoomOut: el<HTMLButtonElement>('zoom-out'),
   zoomIn: el<HTMLButtonElement>('zoom-in'),
@@ -351,7 +350,7 @@ bridge.onSession((s: Session) => {
   view.speed = s.speed || 1;
   view.volume = s.volume ?? 1;
   loopAnchor = view.loopFromBar;
-  ui.pBackingName.textContent = s.backingTrack ? s.backingTrack.split(/[\\/]/).pop()! : s.hasBackingTrack ? 'Loaded' : 'Optional';
+  ui.pBackingName.textContent = s.backingTrack ? s.backingTrack.split(/[\\/]/).pop()! : s.hasBackingTrack ? 'Loaded' : '';
   ui.pBackingName.title = s.backingTrack || 'The tab plays by itself; add a recording to play along with it too';
   if (s.backingTrack && !s.hasBackingTrack) {
     ui.pBackingName.textContent = 'Unavailable: ' + ui.pBackingName.textContent;
@@ -669,7 +668,7 @@ function buildTrackList() {
   const tracks = score?.tracks ?? [];
   ui.parts.hidden = tracks.length === 0;
   ui.part.replaceChildren(...tracks.map((t, i) => new Option(t.name || `Track ${i + 1}`, String(i))));
-  ui.noTracks.hidden = tracks.length > 0;
+  document.body.classList.toggle('has-score', tracks.length > 0);
   ui.trackList.replaceChildren(...tracks.map((t, i) => {
     const mix = trackMix[i] ?? {};
     const li = document.createElement('li');

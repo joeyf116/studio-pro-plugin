@@ -47,7 +47,7 @@
       </defs>
     </svg>
 
-    <!-- Top bar: the song and the playback controls. -->
+    <!-- Song and active part. -->
     <header id="topbar">
       <button id="sidebar-toggle" class="icon-btn" type="button" aria-controls="sidebar" aria-expanded="true" title="Show or hide the sidebar">
         <svg aria-hidden="true"><use href="#i-menu" /></svg><span class="sr-only">Sidebar</span>
@@ -56,7 +56,6 @@
       <span class="brand" title="StudioProTab">
         <svg class="brand-mark" aria-hidden="true"><use href="#logo" /></svg>
         <span class="brand-name">StudioPro<b>Tab</b></span>
-        <span class="brand-edition app-only">Practice</span>
       </span>
 
       <button id="open" aria-label="Open file" class="ghost" type="button" aria-keyshortcuts="Control+O" title="Open a tab or score (Ctrl+O)">
@@ -85,13 +84,12 @@
 
     <div id="layout">
       <aside id="sidebar" aria-label="Song settings">
-        <section aria-labelledby="sec-tracks">
+        <section class="score-only" aria-labelledby="sec-tracks">
           <h2 id="sec-tracks">Tracks</h2>
           <ul id="track-list" class="track-list" aria-labelledby="sec-tracks"></ul>
-          <p id="no-tracks" class="muted small">Open a file to see its tracks.</p>
         </section>
 
-        <section aria-labelledby="sec-view">
+        <section class="score-only" aria-labelledby="sec-view">
           <h2 id="sec-view">View</h2>
           <div class="segmented four" role="radiogroup" aria-label="Notation">
             <label title="Tab only"><input type="radio" name="stave" value="tab" /><span>Tab</span></label>
@@ -156,7 +154,7 @@
           <div id="practice-controls" class="backing practice-only">
             <div class="file-row">
               <span class="label">Backing track</span>
-              <span id="p-backing-name" class="file-name muted">Optional</span>
+              <span id="p-backing-name" class="file-name muted"></span>
               <button id="p-backing" class="small-btn" type="button" title="Add a recording to play along with (mp3, wav, flac or ogg)">Add&hellip;</button>
               <button id="p-backing-clear" class="icon-btn small" type="button" hidden title="Remove backing track">
                 <svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Remove backing track</span>
@@ -182,13 +180,16 @@
         </section>
 
         <footer class="sidebar-footer">
-          <div class="segmented" role="radiogroup" aria-label="Theme">
-            <label><input type="radio" name="theme" value="system" /><span>Auto</span></label>
-            <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
-            <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
-          </div>
-          <label class="check" for="paper-score"><input id="paper-score" type="checkbox" /> Light score in dark mode</label>
-          <button id="export-midi" class="link-btn" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI&hellip;</button>
+          <details id="appearance">
+            <summary>Appearance</summary>
+            <div class="segmented" role="radiogroup" aria-label="Theme">
+              <label><input type="radio" name="theme" value="system" /><span>Auto</span></label>
+              <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+              <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+            </div>
+            <label class="check" for="paper-score"><input id="paper-score" type="checkbox" /> Light score in dark mode</label>
+          </details>
+          <button id="export-midi" class="link-btn score-only" type="button" disabled title="Save the song as a multi-track MIDI file with its tempo map">Export MIDI&hellip;</button>
         </footer>
       </aside>
 
@@ -202,9 +203,9 @@
           </div>
           <div id="empty">
             <svg class="empty-logo" aria-hidden="true"><use href="#logo" /></svg>
-            <h1 class="empty-title">Open a tab or score</h1>
-            <p class="muted">.gp, .gpx, .gp5, .gp4, .gp3 or MusicXML</p>
-            <button id="empty-open" class="primary large" type="button">Open file&hellip;</button>
+            <h1 class="empty-title">Choose a song to play</h1>
+            <p class="muted">Guitar Pro 3–8 or MusicXML</p>
+            <button id="empty-open" class="primary large" type="button">Open score&hellip;</button>
             <p class="muted practice-only">Choose a track, then drag across bars to loop a passage.</p>
             <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead.</p>
           </div>

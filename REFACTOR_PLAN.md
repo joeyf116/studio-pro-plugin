@@ -19,7 +19,7 @@ Start with the three shared UI steps, then native restore and export. Preserve t
 
 ## Practice layout
 
-The primary task is to learn a passage, then play along without the selected part. The header keeps the active track, mute and solo available while the sidebar is closed. The footer groups the timeline, playback, speed, loop and Follow. The sidebar retains notation, zoom, mixer and backing track settings. Compact windows collapse the sidebar without changing the saved desktop preference.
+The primary task is to learn a passage, then play along without the selected part. The header shows the active track, mute and solo only while the sidebar is closed to avoid duplicating the mixer. The footer groups the timeline, playback, speed, loop and Follow. The sidebar retains notation, zoom, mixer and backing track settings. Compact windows collapse the sidebar without changing the saved desktop preference.
 
 [Songsterr](https://www.songsterr.com/plus) documents playback speed, measure loops, solo and mute. [Ultimate Guitar](https://apps.apple.com/us/app/ultimate-guitar-chords-tabs/id357828853) describes adjustable reading size, autoscroll and backing tracks. These are reference workflows. The specific layout is a StudioProTab design choice and still needs testing with musicians.
 
@@ -28,5 +28,5 @@ The primary task is to learn a passage, then play along without the selected par
 - Run `node --test ui/tests/timeline.test.mjs` with Node 24. Run `npm run build` from the UI directory.
 - In the browser preview, open a two-part MusicXML score in practice mode (`?app`). Change tracks, mute the new part and check the corresponding sidebar button. Choose 75%, adjust to 80%, then return to 100%. Select a loop and verify the displayed range.
 - Resize from 1250 to 480 pixels. Check that the selected part stays readable, the sidebar collapses, and playback and loop controls fit. Return to desktop size and verify the previous sidebar preference.
-- In dark mode, use Space on the light-score checkbox and the arrow keys on theme radios. Playback position should stay unchanged. Verify Space on the score toggles playback.
+- Expand Appearance. In dark mode, use Space on the light-score checkbox and the arrow keys on theme radios. Playback position should stay unchanged. Verify Space on the score toggles playback.
 - Open invalid data after loading a score. Verify the retry button appears, export is disabled, and old tracks and notation disappear. Reopen the valid score. Repeat in host mode and verify the practice transport remains hidden.
