@@ -47,6 +47,8 @@ public:
     //==========================================================================
     // Settings: audio device, amp plugin + its state, tab/practice session.
     void saveSettings();
+    bool checksForUpdates() const { return settings->getBoolValue ("checkForUpdates", true); }
+    void setChecksForUpdates (bool enabled) { settings->setValue ("checkForUpdates", enabled); }
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

@@ -14,6 +14,14 @@ replaced, and the app is closed first if it's running (close Studio Pro too if i
 songs in `%APPDATA%\StudioProTab` are kept, also when uninstalling. Uninstall from *Settings > Apps > Installed apps*.
 The zip is still there for a manual install.
 
+**Updates in Practice 1.1.0 and later** — The Windows app checks GitHub for a newer stable release at startup.
+Use **Help → Check for updates** at any time, or turn off **Check at startup** in the same menu.
+Close any DAW using the plugin, choose **Update now**, then approve the Windows administrator prompt.
+Practice downloads the installer, checks its size and SHA-256 against the GitHub release metadata, and closes
+when setup starts. Reopen Practice after setup finishes. This upgrades the installed app and VST3 together.
+If you run from a zip, setup installs a separate copy in Program Files. Use the release zip to stay portable.
+On Linux, **Help → View releases** opens the downloads page. The plugin itself never checks for updates.
+
 **Making a release:** publish a GitHub release with a tag like `v1.0.1` (always higher than the last). The build takes the
 version from the tag and attaches the installer, the Windows zip and the Linux tarball to the release.
 
@@ -47,7 +55,7 @@ can practice songs without leaving the DAW.
   A VST3 plugin can't start Studio Pro's transport or change its tempo, which is why practice playback runs inside the plugin.
 - **Export MIDI** writes a multi-track MIDI file with the song's tempo map. Drag it into Studio Pro to get the parts on instrument tracks and the song tempo on the tempo track.
 - **Mix:** guitar (the live signal), backing track and master levels, with mutes and level meters, in the sidebar.
-- **Light, dark or system theme**, with a dark score to match (or keep the score light). The top bar keeps the selected track and its mute and solo controls visible. The sidebar holds the full mixer, notation, zoom and theme settings. It collapses automatically in narrow windows. Colours meet WCAG 2.1 AA contrast, every control has a label, and focus is always visible.
+- **Light, dark or system theme**, with a dark score to match (or keep the score light). When the sidebar is hidden, the top bar shows the selected track and its mute and solo controls. The sidebar holds the full mixer, notation, zoom and theme settings. It collapses automatically in narrow windows. Colours meet WCAG 2.1 AA contrast, every control has a label, and focus is always visible.
 - The loaded file and all view settings are saved inside your Studio Pro song.
 
 ## How it works

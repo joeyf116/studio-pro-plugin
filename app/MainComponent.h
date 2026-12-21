@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AppEngine.h"
+#include "AppUpdater.h"
 
 //==============================================================================
 /** The practice app's main window content: a menu bar for Audio setup and the
@@ -29,6 +30,9 @@ private:
     void closeAmpWindow();
 
     AppEngine& engine;
+   #if JUCE_WINDOWS
+    AppUpdater updater;
+   #endif
     juce::MenuBarComponent menuBar;
     std::unique_ptr<juce::AudioProcessorEditor> tabEditor;
     std::unique_ptr<AmpWindow> ampWindow;

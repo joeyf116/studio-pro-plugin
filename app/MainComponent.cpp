@@ -10,6 +10,8 @@ namespace
         showAmp,
         bypassAmp,
         removeAmpPlugin,
+        checkUpdates,
+        automaticUpdates,
     };
 
     juce::File getDefaultVst3Folder()
@@ -72,6 +74,10 @@ MainComponent::MainComponent (AppEngine& e)
     };
 
     setSize (1280, 800);
+   #if JUCE_WINDOWS
+    if (engine.checksForUpdates())
+        updater.check (true);
+   #endif
 }
 
 MainComponent::~MainComponent()
@@ -98,7 +104,7 @@ void MainComponent::resized()
 //==============================================================================
 juce::StringArray MainComponent::getMenuBarNames()
 {
-    return { "Audio", "Amp" };
+    return { "Audio", "Amp", "Help" };
 }
 
 juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
@@ -121,6 +127,17 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
         menu.addItem (removeAmpPlugin, "Remove amp", hasAmp);
     }
 
+    else if (index == 2)
+    {
+        menu.addItem (-1, "StudioProTab " JUCE_APPLICATION_VERSION_STRING, false);
+       #if JUCE_WINDOWS
+        menu.addItem (checkUpdates, updater.busy() ? "Checking for updates..." : "Check for updates...", ! updater.busy());
+        menu.addItem (automaticUpdates, "Check at startup", true, engine.checksForUpdates());
+       #else
+        menu.addItem (checkUpdates, "View releases...");
+       #endif
+    }
+
     return menu;
 }
 
@@ -128,6 +145,12 @@ void MainComponent::menuItemSelected (int itemId, int)
 {
     switch (itemId)
     {
+       #if JUCE_WINDOWS
+        case checkUpdates: updater.check (false); break;
+        case automaticUpdates: engine.setChecksForUpdates (! engine.checksForUpdates()); menuItemsChanged(); break;
+       #else
+        case checkUpdates: juce::URL ("https://github.com/joeyf116/studio-pro-plugin/releases/latest").launchInDefaultBrowser(); break;
+       #endif
         case audioSetup:      showAudioSetup(); break;
         case quit:            juce::JUCEApplication::getInstance()->systemRequestedQuit(); break;
         case chooseAmpPlugin: chooseAmp(); break;
