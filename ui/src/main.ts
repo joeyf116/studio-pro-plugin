@@ -150,6 +150,7 @@ const api = new alphaTab.AlphaTabApi(ui.alphaTab, {
 
 api.scoreLoaded.on((s) => {
   score = s;
+  resumeFollowing();
   lastBeat = null;
 
   // One MIDI pass gives both the tick lookup (playback order, repeats expanded)
@@ -187,6 +188,7 @@ api.renderStarted.on(() => {
 });
 api.postRenderFinished.on(() => {
   rendered = true;
+  expectedScrollTop = ui.viewport.scrollTop;
   renderGeneration++;
   lastBeat = null;
   lastSystem = null;
@@ -881,7 +883,7 @@ window.addEventListener('keydown', (e) => {
     case 'Escape': setLoop(0, 0); break;
     case '[': selectTrack(view.trackIndex - 1); break;
     case ']': selectTrack(view.trackIndex + 1); break;
-    case 'f': case 'F': setFollow(ui.follow.getAttribute('aria-pressed') !== 'true'); break;
+    case 'f': case 'F': setFollow(!followEnabled || browsing); break;
     case 'b': case 'B': fretboard.toggle(); break;
     case 'v': case 'V': video.setOpen(!video.open); break;
     case 't': case 'T': if (!video.tap()) handled = false; break;
@@ -901,16 +903,42 @@ ui.help.addEventListener('click', openHelp);
 ui.helpClose.addEventListener('click', () => ui.helpDialog.close());
 ui.helpDialog.addEventListener('click', (e) => { if (e.target === ui.helpDialog) ui.helpDialog.close(); });
 
+// Manual browsing pauses following for this session without changing the saved preference.
+let followEnabled = true;
+let browsing = false;
+let expectedScrollTop = 0;
+let wasPlaying = false;
+const followLabel = ui.follow.querySelector('span')!;
+
+function updateFollowButton() {
+  const label = browsing ? 'Resume' : 'Follow';
+  followLabel.textContent = label;
+  ui.follow.setAttribute('aria-label', browsing ? 'Resume following the cursor' : label);
+  ui.follow.setAttribute('aria-pressed', String(followEnabled && !browsing));
+  ui.follow.title = browsing ? 'Return to the cursor and resume following (F)' : 'Scroll the tab with the cursor (F)';
+}
+
+function resumeFollowing() {
+  browsing = false;
+  lastSystem = null;
+  updateFollowButton();
+}
+
 function setFollow(on: boolean) {
-  ui.follow.setAttribute('aria-pressed', String(on));
+  followEnabled = on;
+  resumeFollowing();
   try { localStorage.setItem('spt.follow', on ? '1' : '0'); } catch { /* storage unavailable */ }
 }
-ui.follow.addEventListener('click', () => setFollow(ui.follow.getAttribute('aria-pressed') !== 'true'));
-try { if (localStorage.getItem('spt.follow') === '0') setFollow(false); } catch { /* storage unavailable */ }
+ui.follow.addEventListener('click', () => setFollow(!followEnabled || browsing));
+try { followEnabled = localStorage.getItem('spt.follow') !== '0'; } catch { /* storage unavailable */ }
+updateFollowButton();
 
-function following() {
-  return ui.follow.getAttribute('aria-pressed') === 'true';
-}
+ui.viewport.addEventListener('scroll', () => {
+  if (!rendered || !score || !followEnabled || browsing) return;
+  if (Math.abs(ui.viewport.scrollTop - expectedScrollTop) < 1) return;
+  browsing = true;
+  updateFollowButton();
+}, { passive: true });
 
 ui.startBar.addEventListener('change', () => {
   const v = Math.round(Number(ui.startBar.value));
@@ -1278,6 +1306,7 @@ function seekToTick(tick: number) {
     return;
   }
   const seconds = Math.max(0, practiceSecondsAt(tick));
+  resumeFollowing();
   setPracticePos(seconds);
   if (!transport.pPlaying) playStartPos = seconds;
   lastBeat = null;
@@ -1583,22 +1612,21 @@ function cursorX(tick: number, beat: FindBeatResult | null, mbb: MasterBarBounds
   return mbb.realBounds.x + mbb.realBounds.w * frac;
 }
 
-function scrollIntoView(mbb: MasterBarBounds) {
-  const system = mbb.staffSystemBounds;
-  const top = (system?.realBounds.y ?? mbb.realBounds.y);
-  const height = (system?.realBounds.h ?? mbb.realBounds.h);
-  const vp = ui.viewport;
-  const visible = top >= vp.scrollTop && top + height <= vp.scrollTop + vp.clientHeight;
-  const lineChanged = system !== lastSystem;
+// A single instant move on entering an offscreen line. Repeated smooth requests
+// fight user input and never settle when the staff is taller than the viewport.
+function followLine(mbb: MasterBarBounds) {
+  const system = mbb.staffSystemBounds ?? mbb;
+  if (system === lastSystem) return;
   lastSystem = system;
-
-  const playing = view.mode === 'practice' ? transport.pPlaying : transport.playing;
-  if (!visible || (lineChanged && playing)) {
-    vp.scrollTo({ top: Math.max(0, top - vp.clientHeight * 0.15), behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-  }
+  const { y, h } = system.realBounds;
+  const vp = ui.viewport;
+  if (y >= vp.scrollTop && y + h <= vp.scrollTop + vp.clientHeight) return;
+  const margin = Math.max(0, Math.min(vp.clientHeight * 0.12, vp.clientHeight - h));
+  vp.scrollTop = Math.max(0, y - margin);
+  expectedScrollTop = vp.scrollTop;
 }
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+new ResizeObserver(() => { lastSystem = null; }).observe(ui.viewport);
 
 function update() {
   video.tick(performance.now());
@@ -1616,6 +1644,9 @@ function update() {
   }
 
   const practiceMode = view.mode === 'practice';
+  const moving = practiceMode ? playing : transport.playing;
+  if (moving && !wasPlaying) resumeFollowing();
+  wasPlaying = moving;
   updateTimeline(score && tickLookup && (practiceMode || transport.valid) ? currentTick() : -1);
 
   if (!transport.valid && !practiceMode) {
@@ -1701,7 +1732,7 @@ function update() {
   ui.cursor.style.transform = `translate(${x}px, ${y}px)`;
   ui.cursor.style.height = `${h}px`;
 
-  if (following() && !tabDrag) scrollIntoView(mbb);
+  if (followEnabled && !browsing && !tabDrag) followLine(mbb);
 
   setStatus(barStatus);
 }

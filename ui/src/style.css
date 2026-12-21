@@ -264,6 +264,7 @@ body:not(.has-backing) .when-backing { display: none !important; }
 
 /* Song facts */
 .song-facts { margin: 0; display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 10px; font-size: 12px; }
+#info-tuning { grid-column: 2 / -1; }
 .song-facts dt { color: var(--muted); }
 .song-facts dd { margin: 0; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -406,7 +407,7 @@ kbd {
 }
 
 /* ------------------------------------------------------------------- score */
-#viewport { position: relative; flex: 1; overflow: auto; background: var(--paper); }
+#viewport { position: relative; flex: 1; overflow: auto; overflow-anchor: none; background: var(--paper); }
 #viewport:focus { outline: none; }
 #score-wrap { position: relative; cursor: text; user-select: none; -webkit-user-select: none; }
 #score-wrap.dragging { cursor: col-resize; }

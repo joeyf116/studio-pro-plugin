@@ -25,8 +25,11 @@ The primary task is to learn a passage, then play along without the selected par
 
 ## Regression checks
 
-- Run `node --test ui/tests/timeline.test.mjs` with Node 24. Run `npm run build` from the UI directory.
+- Run `node --test ui/tests/*.test.mjs` with Node 24. Run `npm run build` from the UI directory.
 - In the browser preview, open a two-part MusicXML score in practice mode (`?app`). Change tracks, mute the new part and check the corresponding sidebar button. Choose 75%, adjust to 80%, then return to 100%. Select a loop and verify the displayed range.
 - Resize from 1250 to 480 pixels. Check that the selected part stays readable, the sidebar collapses, and playback and loop controls fit. Return to desktop size and verify the previous sidebar preference.
 - Expand Appearance. In dark mode, use Space on the light-score checkbox and the arrow keys on theme radios. Playback position should stay unchanged. Verify Space on the score toggles playback.
 - Open invalid data after loading a score. Verify the retry button appears, export is disabled, and old tracks and notation disappear. Reopen the valid score. Repeat in host mode and verify the practice transport remains hidden.
+
+- Use a long score and scroll several lines away while paused, playing, and looping. Playback should continue without moving the viewport. Resume with F, then seek offscreen. Turn Follow off explicitly, restart playback and check that the viewport stays put.
+- Toggle the fretboard with B. Compare a chord, a rest, a capo and an alternate tuning with the tab, then switch to bass and a non-fretted part. Mirror the neck and verify that open strings stay on the correct side, with the first string still at the top.
