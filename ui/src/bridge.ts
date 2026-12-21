@@ -44,7 +44,23 @@ export type PracticeCommand =
   | { cmd: 'synthVolume'; volume: number }
   | { cmd: 'synthChannels'; gains: number[] };
 
+export interface LibrarySong {
+  id: string; name: string; title?: string; artist?: string; tuning?: string;
+  speed?: number; position?: number; updated?: number; playlist?: string;
+  favorite?: boolean; from?: number; to?: number;
+}
+
+export type LibraryRequest =
+  | { cmd: 'folder' }
+  | { cmd: 'validated'; id: string; ok: boolean; title?: string; artist?: string; tuning?: string }
+  | { cmd: 'list' | 'backup' }
+  | { cmd: 'loaded'; id: string; title: string; artist: string; tuning: string }
+  | { cmd: 'open'; id: string }
+  | { cmd: 'edit'; id: string; favorite?: boolean; playlist?: string };
+
 export interface Session {
+  libraryId?: string;
+  resumePosition?: number;
   name: string;
   data: string; // base64, empty when no file is loaded
   startBar: number;
@@ -94,6 +110,9 @@ type Handler<T> = (value: T) => void;
 
 export interface Bridge {
   readonly inPlugin: boolean;
+  library?(request: LibraryRequest): void;
+  onCandidate?(fn: Handler<{ id: string; name: string; data: string }>): void;
+  onLibrary?(fn: Handler<{ songs: LibrarySong[]; message: string }>): void;
   onTransport(fn: Handler<Transport>): void;
   onSession(fn: Handler<Session>): void;
   ready(): void;
@@ -113,6 +132,9 @@ export function createBridge(): Bridge {
 function juceBridge(backend: JuceBackend): Bridge {
   return {
     inPlugin: true,
+    library: (request) => backend.emitEvent('library', request),
+    onCandidate: (fn) => void backend.addEventListener('libraryCandidate', fn),
+    onLibrary: (fn) => void backend.addEventListener('libraryResult', fn),
     onTransport: (fn) => void backend.addEventListener('transport', fn),
     onSession: (fn) => void backend.addEventListener('session', fn),
     ready: () => backend.emitEvent('uiReady', {}),

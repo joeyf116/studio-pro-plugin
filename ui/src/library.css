@@ -1,0 +1,19 @@
+#song-library {
+  color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  width: min(680px, 94vw); max-height: 92vh; padding: 18px; box-shadow: 0 22px 65px #0005;
+}
+#song-library[open] { display: flex; flex-direction: column; gap: 10px; }
+#song-library::backdrop { background: #080a0d88; }
+#song-library :is(.library-tools, footer, form) { display: flex; justify-content: space-between; gap: 8px; }
+#song-library input { border: 1px solid var(--control-line); border-radius: 7px; background: var(--panel-2); min-width: 0; flex: 1; padding: 7px 10px; color: var(--text); }
+#song-library select { max-width: 38%; }
+#song-library .library-list { overflow-y: auto; min-height: 70px; }
+#song-library .library-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(84px, 22%); align-items: center; gap: 6px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+#song-library .library-row form { grid-column: 2 / -1; }
+#song-library .library-song { text-align: left; display: grid; gap: 4px; justify-content: stretch; padding: 9px; }
+#song-library .library-song span, #song-library p { color: var(--muted); font-size: 12px; margin: 0; }
+#song-library .library-song > *, #song-library .library-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#song-library .library-tag { display: block; }
+#song-library .library-star { font-size: 18px; padding: 0; }
+#song-library .library-star[aria-pressed=true] { color: var(--accent-text); }
+#song-library :is(.library-song, .library-star):not(:hover) { background: transparent; border-color: transparent; }

@@ -2,6 +2,7 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
+#include "SongLibrary.h"
 
 //==============================================================================
 /** Hosts the alphaTab web UI in a WebView (WebView2 on Windows) and bridges it
@@ -24,6 +25,13 @@ public:
 private:
     void timerCallback() override;
 
+    juce::Array<juce::File> candidates;
+    juce::MemoryBlock candidateData;
+    int imported = 0, skipped = 0;
+    void nextCandidate();
+    SongLibrary library;
+    void handleLibrary (const juce::var&);
+    void sendLibrary (const juce::String& message = {});
     void sendSession();
     void openFile();
     void saveMidi (const juce::String& suggestedName, const juce::String& base64Data);

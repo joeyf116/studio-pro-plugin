@@ -1,5 +1,6 @@
 import { Trainer } from './trainer';
 import { Rhythm } from './rhythm';
+import { SongLibrary } from './library';
 import { Fretboard, pitch } from './fretboard';
 import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
@@ -190,6 +191,7 @@ api.scoreLoaded.on((s) => {
   guarded('tab sound', () => loadSynth(midi));
   ui.exportMidi.disabled = false;
   ui.empty.hidden = true;
+  library.loaded(s.title, s.artist, s.tracks[view.trackIndex]?.name ?? '', document.getElementById('info-tuning')!.textContent ?? '');
 });
 
 api.renderStarted.on(() => {
@@ -291,6 +293,17 @@ function showError(text: string) {
 // ---------------------------------------------------------------------------
 const fretboard = new Fretboard();
 const bridge = createBridge();
+const library = new SongLibrary(bridge);
+bridge.onCandidate?.(({ id, data }) => {
+  try {
+    const imported = alphaTab.importer.ScoreLoader.loadScoreFromBytes(base64ToBytes(data), new alphaTab.Settings());
+    const tuning = imported.tracks[0]?.staves[0]?.tuning ?? [];
+    bridge.library?.({ cmd: 'validated', id, ok: !!imported.tracks.length && !!imported.masterBars.length,
+      title: imported.title, artist: imported.artist, tuning: [...tuning].reverse().map(v => pitch(v)).join(' ') });
+  } catch {
+    bridge.library?.({ cmd: 'validated', id, ok: false });
+  }
+});
 const rhythm = new Rhythm(bridge);
 let songKey = '';
 const trainer = new Trainer({
@@ -356,9 +369,10 @@ bridge.onTransport((t) => {
 });
 
 bridge.onSession((s: Session) => {
+  library.session(s);
   resetBounds();
-  songKey = s.name;
-  playStartPos = 0;
+  songKey = s.libraryId || s.name;
+  playStartPos = s.resumePosition ?? 0;
   enableJump(false);
   resetSync();
   view.startBar = s.startBar ?? 1;

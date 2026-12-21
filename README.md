@@ -60,6 +60,13 @@ can practice songs without leaving the DAW.
 - **Light, dark or system theme**, with a dark score to match (or keep the score light). When the sidebar is hidden, the top bar shows the selected track and its mute and solo controls. The sidebar holds the full mixer, notation, zoom and theme settings. It collapses automatically in narrow windows. Colours meet WCAG 2.1 AA contrast, every control has a label, and focus is always visible.
 - The loaded file and all view settings are saved inside your Studio Pro song.
 
+## Practicing a passage
+
+1. Open a score and choose the part in **Score**. Use **G** to jump to a section or bar. Press **Z** for Focus mode and **Esc** to leave it.
+2. Choose the practice player if you are in the plugin. Select bars or use **Set A** and **Set B** in **Practice** to mark a shorter phrase at the playhead. B must be at least 0.1 seconds after A. Save a named passage to recall the exact points and speed.
+3. Set a count-in, metronome level, lead-in bars and optional rest between repeats. In **Mixer**, turn down the part you want to play and adjust the backing track.
+4. In **Speed trainer**, choose starting speed, target speed, step size and repetitions. For example, start at 60% and increase by 5 percentage points every three loops. Optionally extend the passage by a bar after reaching the target. Statistics measure playback time, completed loops and speed. They do not grade your playing.
+
 ## How it works
 
 ```
@@ -120,6 +127,16 @@ Neural DSP Archetype: Nolly.
 ```
 audio input (e.g. FLOW 8 input 6R, ASIO) -> amp sim (VST3) -> practice player + tab -> outputs
 ```
+
+### Song library
+
+Open a score to add it to **Library**. Search by name, artist or tuning, star favorites or assign a playlist. Reopening a saved entry restores its session, including speed and position. Identical score files share one entry.
+
+**Import folder** scans the selected folder only. It skips existing scores and unreadable files. A score named `Verse.gp` can link to `Verse.wav`, `Verse.flac`, `Verse.mp3` or `Verse.ogg`, in that order of preference. Audio stays at its original location. Use the mixer's sync controls to adjust timing.
+
+**Back up library** copies the scores and metadata from `%APPDATA%\StudioProTab\Library` to a new folder. Keep a separate copy of external audio. Named passages and trainer history live in the web view's local storage and are excluded. To restore a backup manually, close the app and copy the saved `.song` and `.json` pairs into the library folder. Keep a copy of any newer sessions before overwriting them.
+
+### Building the standalone app
 
 Build it (same prerequisites as the plugin):
 

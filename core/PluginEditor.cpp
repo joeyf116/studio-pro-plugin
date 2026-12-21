@@ -66,6 +66,10 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        uiReady = true;
                        sendSession();
                    })
+                   .withEventListener ("library", [this] (const juce::var& v)
+                   {
+                       if (processor.isRunningInApp()) handleLibrary (v);
+                   })
                    .withEventListener ("openFile", [this] (const juce::var&) { openFile(); })
                    .withEventListener ("viewSettings", [this] (const juce::var& v)
                    {
@@ -122,6 +126,7 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
 StudioProTabEditor::~StudioProTabEditor()
 {
     stopTimer();
+    library.save (processor);
 }
 
 void StudioProTabEditor::paint (juce::Graphics& g)
@@ -206,6 +211,12 @@ void StudioProTabEditor::sendSession()
     const auto s = processor.getSession();
 
     auto* obj = new juce::DynamicObject();
+    if (processor.isRunningInApp())
+    {
+        library.attach (processor, SongLibrary::key (s.scoreData));
+        obj->setProperty ("libraryId", library.current);
+        obj->setProperty ("resumePosition", processor.getPracticePlayer().getState().position);
+    }
     obj->setProperty ("name", s.scoreName);
     // Standard base64 (MemoryBlock::toBase64Encoding uses a JUCE-specific format).
     obj->setProperty ("data", s.scoreData.getSize() > 0 ? juce::Base64::toBase64 (s.scoreData.getData(), s.scoreData.getSize())
@@ -239,6 +250,104 @@ void StudioProTabEditor::sendSession()
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
 }
 
+void StudioProTabEditor::sendLibrary (const juce::String& message)
+{
+    auto* obj = new juce::DynamicObject();
+    obj->setProperty ("songs", juce::var (library.items()));
+    obj->setProperty ("message", message);
+    webView.emitEventIfBrowserIsVisible ("libraryResult", juce::var (obj));
+}
+
+void StudioProTabEditor::nextCandidate()
+{
+    candidateData.reset();
+    while (! candidates.isEmpty())
+    {
+        const auto& file = candidates.getLast();
+        if (file.loadFileAsData (candidateData) && ! candidateData.isEmpty()
+            && ! library.contains (SongLibrary::key (candidateData)))
+        {
+            auto* obj = new juce::DynamicObject();
+            obj->setProperty ("id", SongLibrary::key (candidateData));
+            obj->setProperty ("name", file.getFileName());
+            obj->setProperty ("data", juce::Base64::toBase64 (candidateData.getData(), candidateData.getSize()));
+            webView.emitEventIfBrowserIsVisible ("libraryCandidate", juce::var (obj));
+            return;
+        }
+        candidateData.reset();
+        candidates.removeLast();
+        ++skipped;
+    }
+    sendLibrary ("Imported " + juce::String (imported) + " songs. Skipped " + juce::String (skipped)
+                 + " existing or unreadable files.");
+}
+
+void StudioProTabEditor::handleLibrary (const juce::var& v)
+{
+    const auto cmd = v.getProperty ("cmd", "").toString();
+    const auto id = v.getProperty ("id", "").toString();
+    if (cmd == "validated")
+    {
+        if (candidates.isEmpty() || id != SongLibrary::key (candidateData)) return;
+        if ((bool) v.getProperty ("ok", false) && library.importScore (candidates.getLast(), candidateData, v))
+            ++imported;
+        else
+            ++skipped;
+        candidates.removeLast();
+        nextCandidate();
+        return;
+    }
+    if (cmd == "folder")
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Import scores and same-name audio from folder");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+            [safe = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
+            {
+                if (! safe || ! fc.getResult().isDirectory()) return;
+                safe->candidates = fc.getResult().findChildFiles (juce::File::findFiles, false,
+                    "*.gp;*.gpx;*.gp5;*.gp4;*.gp3;*.musicxml;*.mxl;*.xml");
+                safe->imported = safe->skipped = 0;
+                safe->nextCandidate();
+            });
+        return;
+    }
+    if (cmd == "loaded")
+    {
+        if (id == library.current && ! library.save (processor, v))
+            sendLibrary ("Could not save this song. Check your disk space.");
+        return;
+    }
+    if (cmd == "edit")
+    {
+        sendLibrary (library.edit (id, v) ? "" : "Could not save the library change.");
+        return;
+    }
+    if (! library.save (processor))
+    {
+        sendLibrary ("Could not save the current song. Check your disk space.");
+        return;
+    }
+    if (cmd == "open")
+    {
+        if (! library.restore (processor, id))
+            sendLibrary ("Could not read the saved score. Open the original file to recover it.");
+        return;
+    }
+    if (cmd == "backup")
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Choose a folder for your library backup");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+            [safe = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
+            {
+                if (safe != nullptr && fc.getResult().isDirectory())
+                    safe->sendLibrary (safe->library.backup (fc.getResult()) ? "Library backup saved."
+                        : "Backup incomplete. Check permissions and free space.");
+            });
+        return;
+    }
+    sendLibrary();
+}
+
 void StudioProTabEditor::openFile()
 {
     chooser = std::make_unique<juce::FileChooser> ("Open a Guitar Pro file",
@@ -262,7 +371,40 @@ void StudioProTabEditor::openFile()
         if (! file.loadFileAsData (data))
             return;
 
-        safeThis->processor.setScore (std::move (data), file.getFileName());
+        auto& engine = safeThis->processor;
+        if (engine.isRunningInApp())
+        {
+            auto& songs = safeThis->library;
+            if (! songs.save (engine))
+            {
+                safeThis->sendLibrary ("Could not save this song. Check your disk space before switching.");
+                return;
+            }
+            const auto id = SongLibrary::key (data);
+            if (songs.contains (id) && songs.restore (engine, id))
+                return; // The session generation change sends the restored session.
+
+            auto& player = engine.getPracticePlayer();
+            player.stop();
+            player.seek (0);
+            player.getSynth().clear();
+            if (songs.current.isNotEmpty())
+            {
+                juce::String error;
+                engine.setBackingTrack ({}, error);
+                const auto session = engine.getSession();
+                StudioProTabProcessor::ViewSettings settings;
+                settings.mode = "practice";
+                settings.zoom = session.zoom;
+                settings.staveProfile = session.staveProfile;
+                settings.inputGain = session.inputGain;
+                settings.masterGain = session.masterGain;
+                settings.inputMute = session.inputMute;
+                engine.setViewSettings (settings);
+            }
+            songs.current.clear();
+        }
+        engine.setScore (std::move (data), file.getFileName());
         safeThis->sendSession();
     });
 }
