@@ -168,6 +168,13 @@
               <label for="p-offset" title="Seconds into the backing track where bar 1 of the tab starts">Bar 1 starts at</label>
               <span class="unit"><input id="p-offset" type="number" step="0.01" value="0" /> s</span>
             </div>
+            <div class="when-backing score-only">
+              <div class="row">
+                <button id="sync-backing" class="small-btn" type="button" title="Match note attacks within 30 seconds of the current offset">Auto-sync</button>
+                <button id="undo-sync" class="link-btn" type="button" hidden>Undo</button>
+              </div>
+              <p id="backing-result" role="status" class="muted small"></p>
+            </div>
           </div>
         </section>
 

@@ -1,4 +1,5 @@
 #include "PracticePlayer.h"
+#include "BackingSync.h"
 
 namespace
 {
@@ -162,7 +163,7 @@ bool PracticePlayer::loadBackingTrack (const juce::File& file, juce::String& err
         return false;
     }
 
-    auto newTrack = std::make_unique<Track>();
+    auto newTrack = std::make_shared<Track>();
     newTrack->sampleRate = reader->sampleRate > 0 ? reader->sampleRate : 44100.0;
 
     const auto channels = (int) juce::jlimit (1u, 2u, reader->numChannels);
@@ -182,12 +183,28 @@ bool PracticePlayer::loadBackingTrack (const juce::File& file, juce::String& err
         needsSeek = true;
     }
 
-    return true;   // the old track (now in newTrack) is freed here, on the message thread
+    return true;   // an in-flight analysis can finish reading the previous track
+}
+
+std::future<std::optional<double>> PracticePlayer::analyseBacking (double centre)
+{
+    std::shared_ptr<const Track> snapshot;
+    {
+        const juce::SpinLock::ScopedLockType sl (trackLock);
+        snapshot = track;
+    }
+    return std::async (std::launch::async, [snapshot, centre, notes = synth.noteOnsets()] () -> std::optional<double>
+    {
+        if (! snapshot) return {};
+        const auto& buffer = snapshot->audio;
+        return BackingSync::estimate (buffer.getArrayOfReadPointers(), buffer.getNumChannels(),
+                                      buffer.getNumSamples(), snapshot->sampleRate, notes, centre);
+    });
 }
 
 void PracticePlayer::clearBackingTrack()
 {
-    std::unique_ptr<Track> old;
+    std::shared_ptr<Track> old;
 
     {
         const juce::SpinLock::ScopedLockType sl (trackLock);

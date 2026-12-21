@@ -61,6 +61,9 @@ const ui = {
   pBacking: el<HTMLButtonElement>('p-backing'),
   pBackingName: el<HTMLSpanElement>('p-backing-name'),
   pBackingClear: el<HTMLButtonElement>('p-backing-clear'),
+  syncBacking: el<HTMLButtonElement>('sync-backing'),
+  undoSync: el<HTMLButtonElement>('undo-sync'),
+  backingResult: el<HTMLElement>('backing-result'),
   pOffset: el<HTMLInputElement>('p-offset'),
   pVolume: el<HTMLInputElement>('p-volume'),
   viewport: el<HTMLElement>('viewport'),
@@ -324,9 +327,11 @@ const video = new VideoSync(
 
 bridge.onTransport((t) => {
   transport = { ...t, receivedAt: performance.now() };
+  if (t.analysisId !== undefined && t.analysisId === pendingSync) finishSync(t.suggestedOffset);
 });
 
 bridge.onSession((s: Session) => {
+  resetSync();
   view.startBar = s.startBar ?? 1;
   view.trackIndex = s.trackIndex ?? 0;
   view.zoom = s.zoom || 1;
@@ -1529,7 +1534,10 @@ function syncPracticeLoop() {
 
 ui.mode.addEventListener('change', () => {
   view.mode = ui.mode.value === 'practice' ? 'practice' : 'host';
-  if (view.mode === 'host') bridge.practice({ cmd: 'stop' });
+  if (view.mode === 'host') {
+    resetSync();
+    bridge.practice({ cmd: 'stop' });
+  }
   syncControls();
   saveView();
 });
@@ -1541,11 +1549,60 @@ ui.pSpeed.addEventListener('input', () => {
   bridge.practice({ cmd: 'speed', speed: view.speed });
 });
 ui.pSpeed.addEventListener('change', () => saveView());
+let syncId = 0;
+let pendingSync: number | undefined;
+let syncTimeout = 0;
+let previousOffset = 0;
+
+function resetSync(message = '') {
+  pendingSync = undefined;
+  window.clearTimeout(syncTimeout);
+  ui.syncBacking.disabled = false;
+  ui.syncBacking.textContent = 'Auto-sync';
+  ui.undoSync.hidden = true;
+  ui.backingResult.textContent = message;
+}
+
+function applyOffset(seconds: number) {
+  view.audioOffset = seconds;
+  ui.pOffset.value = String(seconds);
+  saveView();
+  syncPracticeLoop();
+}
+
+function finishSync(offset?: number) {
+  if (offset === undefined || !Number.isFinite(offset)) {
+    resetSync('No clear match. Set bar 1 manually or move it closer and retry.');
+    return;
+  }
+  if (Math.abs(offset - view.audioOffset) < 0.005) {
+    resetSync('Already aligned.');
+    return;
+  }
+  previousOffset = view.audioOffset;
+  resetSync(`Bar 1 aligned at ${offset.toFixed(2)} s. Play to check.`);
+  applyOffset(offset);
+  ui.undoSync.hidden = false;
+}
+
+ui.syncBacking.addEventListener('click', () => {
+  if (!tickLookup || !bridge.inPlugin) return resetSync('Load a score and recording in Practice first.');
+  pendingSync = ++syncId;
+  ui.undoSync.hidden = true;
+  ui.syncBacking.disabled = true;
+  ui.syncBacking.textContent = 'Matching…';
+  ui.backingResult.textContent = '';
+  syncTimeout = window.setTimeout(() => resetSync('Matching timed out. Try again.'), 15000);
+  bridge.practice({ cmd: 'syncBacking', id: pendingSync, centre: view.audioOffset });
+});
+ui.undoSync.addEventListener('click', () => {
+  applyOffset(previousOffset);
+  resetSync('Previous offset restored.');
+});
+ui.pOffset.addEventListener('input', () => resetSync());
 ui.pOffset.addEventListener('change', () => {
   const v = Number(ui.pOffset.value);
-  view.audioOffset = Number.isFinite(v) ? v : 0;
-  ui.pOffset.value = String(view.audioOffset);
-  saveView();
+  applyOffset(Number.isFinite(v) ? v : 0);
 });
 ui.pBacking.addEventListener('click', () => bridge.openBackingTrack());
 ui.pBackingClear.addEventListener('click', () => bridge.clearBackingTrack());

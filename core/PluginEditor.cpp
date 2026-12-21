@@ -1,3 +1,4 @@
+#include <utility>
 #include "PluginEditor.h"
 #include "BinaryData.h"
 
@@ -169,11 +170,36 @@ void StudioProTabEditor::timerCallback()
     obj->setProperty ("iLvl", levels.input);
     obj->setProperty ("oLvl", levels.output);
 
+    if (backingAnalysis.valid() && webView.isShowing()
+        && backingAnalysis.wait_for (std::chrono::seconds (0)) == std::future_status::ready)
+    {
+        obj->setProperty ("analysisId", analysisId);
+        try
+        {
+            if (const auto result = backingAnalysis.get())
+                obj->setProperty ("suggestedOffset", *result);
+        }
+        catch (const std::exception&) {} // report unavailable without changing the current offset
+    }
+    if (! backingAnalysis.valid() && queuedAnalysisId != 0)
+    {
+        analysisId = std::exchange (queuedAnalysisId, 0);
+        try
+        {
+            backingAnalysis = processor.getPracticePlayer().analyseBacking (queuedCentre);
+        }
+        catch (const std::exception&)
+        {
+            obj->setProperty ("analysisId", analysisId);
+            obj->removeProperty ("suggestedOffset");
+        }
+    }
     webView.emitEventIfBrowserIsVisible ("transport", juce::var (obj));
 }
 
 void StudioProTabEditor::sendSession()
 {
+    queuedAnalysisId = 0;
     const auto s = processor.getSession();
 
     auto* obj = new juce::DynamicObject();
@@ -263,6 +289,12 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
 
         player.getSynth().setChannelGains (gains);
     }
+    else if (cmd == "syncBacking")
+    {
+        // Coalesce retries without blocking the message thread on a previous job.
+        queuedAnalysisId = (int) v.getProperty ("id", 0);
+        queuedCentre = (double) v.getProperty ("centre", 0.0);
+    }
     else if (cmd == "synthLoad")
     {
         juce::MemoryOutputStream decoded;
@@ -271,7 +303,10 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
         {
             juce::String error;
             if (! player.getSynth().loadMidi (decoded.getData(), decoded.getDataSize(), error))
+            {
+                player.getSynth().clear();
                 DBG (error);
+            }
         }
         else
         {

@@ -50,6 +50,7 @@ can practice songs without leaving the DAW.
   - **The tab plays by itself.** The Guitar Pro file's own notes are played by a built-in General MIDI synth ([TinySoundFont](https://github.com/schellingb/TinySoundFont) with alphaTab's Sonivox sound bank), in time with the cursor, at any speed and around loops. The **Tab** fader in **Sound** sets its level, and each track in the track list has **M** (mute), **S** (solo) and a volume (the arrow), so you can mute the part you're playing.
   - **Backing track (optional)**: **Add…** loads a recording (mp3/wav/flac/ogg) to play along with as well, for example a full mix or a stem. It plays through the plugin's output on the track it's inserted on, mixed with whatever is already on that track.
   - **Bar 1 at … s** sets where bar 1 of the tab falls in the backing track. Song time is mapped to the tab through the Guitar Pro file's tempo map.
+  - **Auto-sync** compares the score's note attacks to the recording locally and sets the bar 1 offset if the timing match is clear. Choose **Undo** to restore the previous value. It checks the first three minutes of the score within 30 seconds either side of the current offset. For a long intro, enter a rough offset first. Very short, repetitive or differently timed recordings may require manual alignment. This adjusts the starting point only and does not correct tempo drift or sync YouTube videos.
   - The practice loop repeats while it's switched on.
   - The backing track's path, speed, offset and volume are saved with the song (the audio file itself is not embedded).
 

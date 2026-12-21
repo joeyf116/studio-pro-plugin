@@ -18,6 +18,8 @@ export interface Transport {
   pSpeed?: number;
   pPlaying?: boolean;
   pDuration?: number;
+  analysisId?: number;
+  suggestedOffset?: number;
   /** Peak levels since the last update (linear, 1 = 0 dBFS): guitar/input after its fader, and the final output. */
   iLvl?: number;
   oLvl?: number;
@@ -32,6 +34,7 @@ export type PracticeCommand =
   | { cmd: 'loop'; enabled: boolean; start: number; end: number }
   | { cmd: 'mix'; input: number; master: number }
   /** Built-in synth: the tab's MIDI (base64 standard MIDI file, '' = none), its level, per-channel gains. */
+  | { cmd: 'syncBacking'; id: number; centre: number }
   | { cmd: 'synthLoad'; data: string }
   | { cmd: 'synthVolume'; volume: number }
   | { cmd: 'synthChannels'; gains: number[] };

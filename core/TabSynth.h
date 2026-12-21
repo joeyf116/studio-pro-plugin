@@ -31,6 +31,7 @@ public:
     /** Standard MIDI file bytes (alphaTab's MidiFileGenerator output). */
     bool loadMidi (const void* data, size_t size, juce::String& error);
     void clear();
+    std::vector<double> noteOnsets() const;
     bool hasSong() const { return songLength.load() > 0.0; }
     double getLength() const { return songLength.load(); }
 

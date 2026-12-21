@@ -38,6 +38,9 @@ private:
     int lastSessionGeneration = 0;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::ScopedMessageBox exportConfirmation;
+    std::future<std::optional<double>> backingAnalysis;
+    int analysisId = 0, queuedAnalysisId = 0;
+    double queuedCentre = 0.0;
 
     juce::WebBrowserComponent webView;
 

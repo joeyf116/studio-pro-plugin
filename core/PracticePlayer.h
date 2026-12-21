@@ -3,6 +3,8 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <signalsmith-stretch/signalsmith-stretch.h>
 #include "TabSynth.h"
+#include <future>
+#include <optional>
 
 //==============================================================================
 /** A small practice transport that runs inside the plugin, independent of the
@@ -31,6 +33,7 @@ public:
     // Message thread
     bool loadBackingTrack (const juce::File& file, juce::String& error);
     void clearBackingTrack();
+    std::future<std::optional<double>> analyseBacking (double centre);
 
     void play();
     void stop();
@@ -73,7 +76,7 @@ private:
     std::atomic<double> scoreOffset { 0.0 };
 
     juce::SpinLock trackLock;                 // guards track + stretch configuration
-    std::unique_ptr<Track> track;
+    std::shared_ptr<Track> track;
     signalsmith::stretch::SignalsmithStretch<float> stretch;
 
     std::atomic<bool> playing { false }, loopEnabled { false };

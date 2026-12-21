@@ -97,6 +97,11 @@ jobs:
           sudo apt-get install -y ninja-build libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev
 
+      - name: Test backing track alignment
+        run: |
+          g++ -std=c++20 -O2 tests/BackingSyncTest.cpp -o "$RUNNER_TEMP/backing-sync-test"
+          "$RUNNER_TEMP/backing-sync-test"
+
       - name: Configure
         env:
           TAG: ${{ github.event.release.tag_name || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}
