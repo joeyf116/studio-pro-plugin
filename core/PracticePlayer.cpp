@@ -32,6 +32,19 @@ void PracticePlayer::prepare (double sampleRate, int maximumBlockSize)
 
     needsSeek = true;
     synth.prepare (hostSampleRate, maxBlockSize);
+    for (int accent = 0; accent < 2; ++accent)
+    {
+        auto& sound = pulses[accent];
+        sound.resize ((size_t) (0.035 * hostSampleRate));
+        for (size_t i = 0; i < sound.size(); ++i)
+        {
+            const auto t = (double) i / hostSampleRate;
+            const auto frequency = accent ? 1560.0 : 1040.0;
+            sound[i] = (float) (0.55 * std::sin (juce::MathConstants<double>::twoPi * frequency * t)
+                                      * std::exp (-180.0 * t));
+        }
+    }
+    pulseIndex = -1;
 }
 
 void PracticePlayer::configureStretch (const Track& t)
@@ -61,37 +74,164 @@ void PracticePlayer::fillInput (const Track& t, double startSample, int numSampl
     }
 }
 
+void PracticePlayer::setBeatGrid (std::vector<Beat> beats)
+{
+    const juce::SpinLock::ScopedLockType lock (beatLock);
+    beatGrid.swap (beats);
+}
+
+void PracticePlayer::setRhythm (bool enabled, float gain, int bars)
+{
+    clickEnabled = enabled;
+    clickGain = juce::jlimit (0.0f, 1.0f, gain);
+    countBars = juce::jlimit (0, 2, bars);
+}
+
+void PracticePlayer::mixClick (juce::AudioBuffer<float>& buffer, int start, int end)
+{
+    if (pulseIndex < 0 || end <= start) return;
+    const auto& sound = pulses[pulse];
+    const auto n = juce::jmin (end - start, (int) sound.size() - pulseIndex);
+    if (n > 0)
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            buffer.addFrom (ch, start, sound.data() + pulseIndex, n, clickGain.load());
+    pulseIndex += n;
+    if (pulseIndex >= (int) sound.size()) pulseIndex = -1;
+}
+
+void PracticePlayer::renderClicks (juce::AudioBuffer<float>& buffer, double scoreTime, double step)
+{
+    if (! clickEnabled.load())
+    {
+        pulseIndex = -1;
+        return;
+    }
+    const juce::SpinLock::ScopedTryLockType lock (beatLock);
+    if (! lock.isLocked()) return;
+    const auto length = buffer.getNumSamples();
+    const auto end = scoreTime + length * step;
+    auto it = std::lower_bound (beatGrid.begin(), beatGrid.end(), scoreTime,
+                                [] (const Beat& b, double t) { return b.time < t; });
+    int start = 0;
+    for (; it != beatGrid.end() && it->time < end; ++it)
+    {
+        const auto at = juce::jlimit (0, length - 1, (int) std::round ((it->time - scoreTime) / step));
+        mixClick (buffer, start, at);
+        pulse = it->meter > 0 ? 1 : 0;
+        pulseIndex = 0;
+        start = at;
+    }
+    mixClick (buffer, start, length);
+}
+
+// Return the number of leading samples occupied by count-in. Live input keeps flowing.
+int PracticePlayer::renderCountIn (juce::AudioBuffer<float>& buffer, double scoreTime, double step)
+{
+    if (requestCount.exchange (false) && countBars.load() > 0)
+    {
+        const juce::SpinLock::ScopedTryLockType lock (beatLock);
+        if (lock.isLocked() && ! beatGrid.empty())
+        {
+            auto it = std::upper_bound (beatGrid.begin(), beatGrid.end(), scoreTime,
+                                        [] (double t, const Beat& b) { return t < b.time; });
+            if (it != beatGrid.begin()) --it;
+            beatSeconds = it->duration;
+            countMeter = std::abs (it->meter);
+            countLeft = countBars.load() * countMeter;
+            untilBeat = 0;
+        }
+    }
+    if (countBars.load() == 0) countLeft = 0;
+    constexpr double epsilon = 1.0e-9;
+    int start = 0;
+    while (countLeft > 0 && start < buffer.getNumSamples())
+    {
+        if (untilBeat <= epsilon)
+        {
+            pulse = countLeft % countMeter == 0 ? 1 : 0;
+            pulseIndex = 0;
+            untilBeat += beatSeconds;
+        }
+        const auto samples = juce::jmin (buffer.getNumSamples() - start, (int) std::ceil ((untilBeat - epsilon) / step));
+        mixClick (buffer, start, start + samples);
+        untilBeat -= samples * step;
+        start += samples;
+        if (untilBeat <= epsilon) --countLeft;
+    }
+    countRemaining = countLeft;
+    return start;
+}
+
 void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
 {
-    const auto numSamples = buffer.getNumSamples();
-
-    if (const auto seekTo = pendingSeek.exchange (-1.0); seekTo >= 0.0)
+    const auto seekTo = pendingSeek.exchange (-1.0);
+    if (seekTo >= 0.0)
     {
         position = seekTo;
         needsSeek = true;
+        countLeft = 0;
+        restSamples = 0;
+        pulseIndex = -1;
     }
-
     if (! playing.load())
     {
+        restSamples = 0;
+        resting = false;
+        countLeft = countRemaining = 0;
+        pulseIndex = -1;
         const auto at = position.load() - scoreOffset.load();
-        synth.render (buffer, at, at);   // release tails only
+        synth.render (buffer, at, at);
         return;
     }
 
     const auto currentSpeed = juce::jlimit (minSpeed, maxSpeed, speed.load());
+    const auto step = currentSpeed / hostSampleRate;
+    const auto ls = loopStart.load(), le = loopEnd.load();
+    const bool looping = loopEnabled.load() && le - ls >= 0.01;
     auto pos = position.load();
-
-    if (loopEnabled.load())
+    if (looping && (pos >= le || pos < ls - 0.5))
     {
-        const auto ls = loopStart.load(), le = loopEnd.load();
+        pos = ls;
+        needsSeek = true;
+    }
+    if (! looping || loopRest.load() <= 0) restSamples = 0;
+    int start = renderCountIn (buffer, pos - scoreOffset.load(), step);
+    while (start < buffer.getNumSamples())
+    {
+        const int available = buffer.getNumSamples() - start;
+        if (restSamples > 0)
+        {
+            const int silent = juce::jmin (available, restSamples);
+            restSamples -= silent;
+            start += silent;
+            continue; // the incoming guitar passes through during the rest
+        }
+        int frames = available;
+        const bool reachesEnd = looping && pos + available * step >= le - 1.0e-9;
+        if (reachesEnd)
+            frames = juce::jlimit (1, available, (int) std::ceil ((le - pos - 1.0e-9) / step));
 
-        if (le > ls && (pos >= le || pos < ls - 0.5))
+        // Non-owning mono/stereo view, including blocks that straddle a loop or the count-in.
+        juce::AudioBuffer<float> section (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start, frames);
+        processSong (section, pos, currentSpeed);
+        start += frames;
+        pos += frames * step;
+        if (reachesEnd)
         {
             pos = ls;
             needsSeek = true;
+            pulseIndex = -1;
+            restSamples = (int) std::round (loopRest.load() * hostSampleRate);
+            ++loopCount;
         }
     }
+    resting = restSamples > 0;
+    position = pos;
+}
 
+void PracticePlayer::processSong (juce::AudioBuffer<float>& buffer, double pos, double currentSpeed)
+{
+    const auto numSamples = buffer.getNumSamples();
     const juce::SpinLock::ScopedTryLockType sl (trackLock);
 
     if (sl.isLocked() && track != nullptr)
@@ -135,7 +275,7 @@ void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
     const auto next = pos + numSamples * currentSpeed / hostSampleRate;
     const auto offset = scoreOffset.load();
     synth.render (buffer, pos - offset, next - offset);
-    position = next;
+    renderClicks (buffer, pos - offset, currentSpeed / hostSampleRate);
 
     // Without a backing track, stop a moment after the last note of the tab.
     if (synth.hasSong() && next - offset > synth.getLength() + 2.0
@@ -216,13 +356,16 @@ void PracticePlayer::clearBackingTrack()
 
 void PracticePlayer::play()
 {
-    pendingSeek = position.load();   // re-prime the stretcher at the current position
+    if (! playing.load()) pendingSeek = position.load();
+    requestCount = countBars.load() > 0;
     playing = true;
 }
 
 void PracticePlayer::stop()
 {
     playing = false;
+    requestCount = false;
+    countRemaining = 0;
     synth.allNotesOff();
 }
 
@@ -239,8 +382,9 @@ void PracticePlayer::setSpeed (double ratio)
     speed = juce::jlimit (minSpeed, maxSpeed, ratio);
 }
 
-void PracticePlayer::setLoop (bool enabled, double startSeconds, double endSeconds)
+void PracticePlayer::setLoop (bool enabled, double startSeconds, double endSeconds, double restSeconds)
 {
+    loopRest = juce::jlimit (0.0, 10.0, restSeconds);
     loopStart = juce::jmax (0.0, startSeconds);
     loopEnd = juce::jmax (0.0, endSeconds);
     loopEnabled = enabled && endSeconds > startSeconds;
@@ -258,6 +402,9 @@ PracticePlayer::State PracticePlayer::getState() const
     s.speed = speed.load();
     s.duration = duration.load();
     s.isPlaying = playing.load();
+    s.countRemaining = countRemaining.load();
+    s.loopCount = loopCount.load();
+    s.resting = resting.load();
     s.hasTrack = s.duration > 0.0;
     return s;
 }

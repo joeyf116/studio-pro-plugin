@@ -1,0 +1,267 @@
+import './trainer.css';
+import { advance, validPlan, type Plan, type Round } from './trainerProgress';
+
+type Bounds = { start: number; end: number };
+
+interface Controls {
+  bounds(): Bounds | null;
+  restoreBounds(bounds?: Bounds | null): void;
+  view: { mode: string; loopFromBar: number; loopToBar: number; loopEnabled: boolean; speed: number };
+  setLoop(from: number, to: number): void;
+  setSpeed(ratio: number): void;
+  play(): void;
+  stop(): void;
+  seek(): void;
+  sync(): void;
+  barCount(): number;
+}
+
+type Section = { bounds?: Bounds | null; name: string; from: number; to: number; speed: number };
+type Stats = { seconds: number; loops: number; best: number };
+const defaults: Plan = { start: 60, target: 100, step: 5, repeats: 3, expand: false };
+const range = (from: number, to: number) => from === to ? 'Bar ' + from : 'Bars ' + from + '–' + to;
+
+export class Trainer {
+  private controls: Controls;
+  private root = document.getElementById('trainer-slot')!;
+  private key = '';
+  private sections: Section[] = [];
+  private stats: Stats = { seconds: 0, loops: 0, best: 0 };
+  private round: Round | null = null;
+  private plan = defaults;
+  private from = 0;
+  private lastCount?: number;
+  private lastPlaying = 0;
+  private lastSaved = 0;
+  private selection = '';
+
+  constructor(controls: Controls) {
+    this.controls = controls;
+    this.root.innerHTML = `
+      <div class="training-range"></div>
+      <form id="training-form">
+        <fieldset>
+          <label>Start %<input type="number" name="start" min="25" max="150" step="5" required></label>
+          <label>Target %<input type="number" name="target" min="25" max="150" step="5" required></label>
+          <label>Increase %<input type="number" name="step" min="5" max="50" step="5" required></label>
+          <label>Repetitions<input type="number" name="repeats" min="1" max="20" required></label>
+          <label class="check"><input type="checkbox" name="expand"> Add a bar after target</label>
+        </fieldset>
+        <button class="primary" type="submit">Start training</button>
+        <div role="status"></div>
+      </form>
+      <div class="training-stats" aria-label="Practice totals for this song"></div>
+      <h2>Saved passages</h2>
+      <form id="passage-form">
+        <input name="passage" aria-label="Passage name" placeholder="Name this loop" maxlength="48" required>
+        <button type="submit">Save</button>
+      </form>
+      <div class="passages"></div>
+      <div class="training-warning" role="status"></div>`;
+    this.find('#training-form').addEventListener('submit', e => {
+      e.preventDefault();
+      if (this.round) {
+        this.end('Training ended.');
+        this.controls.stop();
+      } else this.start();
+    });
+    this.find('#passage-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = this.input('passage');
+      const name = input.value.trim();
+      const { loopFromBar: from, loopToBar: to, speed } = controls.view;
+      if (!name || !from) return;
+      this.sections.unshift({ name, from, to, speed, bounds: controls.bounds() });
+      input.value = '';
+      this.renderSections();
+      this.save();
+    });
+    this.writePlan();
+    this.renderStats();
+    this.refresh();
+    window.addEventListener('pagehide', () => this.save());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.save();
+    });
+  }
+
+  private find(selector: string) { return this.root.querySelector<HTMLElement>(selector)!; }
+  private input(name: string) { return this.root.querySelector<HTMLInputElement>('[name=' + name + ']')!; }
+  private status(text: string) { this.find('#training-form [role=status]').textContent = text; }
+
+  load(songKey: string) {
+    if (this.key) this.save();
+    this.key = songKey ? 'spt.trainer.' + songKey : '';
+    this.stats = { seconds: 0, loops: 0, best: 0 };
+    this.sections = [];
+    this.lastCount = undefined;
+    this.lastPlaying = 0;
+    this.find('.training-warning').textContent = '';
+    this.input('passage').value = '';
+    this.end('');
+    this.plan = defaults;
+    try {
+      const data = this.key && JSON.parse(localStorage.getItem(this.key) || 'null');
+      if (data?.plan && validPlan(data.plan)) this.plan = data.plan;
+      if (data?.stats && [data.stats.seconds, data.stats.loops, data.stats.best].every(n => Number.isFinite(n) && n >= 0))
+        this.stats = data.stats;
+      if (Array.isArray(data?.sections))
+        this.sections = data.sections.filter((s: Section) => s && typeof s.name === 'string'
+          && Number.isInteger(s.from) && Number.isInteger(s.to) && s.from > 0 && s.to >= s.from
+          && s.to <= this.controls.barCount() && Number.isFinite(s.speed) && s.speed >= 0.25 && s.speed <= 1.5);
+    } catch { /* Local preferences are optional. */ }
+    this.writePlan();
+    this.renderSections();
+    this.renderStats();
+    this.refresh();
+  }
+
+  private save() {
+    if (!this.key) return;
+    this.lastSaved = performance.now();
+    try {
+      localStorage.setItem(this.key, JSON.stringify({ plan: this.plan, sections: this.sections, stats: this.stats }));
+    } catch { this.find('.training-warning').textContent = 'Changes will only last for this session.'; }
+  }
+
+  private writePlan() {
+    for (const key of ['start', 'target', 'step', 'repeats'] as const) this.input(key).value = String(this.plan[key]);
+    this.input('expand').checked = this.plan.expand;
+  }
+
+  private renderSections() {
+    this.find('.passages').replaceChildren(...this.sections.map(s => {
+      const row = document.createElement('div');
+      const recall = document.createElement('button');
+      const detail = document.createElement('small');
+      detail.textContent = (s.bounds ? 'A–B · ' : '') + range(s.from, s.to) + ' · ' + Math.round(s.speed * 100) + '%';
+      recall.textContent = s.name;
+      recall.append(detail);
+      recall.onclick = () => {
+        this.end('');
+        this.controls.setLoop(s.from, s.to);
+        this.controls.restoreBounds(s.bounds);
+        this.controls.setSpeed(s.speed);
+        this.controls.sync();
+        this.controls.seek();
+        this.refresh();
+      };
+      const remove = document.createElement('button');
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'Remove ' + s.name);
+      remove.title = 'Remove saved passage';
+      remove.onclick = () => {
+        if (remove.textContent === '×') {
+          remove.textContent = 'Delete?';
+          remove.onblur = () => { remove.textContent = '×'; };
+          return;
+        }
+        this.sections = this.sections.filter(section => section !== s);
+        this.renderSections();
+        this.save();
+      };
+      row.append(recall, remove);
+      return row;
+    }));
+  }
+
+  private renderStats() {
+    const { seconds, loops, best } = this.stats;
+    const clock = Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+    this.find('.training-stats').textContent = clock + ' played · ' + loops + (loops === 1 ? ' loop' : ' loops')
+      + (best ? ' · Best ' + best + '%' : '');
+  }
+
+  private refresh() {
+    const { loopFromBar: from, loopToBar: to, loopEnabled } = this.controls.view;
+    this.selection = [from, to, loopEnabled].join('/');
+    this.find('.training-range').textContent = from ? range(from, to) : 'Drag across bars to select a loop.';
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('form button')) button.disabled = !from;
+  }
+
+  private start() {
+    const plan = {
+      start: this.input('start').valueAsNumber, target: this.input('target').valueAsNumber,
+      step: this.input('step').valueAsNumber, repeats: this.input('repeats').valueAsNumber,
+      expand: this.input('expand').checked,
+    };
+    if (!validPlan(plan)) return this.status('Choose a target at or above the start speed.');
+    const c = this.controls;
+    const { loopFromBar: from, loopToBar: end } = c.view;
+    if (!from || end > c.barCount()) return;
+    this.plan = plan;
+    this.save();
+    const bounds = c.bounds();
+    c.setLoop(from, end);
+    c.restoreBounds(bounds);
+    c.setSpeed(plan.start / 100);
+    c.sync();
+    c.seek();
+    this.from = from;
+    this.round = { speed: plan.start, done: 0, end };
+    this.root.querySelector('fieldset')!.disabled = true;
+    this.find('#training-form button').textContent = 'End training';
+    this.progress();
+    c.play();
+  }
+
+  private progress() {
+    if (!this.round) return;
+    this.status(this.round.speed + '% · Repeat ' + (this.round.done + 1) + ' of ' + this.plan.repeats);
+  }
+
+  private end(message: string) {
+    this.round = null;
+    this.root.querySelector('fieldset')!.disabled = false;
+    this.find('#training-form button').textContent = 'Start training';
+    this.status(message);
+  }
+
+  resetPass() {
+    if (this.round) this.end('Training ended after repositioning.');
+  }
+
+  tick(t: { pPlaying?: boolean; pCount?: number; pLoopCount?: number; pResting?: boolean }) {
+    if (!this.key) return;
+    const c = this.controls;
+    const v = c.view;
+    const count = t.pLoopCount ?? 0;
+    const wraps = Math.max(0, count - (this.lastCount ?? count));
+    this.lastCount = count;
+    if (this.selection !== [v.loopFromBar, v.loopToBar, v.loopEnabled].join('/')) this.refresh();
+    if (this.round && (v.mode !== 'practice' || !v.loopEnabled || v.loopFromBar !== this.from
+        || v.loopToBar !== this.round.end || Math.round(v.speed * 100) !== this.round.speed))
+      this.end('Training ended after a manual change.');
+
+    const now = performance.now();
+    if (!t.pPlaying || v.mode !== 'practice' || (t.pCount ?? 0) > 0) {
+      if (this.lastPlaying) this.save();
+      this.lastPlaying = 0;
+      return;
+    }
+    const before = Math.floor(this.stats.seconds);
+    if (this.lastPlaying && !t.pResting) this.stats.seconds += Math.min(now - this.lastPlaying, 500) / 1000;
+    this.lastPlaying = t.pResting ? 0 : now;
+    if (wraps) {
+      this.stats.loops += wraps;
+      if (this.round) {
+        this.stats.best = Math.max(this.stats.best, this.round.speed);
+        const next = advance(this.plan, this.round, wraps, c.barCount());
+        if (next) {
+          if (next.end !== this.round.end) {
+            c.setLoop(this.from, next.end);
+            c.sync();
+          }
+          if (next.speed !== this.round.speed) c.setSpeed(next.speed / 100);
+          this.round = next;
+          this.progress();
+        } else {
+          this.end('Target completed at ' + this.plan.target + '%.');
+          c.stop();
+        }
+      }
+    }
+    if (wraps || Math.floor(this.stats.seconds) !== before) this.renderStats();
+    if (now - this.lastSaved >= 5000) this.save();
+  }
+}

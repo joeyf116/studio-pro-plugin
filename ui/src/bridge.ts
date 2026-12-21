@@ -18,6 +18,9 @@ export interface Transport {
   pSpeed?: number;
   pPlaying?: boolean;
   pDuration?: number;
+  pCount?: number;
+  pLoopCount?: number;
+  pResting?: boolean;
   analysisId?: number;
   suggestedOffset?: number;
   /** Peak levels since the last update (linear, 1 = 0 dBFS): guitar/input after its fader, and the final output. */
@@ -26,12 +29,14 @@ export interface Transport {
 }
 
 export type PracticeCommand =
+  | { cmd: 'beatGrid'; beats: number[] }
+  | { cmd: 'rhythm'; enabled: boolean; gain: number; bars: number }
   | { cmd: 'play' }
   | { cmd: 'stop' }
   | { cmd: 'seek'; seconds: number }
   | { cmd: 'speed'; speed: number }
   | { cmd: 'volume'; volume: number }
-  | { cmd: 'loop'; enabled: boolean; start: number; end: number }
+  | { cmd: 'loop'; enabled: boolean; start: number; end: number; rest?: number }
   | { cmd: 'mix'; input: number; master: number }
   /** Built-in synth: the tab's MIDI (base64 standard MIDI file, '' = none), its level, per-channel gains. */
   | { cmd: 'syncBacking'; id: number; centre: number }
@@ -126,17 +131,17 @@ function devBridge(): Bridge {
   const settings = { startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0 };
 
   const t: Transport = { ppq: 0, bpm: 120, num: 4, den: 4, playing: false, valid: true, looping: false, loopStart: 12, loopEnd: 24 };
-  const p = { pos: 0, speed: 1, playing: false, loop: { enabled: false, start: 0, end: 0 } };
+  const p = { resumeAt: 0, rest: 0, wraps: 0, pos: 0, speed: 1, playing: false, loop: { enabled: false, start: 0, end: 0 } };
   let last = performance.now();
   setInterval(() => {
     const now = performance.now();
-    if (p.playing) {
+    if (p.playing && now >= p.resumeAt) {
       p.pos += ((now - last) / 1000) * p.speed;
-      if (p.loop.enabled && p.pos >= p.loop.end) p.pos = p.loop.start;
+      if (p.loop.enabled && p.pos >= p.loop.end) { p.pos = p.loop.start; p.wraps++; p.resumeAt = now + p.rest * 1000; }
     }
     const live = p.playing || t.playing;
     Object.assign(t, {
-      pPos: p.pos, pSpeed: p.speed, pPlaying: p.playing, pDuration: 0,
+      pResting: now < p.resumeAt, pLoopCount: p.wraps, pPos: p.pos, pSpeed: p.speed, pPlaying: p.playing, pDuration: 0,
       iLvl: live ? 0.25 + 0.25 * Math.random() : 0.02 * Math.random(),
       oLvl: live ? 0.45 + 0.3 * Math.random() : 0.03 * Math.random(),
     });
@@ -181,9 +186,13 @@ function devBridge(): Bridge {
         if (p.loop.enabled && (p.pos < p.loop.start - 0.5 || p.pos >= p.loop.end)) p.pos = p.loop.start;
         p.playing = true;
       } else if (c.cmd === 'stop') p.playing = false;
-      else if (c.cmd === 'seek') p.pos = Math.max(0, c.seconds);
+      else if (c.cmd === 'seek') { p.resumeAt = 0; p.pos = Math.max(0, c.seconds); }
       else if (c.cmd === 'speed') p.speed = c.speed;
-      else if (c.cmd === 'loop') p.loop = { enabled: c.enabled, start: c.start, end: c.end };
+      else if (c.cmd === 'loop') {
+        p.loop = { enabled: c.enabled, start: c.start, end: c.end };
+        p.rest = c.rest ?? 0;
+        if (!c.enabled || !p.rest) p.resumeAt = 0;
+      }
       (window as any).__lastPractice = { ...(window as any).__lastPractice, [c.cmd]: c };
     },
     openBackingTrack: () => undefined,

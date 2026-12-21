@@ -1,3 +1,5 @@
+import { Trainer } from './trainer';
+import { Rhythm } from './rhythm';
 import { Fretboard, pitch } from './fretboard';
 import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
@@ -181,6 +183,8 @@ api.scoreLoaded.on((s) => {
     view.trackIndex = 0;
     api.renderTracks([s.tracks[0]]);
   }
+  guarded('metronome', () => rhythm.setScore(tickLookup, msAtTick));
+  guarded('trainer', () => trainer.load(songKey));
   guarded('track list', buildTrackList);
   guarded('timeline', buildStrip);
   guarded('tab sound', () => loadSynth(midi));
@@ -287,6 +291,21 @@ function showError(text: string) {
 // ---------------------------------------------------------------------------
 const fretboard = new Fretboard();
 const bridge = createBridge();
+const rhythm = new Rhythm(bridge);
+let songKey = '';
+const trainer = new Trainer({
+  view, setLoop, setSpeed, play: practicePlay, stop: practiceStop, seek: goToStart,
+  bounds: () => preciseLoop,
+  restoreBounds: (bounds) => {
+    if (bounds && Number.isFinite(bounds.start) && Number.isFinite(bounds.end)
+        && bounds.start >= 0 && bounds.end > bounds.start
+        && bounds.end <= (tickLookup?.masterBars.at(-1)?.end ?? 0)) {
+      preciseLoop = bounds;
+      showBounds();
+    }
+  },
+  sync: syncPracticeLoop, barCount: () => score?.masterBars.length ?? 0,
+});
 
 // YouTube video in a floating panel, following the tab's clock.
 const video = new VideoSync(
@@ -331,10 +350,15 @@ const video = new VideoSync(
 
 bridge.onTransport((t) => {
   transport = { ...t, receivedAt: performance.now() };
+  trainer.tick(t);
+  rhythm.update(t.pCount ?? 0);
   if (t.analysisId !== undefined && t.analysisId === pendingSync) finishSync(t.suggestedOffset);
 });
 
 bridge.onSession((s: Session) => {
+  resetBounds();
+  songKey = s.name;
+  playStartPos = 0;
   enableJump(false);
   resetSync();
   view.startBar = s.startBar ?? 1;
@@ -405,6 +429,8 @@ bridge.onSession((s: Session) => {
 });
 
 function clearScore() {
+  trainer.load('');
+  rhythm.setScore(null, msAtTick);
   score = null;
   tickLookup = null;
   tempoMap = [];
@@ -1002,7 +1028,57 @@ ui.exportMidi.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // Practice loop (picked in the tab) and Studio Pro's loop range
 // ---------------------------------------------------------------------------
+const rest = el<HTMLSelectElement>('loop-rest');
+const lead = el<HTMLSelectElement>('lead-bars');
+const markB = el<HTMLButtonElement>('mark-b');
+const rangeStatus = el<HTMLElement>('ab-status');
+let pendingA: number | null = null;
+let preciseLoop: { start: number; end: number } | null = null;
+
+function showBounds() {
+  const seconds = (tick: number) => (msAtTick(tick) / 1000).toFixed(2) + ' s';
+  markB.disabled = pendingA === null;
+  rangeStatus.textContent = preciseLoop ? `A ${seconds(preciseLoop.start)} → B ${seconds(preciseLoop.end)}`
+    : pendingA !== null ? `A at ${seconds(pendingA)}. Move to the end and set B.`
+    : 'Set A and B at the playhead for a partial bar.';
+}
+
+function resetBounds() {
+  pendingA = preciseLoop = null;
+  showBounds();
+}
+
+el('mark-a').onclick = () => {
+  if (!tickLookup) return;
+  setLoop(0, 0);
+  pendingA = Math.max(0, currentTick());
+  showBounds();
+};
+markB.onclick = () => {
+  if (!tickLookup?.masterBars.length || pendingA === null) return;
+  const bars = tickLookup.masterBars;
+  const start = pendingA;
+  const end = Math.min(currentTick(), bars.at(-1)!.end);
+  if (msAtTick(end) - msAtTick(start) < 100) {
+    rangeStatus.textContent = 'Set B at least 0.1 seconds after A.';
+    return;
+  }
+  const from = bars[playbackBarAt(start)].masterBar.index + 1;
+  const to = bars[playbackBarAt(end - 0.001)].masterBar.index + 1;
+  if (to < from) {
+    rangeStatus.textContent = 'Choose points within the same repeat.';
+    return;
+  }
+  setLoop(from, to);
+  preciseLoop = { start, end };
+  showBounds();
+  syncPracticeLoop();
+  goToStart();
+};
+el('clear-ab').onclick = () => setLoop(0, 0);
+
 function setLoop(from: number, to: number) {
+  resetBounds();
   view.loopFromBar = from;
   view.loopToBar = to;
   if (from) view.loopEnabled = true;
@@ -1125,12 +1201,18 @@ function hostPosition(tick: number): string {
 function practiceLoopTicks(): { start: number; end: number } | null {
   if (!tickLookup || !view.loopFromBar) return null;
   const bars = tickLookup.masterBars;
+  const extra = view.mode === 'practice' ? Number(lead.value) : 0;
+  if (preciseLoop) {
+    const first = playbackBarAt(preciseLoop.start);
+    if (first < 0) return null;
+    return extra ? { start: bars[Math.max(0, first - extra)].start, end: preciseLoop.end } : preciseLoop;
+  }
   const i = bars.findIndex((m) => m.masterBar.index === view.loopFromBar - 1);
   if (i < 0) return null;
   let j = i;
   while (j < bars.length && bars[j].masterBar.index !== view.loopToBar - 1) j++;
   if (j >= bars.length) j = i;
-  return { start: bars[i].start, end: bars[j].end };
+  return { start: bars[Math.max(0, i - extra)].start, end: bars[j].end };
 }
 
 /** Studio Pro's loop range as score ticks, or null when it isn't looping. */
@@ -1165,7 +1247,7 @@ function updateLoopInfo() {
   ui.loopInfo.title = '';
 
   if (practice) {
-    const label = view.loopFromBar === view.loopToBar ? `Bar ${view.loopFromBar}` : `Bars ${view.loopFromBar}\u2013${view.loopToBar}`;
+    const label = preciseLoop ? 'A–B' : view.loopFromBar === view.loopToBar ? `Bar ${view.loopFromBar}` : `Bars ${view.loopFromBar}\u2013${view.loopToBar}`;
     const matches = host && Math.abs(host.start - practice.start) < 2 && Math.abs(host.end - practice.end) < 2;
     if (!view.loopEnabled) {
       ui.loopInfo.textContent = `${label} (off)`;
@@ -1272,7 +1354,7 @@ function practiceSecondsAt(tick: number) {
 
 function currentPracticePos(): number {
   const pos = transport.pPos ?? 0;
-  if (!transport.pPlaying) return pos;
+  if (!transport.pPlaying || transport.pCount || transport.pResting) return pos;
   const elapsed = Math.min(performance.now() - transport.receivedAt, MAX_EXTRAPOLATION_MS);
   return pos + (elapsed / 1000) * (transport.pSpeed ?? 1);
 }
@@ -1294,6 +1376,7 @@ function practicePlay() {
 
 /** Stop and go back to where Play was pressed. */
 function practiceStop() {
+  trainer.resetPass();
   bridge.practice({ cmd: 'stop' });
   setPracticePos(playStartPos);
 }
@@ -1324,6 +1407,7 @@ function seekToTick(tick: number) {
     return;
   }
   const seconds = Math.max(0, practiceSecondsAt(tick));
+  trainer.resetPass();
   resumeFollowing();
   setPracticePos(seconds);
   if (!transport.pPlaying) playStartPos = seconds;
@@ -1541,8 +1625,8 @@ function notice(text: string) {
 /** Keep the player's loop in step with the loop picked in the tab. */
 function syncPracticeLoop() {
   const loop = view.mode === 'practice' && loopActive() ? practiceLoopTicks() : null;
-  const msg = loop
-    ? { cmd: 'loop' as const, enabled: true, start: practiceSecondsAt(loop.start), end: practiceSecondsAt(loop.end) }
+  const msg = loop && practiceSecondsAt(loop.end) > 0
+    ? { cmd: 'loop' as const, enabled: true, rest: Number(rest.value), start: Math.max(0, practiceSecondsAt(loop.start)), end: practiceSecondsAt(loop.end) }
     : { cmd: 'loop' as const, enabled: false, start: 0, end: 0 };
   const key = JSON.stringify(msg);
   if (key === practiceLoopKey) return;
@@ -1650,6 +1734,7 @@ function setStatus(text: string) {
   if (renderNote) text = text ? `${renderNote} · ${text}` : renderNote;
   if (errorText) text = text ? `${errorText} · ${text}` : errorText;
   if (noticeText) text = noticeText;
+  if (transport.pResting) text = 'Rest between loops';
   if (text !== lastStatus) {
     ui.status.textContent = text;
     lastStatus = text;

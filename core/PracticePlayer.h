@@ -35,11 +35,18 @@ public:
     void clearBackingTrack();
     std::future<std::optional<double>> analyseBacking (double centre);
 
+    struct Beat
+    {
+        double time, duration; // seconds in the unscaled score
+        int meter;             // beats in this bar, positive on downbeats, negative otherwise
+    };
+    void setBeatGrid (std::vector<Beat>);
+    void setRhythm (bool enabled, float gain, int bars);
     void play();
     void stop();
     void seek (double seconds);
     void setSpeed (double ratio);                 // 0.25 .. 1.5, 1 = original
-    void setLoop (bool enabled, double startSeconds, double endSeconds);
+    void setLoop (bool enabled, double startSeconds, double endSeconds, double restSeconds = 0.0);
     void setVolume (float gain);
     /** Seconds into the backing track where bar 1 of the tab starts (also used
         to place the tab synth on the same timeline). */
@@ -55,6 +62,9 @@ public:
         double duration = 0.0;   // 0 when there is no backing track
         bool isPlaying = false;
         bool hasTrack = false;
+        int countRemaining = 0;
+        int loopCount = 0;
+        bool resting = false;
     };
 
     State getState() const;
@@ -68,6 +78,10 @@ private:
         double sampleRate = 44100.0;
     };
 
+    void processSong (juce::AudioBuffer<float>&, double pos, double currentSpeed);
+    void mixClick (juce::AudioBuffer<float>&, int start, int end);
+    void renderClicks (juce::AudioBuffer<float>&, double scoreTime, double step);
+    int renderCountIn (juce::AudioBuffer<float>&, double scoreTime, double step);
     void configureStretch (const Track&);
     void fillInput (const Track&, double startSample, int numSamples);
 
@@ -82,9 +96,22 @@ private:
     std::atomic<bool> playing { false }, loopEnabled { false };
     std::atomic<double> speed { 1.0 }, position { 0.0 }, pendingSeek { -1.0 };
     std::atomic<double> loopStart { 0.0 }, loopEnd { 0.0 }, duration { 0.0 };
+    std::atomic<double> loopRest { 0.0 };
+    std::atomic<bool> resting { false };
+    int restSamples = 0;
     std::atomic<float> volume { 1.0f };
 
+    juce::SpinLock beatLock;
+    std::vector<Beat> beatGrid;
+    std::atomic<bool> clickEnabled { false }, requestCount { false };
+    std::atomic<float> clickGain { 0.5f };
+    std::atomic<int> countBars { 0 }, countRemaining { 0 }, loopCount { 0 };
+
     // Audio-thread state
+    std::vector<float> pulses[2];
+    int pulse = 0, pulseIndex = -1;
+    int countMeter = 0, countLeft = 0;
+    double beatSeconds = 0, untilBeat = 0;
     double hostSampleRate = 44100.0;
     int maxBlockSize = 512;
     double readPosition = 0.0;   // next source sample to feed the stretcher

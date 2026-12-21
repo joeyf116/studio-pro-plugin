@@ -160,6 +160,9 @@ void StudioProTabEditor::timerCallback()
     obj->setProperty ("loopEnd", t.loopEndPpq);
 
     const auto p = processor.getPracticePlayer().getState();
+    obj->setProperty ("pCount", p.countRemaining);
+    obj->setProperty ("pLoopCount", p.loopCount);
+    obj->setProperty ("pResting", p.resting);
     obj->setProperty ("pPos", p.position);
     obj->setProperty ("pSpeed", p.speed);
     obj->setProperty ("pPlaying", p.isPlaying);
@@ -289,6 +292,31 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
 
         player.getSynth().setChannelGains (gains);
     }
+    else if (cmd == "rhythm")
+        player.setRhythm ((bool) v.getProperty ("enabled", false),
+                          (float) (double) v.getProperty ("gain", 0.5),
+                          (int) v.getProperty ("bars", 0));
+    else if (cmd == "beatGrid")
+    {
+        const auto grid = v.getProperty ("beats", {});
+        std::vector<PracticePlayer::Beat> beats;
+        if (const auto* values = grid.getArray())
+        {
+            beats.reserve ((size_t) values->size() / 3);
+            for (int i = 0; i + 2 < values->size(); i += 3)
+            {
+                const double time = (double) (*values)[i];
+                const double duration = (double) (*values)[i + 1];
+                const int meter = (int) (*values)[i + 2];
+                if (! std::isfinite (time) || ! (duration > 0 && duration < 60)
+                    || meter < -64 || meter > 64 || meter == 0
+                    || (! beats.empty() && time <= beats.back().time))
+                    continue;
+                beats.push_back ({ time, duration, meter });
+            }
+        }
+        player.setBeatGrid (std::move (beats));
+    }
     else if (cmd == "syncBacking")
     {
         // Coalesce retries without blocking the message thread on a previous job.
@@ -315,7 +343,8 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
     }
     else if (cmd == "loop")   player.setLoop ((bool) v.getProperty ("enabled", false),
                                               (double) v.getProperty ("start", 0.0),
-                                              (double) v.getProperty ("end", 0.0));
+                                              (double) v.getProperty ("end", 0.0),
+                                              (double) v.getProperty ("rest", 0.0));
 }
 
 void StudioProTabEditor::openBackingTrack()

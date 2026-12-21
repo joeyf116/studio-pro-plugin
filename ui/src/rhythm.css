@@ -1,0 +1,9 @@
+#rhythm-slot { display: grid; gap: 8px; }
+#rhythm-slot #click-level { width: 100%; margin: 0; }
+#click-level-text { color: var(--muted); font-variant-numeric: tabular-nums; }
+#count-in { max-width: 95px; }
+#metronome { padding-inline: 10px; }
+#metronome[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#metronome[aria-pressed=true]::before { content: '✓'; }
+#p-play:has(#count-badge:not([hidden])) #p-play-label { display: none; }
+#count-badge { font-variant-numeric: tabular-nums; font-weight: 700; }

@@ -1,0 +1,19 @@
+#trainer-slot, #training-form { display: grid; gap: 8px; }
+#trainer-slot { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+#trainer-slot .training-range { font-weight: 600; }
+#training-form fieldset {
+  border: 0; margin: 0; padding: 0; min-width: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px;
+}
+#training-form label { font-size: 12px; color: var(--muted); }
+#training-form label.check { grid-column: 1 / -1; }
+#training-form input[type=number] { width: 100%; margin-top: 3px; }
+#training-form [role=status] { color: var(--accent-text); font-weight: 600; }
+#trainer-slot [role=status]:empty, #trainer-slot .passages:empty { display: none; }
+#trainer-slot .training-stats, #trainer-slot .training-warning { color: var(--muted); font-size: 12px; }
+#trainer-slot h2 { padding-top: 12px; border-top: 1px solid var(--line); }
+#passage-form, #trainer-slot .passages > div { display: flex; gap: 5px; align-items: center; }
+#passage-form input { min-width: 0; flex: 1; color: var(--text); background: var(--control); border: 1px solid var(--control-line); padding: 6px; border-radius: 6px; font: inherit; }
+#trainer-slot .passages { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); }
+#trainer-slot .passages button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; display: block; text-align: left; }
+#trainer-slot .passages small { display: block; color: var(--muted); }
