@@ -40,7 +40,7 @@ export class SongLibrary {
       <p role="status" class="muted"></p>
       <footer>
         <button type="button" data-folder title="Import scores and link matching audio files in this folder">Import folder…</button>
-        <button type="button" data-backup title="Copy scores, session settings and playlists to a folder. External audio and trainer history are excluded.">Back up library…</button>
+        <button type="button" data-backup title="Copy scores, session settings and playlists to a folder. External audio and trainer history are excluded.">Back up…</button>
         <button type="button" class="primary" data-add>Open score…</button>
       </footer>`;
     document.body.append(dialog);
@@ -109,7 +109,7 @@ export class SongLibrary {
     if (focus) [...this.list.querySelectorAll<HTMLElement>('[data-key]')].find(n => n.dataset.key === focus)?.focus();
     this.message.textContent = !this.songs.length ? 'Open a score to save it here automatically.'
       : !filtered.length ? 'No matches. Try another search or playlist.'
-      : 'Select a song to resume. Practice saves your place when you switch songs or quit.';
+      : filtered.length + (filtered.length === 1 ? ' song' : ' songs');
     this.dialog.querySelector<HTMLButtonElement>('[data-backup]')!.disabled = !this.songs.length;
   }
 

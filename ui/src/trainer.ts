@@ -38,7 +38,6 @@ export class Trainer {
   constructor(controls: Controls) {
     this.controls = controls;
     this.root.innerHTML = `
-      <div class="training-range"></div>
       <form id="training-form">
         <fieldset>
           <label>Start %<input type="number" name="start" min="25" max="150" step="5" required></label>
@@ -157,6 +156,7 @@ export class Trainer {
           return;
         }
         this.sections = this.sections.filter(section => section !== s);
+        this.refresh();
         this.renderSections();
         this.save();
       };
@@ -168,6 +168,7 @@ export class Trainer {
   private renderStats() {
     const { seconds, loops, best } = this.stats;
     const clock = Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+    this.find('.training-stats').hidden = seconds < 1 && !loops;
     this.find('.training-stats').textContent = clock + ' played · ' + loops + (loops === 1 ? ' loop' : ' loops')
       + (best ? ' · Best ' + best + '%' : '');
   }
@@ -175,7 +176,8 @@ export class Trainer {
   private refresh() {
     const { loopFromBar: from, loopToBar: to, loopEnabled } = this.controls.view;
     this.selection = [from, to, loopEnabled].join('/');
-    this.find('.training-range').textContent = from ? range(from, to) : 'Drag across bars to select a loop.';
+    this.find('#passage-form').hidden = !from;
+    this.find('h2').hidden = !from && !this.sections.length;
     for (const button of this.root.querySelectorAll<HTMLButtonElement>('form button')) button.disabled = !from;
   }
 

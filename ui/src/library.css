@@ -6,6 +6,7 @@
 #song-library::backdrop { background: #080a0d88; }
 #song-library :is(.library-tools, footer, form) { display: flex; justify-content: space-between; gap: 8px; }
 #song-library input { border: 1px solid var(--control-line); border-radius: 7px; background: var(--panel-2); min-width: 0; flex: 1; padding: 7px 10px; color: var(--text); }
+#song-library footer { flex-wrap: wrap; }
 #song-library select { max-width: 38%; }
 #song-library .library-list { overflow-y: auto; min-height: 70px; }
 #song-library .library-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(84px, 22%); align-items: center; gap: 6px; border-bottom: 1px solid var(--line); padding: 6px 0; }

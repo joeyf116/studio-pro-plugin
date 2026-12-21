@@ -1,6 +1,6 @@
 #trainer-slot, #training-form { display: grid; gap: 8px; }
 #trainer-slot { min-width: 0; grid-template-columns: minmax(0, 1fr); }
-#trainer-slot .training-range { font-weight: 600; }
+#loop-current { width: 100%; }
 #training-form fieldset {
   border: 0; margin: 0; padding: 0; min-width: 0;
   display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px;

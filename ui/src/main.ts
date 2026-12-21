@@ -402,12 +402,14 @@ bridge.onSession((s: Session) => {
   view.speed = s.speed || 1;
   view.volume = s.volume ?? 1;
   loopAnchor = view.loopFromBar;
+  showBounds();
   ui.pBackingName.textContent = s.backingTrack ? s.backingTrack.split(/[\\/]/).pop()! : s.hasBackingTrack ? 'Loaded' : '';
   ui.pBackingName.title = s.backingTrack || 'The tab plays by itself; add a recording to play along with it too';
   if (s.backingTrack && !s.hasBackingTrack) {
     ui.pBackingName.textContent = 'Unavailable: ' + ui.pBackingName.textContent;
     ui.pBackingName.title = 'Could not load ' + s.backingTrack + '. Add the recording again or remove it.';
   }
+  ui.pBacking.textContent = s.hasBackingTrack ? 'Replace…' : s.backingTrack ? 'Relink…' : 'Add track…';
   ui.pBackingClear.hidden = !s.hasBackingTrack && !s.backingTrack;
   bridge.practice({ cmd: 'speed', speed: view.speed });
   sendMix();
@@ -933,7 +935,8 @@ window.addEventListener('keydown', (e) => {
     case '=': case '+': stepSpeed(0.05); break;
     case 'l': case 'L': toggleLoop(); break;
     case 'Escape':
-      if (document.body.classList.contains('focused')) setFocus(false);
+      if (pendingA !== null) cancelMark();
+      else if (document.body.classList.contains('focused')) setFocus(false);
       else if (compactSidebar.matches && !document.body.classList.contains('sidebar-hidden')) setSidebar(false, false);
       else setLoop(0, 0);
       break;
@@ -1044,27 +1047,35 @@ ui.exportMidi.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 const rest = el<HTMLSelectElement>('loop-rest');
 const lead = el<HTMLSelectElement>('lead-bars');
+const cancelAB = el<HTMLButtonElement>('cancel-ab');
 const markB = el<HTMLButtonElement>('mark-b');
 const rangeStatus = el<HTMLElement>('ab-status');
 let pendingA: number | null = null;
+let previousLoop: { from: number; to: number; enabled: boolean; bounds: typeof preciseLoop } | null = null;
 let preciseLoop: { start: number; end: number } | null = null;
 
 function showBounds() {
   const seconds = (tick: number) => (msAtTick(tick) / 1000).toFixed(2) + ' s';
   markB.disabled = pendingA === null;
+  cancelAB.hidden = pendingA === null;
+  el('loop-options').hidden = !view.loopFromBar;
+  el('loop-current').hidden = pendingA !== null || !!view.loopFromBar;
   rangeStatus.textContent = preciseLoop ? `A ${seconds(preciseLoop.start)} → B ${seconds(preciseLoop.end)}`
     : pendingA !== null ? `A at ${seconds(pendingA)}. Move to the end and set B.`
-    : 'Set A and B at the playhead for a partial bar.';
+    : view.loopFromBar ? 'Use A and B to refine the loop.' : 'Drag over bars or mark two points during playback.';
 }
 
 function resetBounds() {
+  previousLoop = null;
   pendingA = preciseLoop = null;
   showBounds();
 }
 
 el('mark-a').onclick = () => {
   if (!tickLookup) return;
+  const previous = previousLoop ?? { from: view.loopFromBar, to: view.loopToBar, enabled: view.loopEnabled, bounds: preciseLoop };
   setLoop(0, 0);
+  previousLoop = previous;
   pendingA = Math.max(0, currentTick());
   showBounds();
 };
@@ -1089,12 +1100,22 @@ markB.onclick = () => {
   syncPracticeLoop();
   goToStart();
 };
-el('clear-ab').onclick = () => setLoop(0, 0);
+function cancelMark() {
+  const saved = previousLoop;
+  if (!saved) return;
+  setLoop(saved.from, saved.to);
+  preciseLoop = saved.bounds;
+  if (saved.from && !saved.enabled) toggleLoop();
+  showBounds();
+  syncPracticeLoop();
+}
+cancelAB.onclick = cancelMark;
+el('loop-current').onclick = toggleLoop;
 
 function setLoop(from: number, to: number) {
-  resetBounds();
   view.loopFromBar = from;
   view.loopToBar = to;
+  resetBounds();
   if (from) view.loopEnabled = true;
   if (!from) loopAnchor = 0;
   ui.loopToggle.setAttribute('aria-pressed', String(view.loopEnabled && !!from));

@@ -165,22 +165,25 @@
         </div>
         <div id="practice-panel" hidden>
           <section aria-labelledby="sec-rhythm">
-            <h2 id="sec-rhythm">Pulse</h2>
+            <h2 id="sec-rhythm">Timing</h2>
             <div id="rhythm-slot"></div>
           </section>
           <section aria-labelledby="sec-loop">
             <h2 id="sec-loop">Loop</h2>
+            <button type="button" id="loop-current">Loop current bar</button>
             <div class="row">
               <button id="mark-a" type="button" title="Start a loop at the cursor">Set A</button>
               <button id="mark-b" type="button" disabled title="End the loop at the cursor">Set B</button>
-              <button id="clear-ab" type="button" class="link-btn">Clear</button>
+              <button id="cancel-ab" type="button" class="link-btn" hidden>Cancel</button>
             </div>
-            <span id="ab-status" class="small muted" role="status">Set A and B at the playhead for a partial bar.</span>
+            <span id="ab-status" class="small muted" role="status">Drag over bars or mark two points during playback.</span>
+            <div id="loop-options" hidden>
             <div class="row"><label for="lead-bars">Lead-in</label>
               <select id="lead-bars"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select>
             </div>
             <div class="row"><label for="loop-rest">Rest between loops</label>
               <select id="loop-rest"><option value="0">Off</option><option value="1">1 s</option><option value="2">2 s</option><option value="4">4 s</option><option value="8">8 s</option></select>
+            </div>
             </div>
           </section>
           <section aria-labelledby="sec-trainer">
@@ -190,7 +193,7 @@
         </div>
         <div id="mixer-panel" hidden>
         <section aria-labelledby="sec-mix">
-          <h2 id="sec-mix">Sound</h2>
+          <h2 id="sec-mix">Levels</h2>
           <div class="mix-row practice-only">
             <label for="mix-synth" title="The tab played by the built-in synth">Tab</label>
             <button id="mute-synth" class="mute" type="button" aria-pressed="false" title="Mute the tab's sound">M<span class="sr-only"> (mute the tab)</span></button>
@@ -254,10 +257,10 @@
           </div>
           <div id="empty">
             <svg class="empty-logo" aria-hidden="true"><use href="#logo" /></svg>
-            <h1 class="empty-title">What are you practicing?</h1>
+            <h1 class="empty-title">Choose a song</h1>
             <p class="muted">Open a Guitar Pro 3–8 or MusicXML score.</p>
             <button id="empty-open" class="primary large" type="button">Open score&hellip;</button>
-            <p class="muted practice-only">Drag across bars to loop a passage. Open Practice to build up speed.</p>
+
             <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead.</p>
           </div>
         </main>
