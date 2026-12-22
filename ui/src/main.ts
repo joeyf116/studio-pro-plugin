@@ -134,6 +134,15 @@ let errorText = '';
 // ---------------------------------------------------------------------------
 // alphaTab
 // ---------------------------------------------------------------------------
+// Only the internal stream uses CC119 as a key tag. Export stays standard SMF1.
+// Call the base methods with the original tick so grace-note offsets apply once.
+class PlaybackMidiHandler extends alphaTab.midi.AlphaSynthMidiFileHandler {
+  override addNoteBend(track: number, tick: number, channel: number, key: number, value: number) {
+    this.addControlChange(track, tick, channel, 119 as alphaTab.midi.ControllerType, key);
+    this.addBend(track, tick, channel, Math.max(0, Math.min(16383, value)));
+  }
+}
+
 const api = new alphaTab.AlphaTabApi(ui.alphaTab, {
   core: {
     fontDirectory: new URL('./font/', document.baseURI).href,
@@ -172,7 +181,7 @@ api.scoreLoaded.on((s) => {
   guarded('timing', () => {
     const m = new alphaTab.midi.MidiFile();
     m.format = alphaTab.midi.MidiFileFormat.MultiTrack;
-    const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new alphaTab.midi.AlphaSynthMidiFileHandler(m, true));
+    const generator = new alphaTab.midi.MidiFileGenerator(s, api.settings, new PlaybackMidiHandler(m, true));
     generator.generate();
     tempoMap = buildTempoMap(generator.tickLookup);
     tickLookup = generator.tickLookup;
@@ -548,6 +557,20 @@ function bindFader(slider: HTMLInputElement, set: (gain: number) => void) {
 bindFader(ui.mixInput, (g) => (view.inputGain = g));
 bindFader(ui.pVolume, (g) => (view.volume = g));
 bindFader(ui.mixMaster, (g) => (view.masterGain = g));
+const room = el<HTMLInputElement>('tab-room');
+const roomValue = el<HTMLOutputElement>('tab-room-value');
+function updateRoom() {
+  roomValue.value = room.valueAsNumber ? room.value + '%' : 'Dry';
+  bridge.practice({ cmd: 'synthRoom', amount: room.valueAsNumber / 100 });
+}
+try {
+  const saved = localStorage.getItem('spt.tabRoom');
+  if (saved !== null && Number.isFinite(Number(saved))) room.value = saved;
+} catch { /* Storage may be unavailable in a host. */ }
+room.oninput = updateRoom;
+room.onchange = () => { try { localStorage.setItem('spt.tabRoom', room.value); } catch {} };
+updateRoom();
+
 bindFader(ui.mixSynth, (g) => (view.synthGain = g));
 ui.muteSynth.addEventListener('click', () => {
   view.synthMute = !view.synthMute;

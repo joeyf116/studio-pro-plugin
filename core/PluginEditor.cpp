@@ -421,6 +421,8 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
     else if (cmd == "volume") player.setVolume ((float) (double) v.getProperty ("volume", 1.0));
     else if (cmd == "mix")    processor.setMix ((float) (double) v.getProperty ("input", 1.0),
                                                 (float) (double) v.getProperty ("master", 1.0));
+    else if (cmd == "synthRoom")
+        player.getSynth().setRoom ((float) (double) v.getProperty ("amount", 0.18));
     else if (cmd == "synthVolume")
         player.getSynth().setGain ((float) (double) v.getProperty ("volume", 1.0));
     else if (cmd == "synthChannels")
@@ -472,7 +474,7 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
         if (juce::Base64::convertFromBase64 (decoded, v.getProperty ("data", {}).toString()) && decoded.getDataSize() > 0)
         {
             juce::String error;
-            if (! player.getSynth().loadMidi (decoded.getData(), decoded.getDataSize(), error))
+            if (! player.getSynth().loadMidi (decoded.getData(), decoded.getDataSize(), error, true))
             {
                 player.getSynth().clear();
                 DBG (error);

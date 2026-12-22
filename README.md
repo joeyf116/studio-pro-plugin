@@ -47,7 +47,7 @@ can practice songs without leaving the DAW.
 - **Practice player**: set **Cursor follows** to *Practice player* to use the plugin's own transport instead of Studio Pro's:
   - **Play / Pause** (or Space). Stop goes back to where you pressed Play. Click any note in the tab to move the playhead there.
   - **Speed** from 25% to 150%. Choose a preset from the percentage menu below the timeline, then use −/+ to adjust in 5% steps. Pitch stays the same (time-stretching by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT).
-  - **The tab plays by itself.** The Guitar Pro file's own notes are played by a built-in General MIDI synth ([TinySoundFont](https://github.com/schellingb/TinySoundFont) with alphaTab's Sonivox sound bank), in time with the cursor, at any speed and around loops. The **Tab** fader in **Sound** sets its level, and each track in the track list has **M** (mute), **S** (solo) and a volume (the arrow), so you can mute the part you're playing.
+  - **The tab plays by itself.** The Guitar Pro file's own notes are played by a built-in General MIDI synth ([TinySoundFont](https://github.com/schellingb/TinySoundFont) with alphaTab's Sonivox sound bank), in time with the cursor, at any speed and around loops. The **Tab** fader in **Mixer** sets its level, and each track in the track list has **M** (mute), **S** (solo) and a volume (the arrow), so you can mute the part you're playing.
   - **Backing track (optional)**: **Add…** loads a recording (mp3/wav/flac/ogg) to play along with as well, for example a full mix or a stem. It plays through the plugin's output on the track it's inserted on, mixed with whatever is already on that track.
   - **Bar 1 at … s** sets where bar 1 of the tab falls in the backing track. Song time is mapped to the tab through the Guitar Pro file's tempo map.
   - **Auto-sync** compares the score's note attacks to the recording locally and sets the bar 1 offset if the timing match is clear. Choose **Undo** to restore the previous value. It checks the first three minutes of the score within 30 seconds either side of the current offset. For a long intro, enter a rough offset first. Very short, repetitive or differently timed recordings may require manual alignment. This adjusts the starting point only and does not correct tempo drift or sync YouTube videos.
@@ -66,6 +66,12 @@ can practice songs without leaving the DAW.
 2. Choose the practice player if you are in the plugin. Select bars or use **Set A** and **Set B** in **Practice** to mark a shorter phrase at the playhead. B must be at least 0.1 seconds after A. Save a named passage to recall the exact points and speed.
 3. Set a count-in, metronome level, lead-in bars and optional rest between repeats. In **Mixer**, turn down the part you want to play and adjust the backing track.
 4. In **Speed trainer**, choose starting speed, target speed, step size and repetitions. For example, start at 60% and increase by 5 percentage points every three loops. Optionally extend the passage by a bar after reaching the target. Statistics measure playback time, completed loops and speed. They do not grade your playing.
+
+### Tab sound
+
+Use **Mixer → Room** to adjust the short stereo ambience on the generated tab audio. The default is 18%. Set it to **Dry** to hear the original samples without ambience. The control leaves live input, backing tracks and the click alone.
+
+The internal player keeps bends, slides and vibrato separate by MIDI channel and note. A held note can stay in tune while another note in the chord bends. Simultaneous unisons sharing a MIDI channel still share pitch changes. Exported MIDI uses conventional channel-wide bends for compatibility.
 
 ## How it works
 

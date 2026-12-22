@@ -200,6 +200,11 @@
             <input id="mix-synth" type="range" min="0" max="150" step="1" value="100" title="Double-click for 0 dB" />
             <output id="mix-synth-val" for="mix-synth">0.0 dB</output>
           </div>
+          <div class="mix-row practice-only">
+            <label for="tab-room" title="Short stereo ambience for the tab only">Room</label>
+            <input id="tab-room" type="range" style="grid-column: 2 / 4" min="0" max="100" value="18" />
+            <output id="tab-room-value" for="tab-room">18%</output>
+          </div>
           <div class="mix-row practice-only when-backing">
             <label for="p-volume">Backing</label>
             <button id="mute-backing" class="mute" type="button" aria-pressed="false" title="Mute backing track">M<span class="sr-only"> (mute backing track)</span></button>

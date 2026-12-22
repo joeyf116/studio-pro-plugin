@@ -41,6 +41,7 @@ export type PracticeCommand =
   /** Built-in synth: the tab's MIDI (base64 standard MIDI file, '' = none), its level, per-channel gains. */
   | { cmd: 'syncBacking'; id: number; centre: number }
   | { cmd: 'synthLoad'; data: string }
+  | { cmd: 'synthRoom'; amount: number }
   | { cmd: 'synthVolume'; volume: number }
   | { cmd: 'synthChannels'; gains: number[] };
 

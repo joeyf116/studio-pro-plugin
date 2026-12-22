@@ -50,7 +50,7 @@ TabSynth::TabSynth()
 
     if (synth != nullptr)
     {
-        tsf_set_output (synth, TSF_STEREO_INTERLEAVED, 44100, -3.0f);
+        tsf_set_output (synth, TSF_STEREO_UNWEAVED, 44100, -3.0f);
         tsf_set_max_voices (synth, maxVoices);   // pre-allocate: no allocation on the audio thread
         resetChannels();                          // creates all 16 channels up front, for the same reason
     }
@@ -65,7 +65,7 @@ TabSynth::~TabSynth()
 }
 
 //==============================================================================
-bool TabSynth::loadMidi (const void* data, size_t size, juce::String& error)
+bool TabSynth::loadMidi (const void* data, size_t size, juce::String& error, bool keyedBends)
 {
     juce::MemoryInputStream in (data, size, false);
     juce::MidiFile file;
@@ -83,6 +83,7 @@ bool TabSynth::loadMidi (const void* data, size_t size, juce::String& error)
     for (int t = 0; t < file.getNumTracks(); ++t)
     {
         const auto* track = file.getTrack (t);
+        const auto trackStart = newSong->events.size();
 
         for (const auto* holder : *track)
         {
@@ -92,9 +93,20 @@ bool TabSynth::loadMidi (const void* data, size_t size, juce::String& error)
                 continue;
 
             const auto* raw = m.getRawData();
+            // Collapse the private key marker before sorting tracks together.
+            int bendKey = -1;
+            if (keyedBends && (raw[0] & 0xf0) == 0xe0 && newSong->events.size() > trackStart)
+            {
+                const auto& prev = newSong->events.back();
+                if (prev.status == (0xb0 | (raw[0] & 15)) && prev.data1 == 119 && prev.time == m.getTimeStamp())
+                {
+                    bendKey = prev.data2;
+                    newSong->events.pop_back();
+                }
+            }
             newSong->events.push_back ({ m.getTimeStamp(), raw[0],
                                          raw[1],
-                                         (juce::uint8) (m.getRawDataSize() > 2 ? raw[2] : 0) });
+                                         (juce::uint8) (m.getRawDataSize() > 2 ? raw[2] : 0), bendKey });
         }
     }
 
@@ -167,11 +179,14 @@ void TabSynth::setGain (float gain)
 void TabSynth::prepare (double newSampleRate, int)
 {
     sampleRate = newSampleRate > 0 ? newSampleRate : 44100.0;
+    updateRoom();
+    room.setSampleRate (sampleRate);
+    room.reset();
 
     if (synth != nullptr)
     {
         tsf_note_off_all (synth);
-        tsf_set_output (synth, TSF_STEREO_INTERLEAVED, (int) std::lround (sampleRate), -3.0f);
+        tsf_set_output (synth, TSF_STEREO_UNWEAVED, (int) std::lround (sampleRate), -3.0f);
     }
 
     needsReset = true;
@@ -188,6 +203,7 @@ void TabSynth::resetChannels()
         tsf_channel_set_pitchrange (synth, ch, 2.0f);
         tsf_channel_set_pan (synth, ch, 0.5f);
         tsf_channel_set_sustain (synth, ch, 0);
+        keyWheels[(size_t) ch].fill (-1);
         ccVolume[(size_t) ch] = 100;
         ccExpression[(size_t) ch] = 127;
         applyVolume (ch);
@@ -200,6 +216,35 @@ void TabSynth::applyVolume (int ch)
     tsf_channel_set_volume (synth, ch, v * v * v * channelGain[(size_t) ch].load());
 }
 
+// TinySoundFont exposes only channel pitch bends. Use its own voice tuning
+// calculation so the region root, fine tuning and sample rate stay intact.
+void TabSynth::tuneKey (int ch, int key, int wheel)
+{
+    const auto shift = (float) (wheel - 8192) / 8192.0f * tsf_channel_get_pitchrange (synth, ch)
+                     + tsf_channel_get_tuning (synth, ch);
+    for (int i = 0; i < synth->voiceNum; ++i)
+    {
+        auto& voice = synth->voices[i];
+        if (voice.playingPreset >= 0 && voice.playingChannel == ch && voice.playingKey == key
+            && voice.ampenv.segment < TSF_SEGMENT_RELEASE)
+            tsf_voice_calcpitchratio (&voice, shift, synth->outSampleRate);
+    }
+}
+
+void TabSynth::updateRoom()
+{
+    const auto amount = roomAmount.load();
+    if (amount == appliedRoom) return;
+    appliedRoom = amount;
+    juce::Reverb::Parameters p;
+    p.roomSize = 0.22f;
+    p.damping = 0.68f;
+    p.width = 0.85f;
+    p.wetLevel = amount * 0.25f;
+    p.dryLevel = 0.5f - amount * 0.04f;
+    room.setParameters (p);
+}
+
 void TabSynth::apply (const Event& e)
 {
     const int ch = e.status & 0x0f;
@@ -207,7 +252,13 @@ void TabSynth::apply (const Event& e)
     switch (e.status & 0xf0)
     {
         case 0x90:
-            if (e.data2 > 0) { tsf_channel_note_on (synth, ch, e.data1, (float) e.data2 / 127.0f); break; }
+            if (e.data2 > 0)
+            {
+                tsf_channel_note_on (synth, ch, e.data1, (float) e.data2 / 127.0f);
+                const auto wheel = keyWheels[(size_t) ch][e.data1];
+                if (wheel >= 0) tuneKey (ch, e.data1, wheel);
+                break;
+            }
             [[fallthrough]];
         case 0x80:
             tsf_channel_note_off (synth, ch, e.data1);
@@ -225,7 +276,24 @@ void TabSynth::apply (const Event& e)
             break;
 
         case 0xe0:
-            tsf_channel_set_pitchwheel (synth, ch, e.data1 | (e.data2 << 7));
+            if (e.bendKey >= 0)
+            {
+                const int wheel = e.data1 | (e.data2 << 7);
+                keyWheels[(size_t) ch][(size_t) e.bendKey] = wheel;
+                tuneKey (ch, e.bendKey, wheel);
+            }
+            else
+            {
+                auto& wheels = keyWheels[(size_t) ch];
+                const auto wheel = e.data1 | (e.data2 << 7);
+                // A channel-wide whammy change supersedes earlier key bends,
+                // even if the channel wheel itself was already centred.
+                if (tsf_channel_get_pitchwheel (synth, ch) == wheel)
+                    for (int key = 0; key < 128; ++key)
+                        if (wheels[(size_t) key] >= 0) tuneKey (ch, key, wheel);
+                wheels.fill (-1);
+                tsf_channel_set_pitchwheel (synth, ch, wheel);
+            }
             break;
 
         default:
@@ -243,7 +311,7 @@ void TabSynth::chaseTo (const Song& s, double seconds)
     {
         const auto type = s.events[i].status & 0xf0;
 
-        if (type != 0x80 && type != 0x90)
+        if (type != 0x80 && type != 0x90 && s.events[i].bendKey < 0)
             apply (s.events[i]);
     }
 
@@ -259,16 +327,17 @@ void TabSynth::renderSamples (juce::AudioBuffer<float>& buffer, int start, int c
     {
         const auto n = juce::jmin (count, scratchFrames);
         tsf_render_float (synth, scratch.data(), n, 0);
+        room.processStereo (scratch.data(), scratch.data() + n, n);
 
         if (gain > 0.0f && outChannels > 0)
         {
             for (int ch = 0; ch < outChannels; ++ch)
             {
                 auto* dest = buffer.getWritePointer (ch, start);
-                const auto* src = scratch.data() + juce::jmin (ch, 1);
+                const auto* src = scratch.data() + juce::jmin (ch, 1) * n;
 
                 for (int i = 0; i < n; ++i)
-                    dest[i] += src[i * 2] * gain;
+                    dest[i] += (outChannels == 1 ? 0.5f * (src[i] + src[n + i]) : src[i]) * gain;
             }
         }
 
@@ -287,6 +356,7 @@ void TabSynth::render (juce::AudioBuffer<float>& buffer, double from, double to)
     if (! sl.isLocked())
         return;
 
+    updateRoom();
     if (gainsChanged.exchange (false))
         for (int ch = 0; ch < numChannels; ++ch)
             applyVolume (ch);
@@ -298,6 +368,7 @@ void TabSynth::render (juce::AudioBuffer<float>& buffer, double from, double to)
         for (int ch = 0; ch < numChannels; ++ch)
             tsf_channel_note_off_all (synth, ch);   // let notes ring out with their release
 
+        room.reset();
         lastTo = -1.0;
     }
 

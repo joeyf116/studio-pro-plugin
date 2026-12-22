@@ -29,7 +29,7 @@ public:
     //==========================================================================
     // Message thread
     /** Standard MIDI file bytes (alphaTab's MidiFileGenerator output). */
-    bool loadMidi (const void* data, size_t size, juce::String& error);
+    bool loadMidi (const void* data, size_t size, juce::String& error, bool keyedBends = false);
     void clear();
     std::vector<double> noteOnsets() const;
     bool hasSong() const { return songLength.load() > 0.0; }
@@ -38,6 +38,7 @@ public:
     /** Per-channel gain (track mute / solo / volume), 0..2. */
     void setChannelGains (const std::array<float, numChannels>& gains);
     void setGain (float gain);
+    void setRoom (float amount) { roomAmount = juce::jlimit (0.0f, 1.0f, amount); }
 
     //==========================================================================
     // Audio thread (prepare is called while audio is stopped)
@@ -56,6 +57,7 @@ private:
     {
         double time;          // seconds at speed 1
         juce::uint8 status, data1, data2;
+        int bendKey = -1;
     };
 
     struct Song
@@ -84,8 +86,13 @@ private:
     double lastTo = -1.0;
     size_t nextEvent = 0;
     std::array<int, numChannels> ccVolume {}, ccExpression {};
-    float appliedMaster = 1.0f;
-    std::vector<float> scratch;   // interleaved stereo
+    void tuneKey (int channel, int key, int wheel);
+    void updateRoom();
+    juce::Reverb room;
+    std::atomic<float> roomAmount { 0.18f };
+    float appliedRoom = -1.0f;
+    std::array<std::array<int, 128>, numChannels> keyWheels {};
+    std::vector<float> scratch;   // planar stereo
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TabSynth)
 };
