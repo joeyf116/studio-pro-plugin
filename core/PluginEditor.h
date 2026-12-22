@@ -1,5 +1,6 @@
 #pragma once
 
+#include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 #include "SongLibrary.h"
@@ -13,7 +14,7 @@
     JS -> C++ events:  "uiReady", "openFile", "viewSettings", "saveMidi"
 */
 class StudioProTabEditor final : public juce::AudioProcessorEditor,
-                                 private juce::Timer
+                                 private juce::MidiInputCallback, private juce::Timer
 {
 public:
     explicit StudioProTabEditor (StudioProTabProcessor&);
@@ -23,6 +24,12 @@ public:
     void resized() override;
 
 private:
+    void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
+    std::unique_ptr<juce::MidiInput> pedal;
+    std::atomic<int> pedalEvent { -1 };
+    std::future<TabSynth::Bank> pendingBank;
+    juce::String nextBank;
+    void loadBank (juce::File);
     void timerCallback() override;
 
     juce::Array<juce::File> candidates;

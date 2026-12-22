@@ -1,0 +1,46 @@
+
+:root { --loop: #43c6ac; }
+#cursor { width: var(--cursor-w,2px); margin-left: calc(-.5 * var(--cursor-w,2px)); }
+.no-bar #bar-highlight { visibility:hidden; }
+@media (forced-colors:none) {
+  #overlays .sel { background: #43c6ac1e; box-shadow: inset 0 3px var(--loop); }
+  .strip-loop:not(.off) { border-color: var(--loop); background: #43c6ac33; }
+  #loop-toggle[aria-pressed=true] { border-color:var(--loop); background:#43c6ac22; color:var(--text); }
+}
+#performance { display:none; }
+.focused.practice.has-score #performance { display:block; padding: 8px 16px; background:var(--panel); border-top:1px solid var(--line); }
+#stage-info, #stage-sections { display:flex; align-items:center; gap:10px; font-variant-numeric:tabular-nums; }
+#stage-title { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#stage-progress { color:var(--accent-text); font-size:clamp(14px,2vw,22px); }
+#stage-sections { overflow:auto; gap:5px; scrollbar-width:thin; }
+#stage-sections:not(:empty) { margin-top:6px; }
+#stage-sections button { flex:1 0 auto; height:30px; font-size:12px; }
+#stage-sections [aria-current=true], #stage-click[aria-pressed=true] { background:var(--accent); color:var(--accent-ink); }
+.focused #timeline button { min-height:42px; }
+.focused #p-play { min-width:92px; }
+.focused.concert-hide #timeline, .focused.concert-hide #stage-sections { display:none; }
+#mix-mode { width:100%; }
+#mix-description { line-height:1.4; margin:6px 0; }
+#clip-alert { background:#ef7373; color:#111318; }
+#bindings-list .row { margin:5px 0; display:flex; justify-content:space-between; gap:6px; }
+#bindings-list select, #voice { min-width:0; max-width:60%; }
+#fretboard { border-top:1px solid var(--line); }
+#bank-name { overflow-wrap:anywhere; }
+@media(max-width:600px){#stage-title{display:none} #stage-progress{flex:1} #stage-info{font-size:12px} .focused #p-play{min-width:42px}}
+
+#trainer-slot .passages > div { flex-wrap:wrap; }
+.passages details { width:100%; color:var(--muted); font-size:12px; padding-bottom:6px; }
+.passages textarea { display:block; width:100%; margin:6px 0; resize:vertical; color:var(--text); background:var(--control); }
+.dashboard { display:grid; overflow:auto; gap:10px; }
+.dashboard button { display:grid; text-align:left; justify-content:start; width:100%; gap:4px; white-space:normal; overflow-wrap:anywhere; }
+.dashboard span { color:var(--muted); font-size:12px; }
+.dashboard > strong { color:var(--accent-text); }
+
+.focused #count-badge { display:none; }
+.focused #p-play #p-play-label { display:inline !important; }
+#monitor strong, #attack-check { font-variant-numeric:tabular-nums; }
+#latency { width:76px; }
+#song-library .dashboard { min-height:65px; }
+#song-library .dashboard button { max-width:100%; }
+#song-library .dashboard > div { min-width:0; }
+#song-library .dashboard button span { overflow-wrap:anywhere; }

@@ -6,6 +6,7 @@ import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
+import { setupStudio, read, store } from './studio';
 import { updatePanels, setFocus, openJump, enableJump } from './workspace';
 import { base64ToBytes, bytesToBase64, createBridge, type Session, type Transport } from './bridge';
 import { fixForcedBeamsAcrossTuplets, resetAllForcedBeams } from './sanitize';
@@ -200,6 +201,7 @@ api.scoreLoaded.on((s) => {
   guarded('tab sound', () => loadSynth(midi));
   ui.exportMidi.disabled = false;
   ui.empty.hidden = true;
+  library.resume(songKey);
   library.loaded(s.title, s.artist, s.tracks[view.trackIndex]?.name ?? '', document.getElementById('info-tuning')!.textContent ?? '');
 });
 
@@ -315,7 +317,34 @@ bridge.onCandidate?.(({ id, data }) => {
 });
 const rhythm = new Rhythm(bridge);
 let songKey = '';
+const mixMode = el<HTMLSelectElement>('mix-mode');
+const voice = el<HTMLSelectElement>('voice');
+let voices: Record<number,number> = {};
+for (const [i, name] of ['Nylon','Steel','Jazz','Clean','Muted','Overdrive','Distortion','Harmonics','Acoustic bass','Finger bass','Pick bass','Fretless'].entries())
+  voice.add(new Option(name, String(24+i)));
+for(const [name,program] of [['Piano',0],['Organ',16],['Strings',48],['Synth',80]] as const)
+  voice.add(new Option(name,String(program)));
+voice.onchange = () => {
+  voices[view.trackIndex] = Number(voice.value);
+  store('voices.'+songKey, voices);
+  sendTrackMix();
+};
+mixMode.onchange = () => {
+  store('mix.'+songKey,mixMode.value);
+  markTracks();
+  sendTrackMix();
+  sendMix();
+};
+const studio = setupStudio(bridge, {
+  'Play / pause': togglePlay, 'Loop': toggleLoop, 'Restart': goToStart,
+  'Previous bar':()=>stepBar(-1), 'Next bar':()=>stepBar(1),
+  'Faster':()=>stepSpeed(0.05), 'Slower':()=>stepSpeed(-0.05),
+  'Metronome':()=>el('metronome').click(), 'Focus':()=>el('focus').click(),
+  'Set A':()=>el('mark-a').click(), 'Set B':()=>el('mark-b').click(),
+});
+
 const trainer = new Trainer({
+  part:()=>view.trackIndex, select:selectTrack,
   view, setLoop, setSpeed, play: practicePlay, stop: practiceStop, seek: goToStart,
   bounds: () => preciseLoop,
   restoreBounds: (bounds) => {
@@ -370,8 +399,24 @@ const video = new VideoSync(
   },
 );
 
+const monitor=el<HTMLDetailsElement>('monitor');
+const latency=el<HTMLInputElement>('latency');
+latency.value=read('latency','0');
+latency.onchange=()=>{if(latency.validity.valid)store('latency',latency.value);};
+monitor.ontoggle=()=>bridge.practice({cmd:'monitor',enabled:monitor.open});
 bridge.onTransport((t) => {
   transport = { ...t, receivedAt: performance.now() };
+  if (monitor.open && t.pitchHz!==undefined) {
+    const note = 69 + 12*Math.log2(t.pitchHz/440);
+    const cents = Math.round(100*(note-Math.round(note)));
+    el('pitch-check').textContent=t.pitchHz>0 ? pitch(Math.round(note),true)+' '+(cents>0?'+':'')+cents+'¢' : 'Listening…';
+  }
+  if (monitor.open && t.attack!==undefined && t.pPlaying) {
+    const speed=t.pSpeed||1;
+    const at=t.attack-view.audioOffset-Math.max(0,Math.min(500,Number(latency.value)))*speed/1000;
+    const delta=Math.round(1000*(at-rhythm.nearest(at))/speed);
+    el('attack-check').textContent=Number.isFinite(delta) ? Math.abs(delta)<10?'On beat':Math.abs(delta)+' ms '+(delta<0?'early':'late') : '';
+  }
   trainer.tick(t);
   rhythm.update(t.pCount ?? 0);
   if (t.analysisId !== undefined && t.analysisId === pendingSync) finishSync(t.suggestedOffset);
@@ -381,6 +426,10 @@ bridge.onSession((s: Session) => {
   library.session(s);
   resetBounds();
   songKey = s.libraryId || s.name;
+  voices = read('voices.'+songKey, {});
+  mixMode.value = read('mix.'+songKey, 'custom');
+  mixMode.options[4].disabled = !s.hasBackingTrack;
+  if (!mixMode.value || (mixMode.value === 'recording' && !s.hasBackingTrack)) mixMode.value='custom';
   playStartPos = s.resumePosition ?? 0;
   enableJump(false);
   resetSync();
@@ -477,6 +526,7 @@ function clearScore() {
 
 function saveView() {
   bridge.saveViewSettings({ ...view });
+  if (mixMode.value !== "custom") sendMix();
 }
 
 function syncControls() {
@@ -520,9 +570,9 @@ function dbText(gain: number) {
 function showMix() {
   const rows: [HTMLInputElement, HTMLOutputElement, HTMLButtonElement | null, number, boolean][] = [
     [ui.mixInput, ui.mixInputVal, ui.muteInput, view.inputGain, view.inputMute],
-    [ui.pVolume, ui.pVolumeVal, ui.muteBacking, view.volume, view.backingMute],
+    [ui.pVolume, ui.pVolumeVal, ui.muteBacking, view.volume, mixMode.value === 'custom' ? view.backingMute : mixMode.value !== 'recording'],
     [ui.mixMaster, ui.mixMasterVal, null, view.masterGain, false],
-    [ui.mixSynth, ui.mixSynthVal, ui.muteSynth, view.synthGain, view.synthMute],
+    [ui.mixSynth, ui.mixSynthVal, ui.muteSynth, view.synthGain, mixMode.value === 'custom' ? view.synthMute : mixMode.value === 'recording'],
   ];
   for (const [slider, out, mute, gain, muted] of rows) {
     const text = muted ? 'Muted' : dbText(gain);
@@ -534,8 +584,13 @@ function showMix() {
 
 function sendMix() {
   bridge.practice({ cmd: 'mix', input: view.inputMute ? 0 : view.inputGain, master: view.masterGain });
-  bridge.practice({ cmd: 'volume', volume: view.backingMute ? 0 : view.volume });
-  bridge.practice({ cmd: 'synthVolume', volume: view.synthMute ? 0 : view.synthGain });
+  const mode = mixMode.value;
+  const recording = mode === 'recording';
+  for (const control of [ui.muteSynth,ui.muteBacking]) control.disabled=mode!=='custom';
+  showMix();
+  const custom = mode === 'custom';
+  bridge.practice({ cmd: 'volume', volume: (custom ? !view.backingMute : recording) ? view.volume : 0 });
+  bridge.practice({ cmd: 'synthVolume', volume: (custom ? view.synthMute : recording) ? 0 : view.synthGain });
 }
 
 function bindFader(slider: HTMLInputElement, set: (gain: number) => void) {
@@ -816,7 +871,8 @@ function markTracks() {
     li.querySelector('.track-pick')!.setAttribute('aria-current', selected ? 'true' : 'false');
     li.querySelector('.track-mute')!.setAttribute('aria-pressed', String(!!mix.m));
     li.querySelector('.track-solo')!.setAttribute('aria-pressed', String(!!mix.s));
-    li.classList.toggle('silent', !!mix.m || (anySolo && !mix.s));
+    li.classList.toggle('silent', mixMode.value==='custom' ? !!mix.m || (anySolo && !mix.s)
+      : mixMode.value==='recording' || (mixMode.value==='minus' && selected));
     const open = expandedTrack === i;
     li.querySelector('.track-more')!.setAttribute('aria-expanded', String(open));
     (li.querySelector('.track-vol') as HTMLElement).hidden = !open;
@@ -826,6 +882,7 @@ function markTracks() {
 }
 
 function setTrackMix(i: number, change: TrackMixEntry, save = true) {
+  if (mixMode.value !== 'custom') { mixMode.value = 'custom'; mixMode.dispatchEvent(new Event('change')); }
   const next = { ...(trackMix[i] ?? {}), ...change };
   if (!next.m) delete next.m;
   if (!next.s) delete next.s;
@@ -840,14 +897,31 @@ function setTrackMix(i: number, change: TrackMixEntry, save = true) {
 function sendTrackMix() {
   view.trackMix = Object.keys(trackMix).length ? JSON.stringify(trackMix) : '';
   if (!score) return;
+  const mode = mixMode.value;
+  const descriptions: Record<string,string> = {
+    custom:'Adjust individual tracks in Score.', learn:'Your part leads. Other parts play quietly.',
+    minus:'Your selected part is muted. Play it with the band.', band:'All score parts play together.',
+    recording:'Only the backing recording and your live input play.'
+  };
+  el('mix-description').textContent=descriptions[mode];
+  voice.value=String(voices[view.trackIndex] ?? -1);
+  voice.disabled=!!score.tracks[view.trackIndex]?.isPercussion || mode==='recording';
+  const programs = new Array<number>(16).fill(-1);
   const gains = new Array<number>(16).fill(1);
   const anySolo = Object.values(trackMix).some((m) => m.s);
   score.tracks.forEach((t, i) => {
     const m = trackMix[i] ?? {};
-    const g = m.m || (anySolo && !m.s) ? 0 : (m.v ?? 1);
+    const selected = i === view.trackIndex;
+    const g = mode === 'learn' ? (selected ? 1 : 0.32)
+      : mode === 'minus' ? (selected ? 0 : 1) : mode !== 'custom' ? 1
+      : m.m || (anySolo && !m.s) ? 0 : (m.v ?? 1);
     for (const ch of [t.playbackInfo.primaryChannel, t.playbackInfo.secondaryChannel])
-      if (ch >= 0 && ch < 16) gains[ch] = g;
+      if (ch >= 0 && ch < 16) {
+        gains[ch] = g;
+        if (!t.isPercussion) programs[ch] = voices[i] ?? -1;
+      }
   });
+  bridge.practice({cmd:'programs', values: programs});
   bridge.practice({ cmd: 'synthChannels', gains });
 }
 
@@ -903,6 +977,7 @@ ui.trackList.addEventListener('keydown', (e) => {
 function selectTrack(index: number) {
   if (!score || index < 0 || index >= score.tracks.length) return;
   view.trackIndex = index;
+  sendTrackMix();
   markSelectedTrack();
   // The cursor is derived from Studio Pro's playhead and the shared bar timeline,
   // so swapping tracks only needs a re-render; drop cached beat/layout data now so
@@ -1570,6 +1645,7 @@ function buildStrip() {
     segs.push(d);
   });
   ui.stripBars.replaceChildren(...segs);
+  studio.sections(bars,seekToTick);
   ui.stripSections.replaceChildren(...marks);
   ui.strip.classList.toggle('has-sections', marks.length > 0);
   layoutSectionLabels();
@@ -1606,6 +1682,8 @@ function stripBarAt(clientX: number) {
 let stripKey = '';
 function updateTimeline(tick: number) {
   const bars = tickLookup?.masterBars ?? [];
+  const bpm = tempoMap[Math.max(0,upperBound(tempoMap,'tick',tick)-1)]?.bpm ?? 120;
+  studio.frame(transport,tick,bpm*view.speed, (score?.title || fileName) + ' · ' + (score?.tracks[view.trackIndex]?.name || ''), trainer.progressText());
   const songMs = tick < 0 ? 0 : msAtTick(tick);
   const i = playbackBarAt(tick);
   const barNo = i >= 0 ? bars[i].masterBar.index + 1 : 0;
@@ -1792,7 +1870,8 @@ function setStatus(text: string) {
   if (renderNote) text = text ? `${renderNote} · ${text}` : renderNote;
   if (errorText) text = text ? `${errorText} · ${text}` : errorText;
   if (noticeText) text = noticeText;
-  if (transport.pResting) text = 'Rest between loops';
+  if (document.body.matches('.focused.practice') && !errorText && !noticeText && !renderNote && /^(?:[\d.]+ bpm|Rest between loops)$/i.test(text)) text='';
+  if (transport.pResting && !document.body.classList.contains('focused')) text = 'Rest between loops';
   if (text !== lastStatus) {
     ui.status.textContent = text;
     lastStatus = text;
@@ -1962,4 +2041,13 @@ if (devAppMode) {
   syncControls();
 }
 requestAnimationFrame(update);
+library.reloaded = id=>{
+  trainer.load(id,true);
+  voices=read('voices.'+id,{});
+  mixMode.value=read('mix.'+id,'custom');
+  if(mixMode.selectedOptions[0]?.disabled) mixMode.value='custom';
+  sendTrackMix();
+  sendMix();
+};
+library.connect(()=>trainer.save(), id=>trainer.recall(id));
 bridge.ready();

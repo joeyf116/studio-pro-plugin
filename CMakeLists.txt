@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 # Release builds pass -DSPT_VERSION=x.y.z (taken from the v* tag).
-set(SPT_VERSION "1.4.0" CACHE STRING "Version of the plugin, app and installer")
+set(SPT_VERSION "1.5.0" CACHE STRING "Version of the plugin, app and installer")
 project(StudioProTab VERSION ${SPT_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)

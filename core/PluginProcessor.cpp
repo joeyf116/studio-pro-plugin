@@ -10,6 +10,9 @@ StudioProTabProcessor::StudioProTabProcessor()
 
 void StudioProTabProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    monitor.prepare (sampleRate);
+    limiterGain = 1;
+    releaseStep = (float) (1.0 - std::exp (-1.0 / (0.08 * sampleRate)));
     practice.prepare (sampleRate, samplesPerBlock);
 }
 
@@ -47,6 +50,13 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         while (value > prev && ! target.compare_exchange_weak (prev, value)) {}
     };
 
+    if (buffer.getNumChannels() > 0 && monitor.enabled.load())
+    {
+        const auto play = practice.getState();
+        monitor.push (buffer.getReadPointer (0), buffer.getReadPointer (buffer.getNumChannels()-1), numSamples,
+                      play.isPlaying && !play.resting && play.countRemaining == 0 ? play.position : -1, play.speed);
+    }
+
     // Mix: the live signal (guitar / amp), ramped to avoid clicks.
     const auto inTarget = inputGainTarget.load();
     buffer.applyGainRamp (0, numSamples, inputGainCurrent, inTarget);
@@ -59,6 +69,21 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const auto masterTarget = masterGainTarget.load();
     buffer.applyGainRamp (0, numSamples, masterGainCurrent, masterTarget);
     masterGainCurrent = masterTarget;
+    // Linked sample peak limiter. Preserve stereo balance and add no lookahead latency.
+    if (limitPeaks.load())
+    {
+        auto* const* out = buffer.getArrayOfWritePointers();
+        for (int i = 0; i < numSamples; ++i)
+        {
+            float peak = 0;
+            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+                peak = juce::jmax (peak, std::abs (out[ch][i]));
+            limiterGain += (1.0f - limiterGain) * releaseStep;
+            if (peak * limiterGain > 0.98f) limiterGain = 0.98f / peak;
+            for (int ch = 0; ch < buffer.getNumChannels(); ++ch) out[ch][i] *= limiterGain;
+        }
+    }
+    else limiterGain = 1;
     storeMax (outputPeak, peakOf());
 
     auto* hostPlayHead = getPlayHead();

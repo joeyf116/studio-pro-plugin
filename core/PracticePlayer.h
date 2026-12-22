@@ -65,6 +65,7 @@ public:
         int countRemaining = 0;
         int loopCount = 0;
         bool resting = false;
+        double restSeconds = 0;
     };
 
     State getState() const;
@@ -97,6 +98,7 @@ private:
     std::atomic<double> speed { 1.0 }, position { 0.0 }, pendingSeek { -1.0 };
     std::atomic<double> loopStart { 0.0 }, loopEnd { 0.0 }, duration { 0.0 };
     std::atomic<double> loopRest { 0.0 };
+    std::atomic<double> restLeft { 0 };
     std::atomic<bool> resting { false };
     int restSamples = 0;
     std::atomic<float> volume { 1.0f };

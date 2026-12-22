@@ -225,6 +225,7 @@ void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
             ++loopCount;
         }
     }
+    restLeft = restSamples / hostSampleRate;
     resting = restSamples > 0;
     position = pos;
 }
@@ -405,6 +406,7 @@ PracticePlayer::State PracticePlayer::getState() const
     s.countRemaining = countRemaining.load();
     s.loopCount = loopCount.load();
     s.resting = resting.load();
+    s.restSeconds = restLeft.load();
     s.hasTrack = s.duration > 0.0;
     return s;
 }

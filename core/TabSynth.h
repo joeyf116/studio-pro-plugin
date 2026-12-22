@@ -38,6 +38,11 @@ public:
     /** Per-channel gain (track mute / solo / volume), 0..2. */
     void setChannelGains (const std::array<float, numChannels>& gains);
     void setGain (float gain);
+    using Bank = std::unique_ptr<tsf, void (*) (tsf*)>;
+    static Bank readBank (const juce::File&);
+    void installBank (Bank);
+    juce::String bankName;
+    void setPrograms (const std::array<int, numChannels>& programs);
     void setRoom (float amount) { roomAmount = juce::jlimit (0.0f, 1.0f, amount); }
 
     //==========================================================================
@@ -72,6 +77,8 @@ private:
     void resetChannels();
 
     tsf* synth = nullptr;
+    std::array<int, numChannels> overrides {}, original {};
+    bool programsChanged = false;
 
     juce::SpinLock songLock;
     std::unique_ptr<Song> song;

@@ -20,6 +20,9 @@ export interface Transport {
   pDuration?: number;
   pCount?: number;
   pLoopCount?: number;
+  pitchHz?: number;
+  attack?: number;
+  restSeconds?: number;
   pResting?: boolean;
   analysisId?: number;
   suggestedOffset?: number;
@@ -41,6 +44,11 @@ export type PracticeCommand =
   /** Built-in synth: the tab's MIDI (base64 standard MIDI file, '' = none), its level, per-channel gains. */
   | { cmd: 'syncBacking'; id: number; centre: number }
   | { cmd: 'synthLoad'; data: string }
+  | { cmd: 'programs'; values: number[] }
+  | { cmd: 'bank'; reset?: boolean }
+  | { cmd: 'limit' | 'monitor'; enabled: boolean }
+  | { cmd: 'devices' }
+  | { cmd: 'pedal'; id: string }
   | { cmd: 'synthRoom'; amount: number }
   | { cmd: 'synthVolume'; volume: number }
   | { cmd: 'synthChannels'; gains: number[] };
@@ -54,7 +62,7 @@ export interface LibrarySong {
 export type LibraryRequest =
   | { cmd: 'folder' }
   | { cmd: 'validated'; id: string; ok: boolean; title?: string; artist?: string; tuning?: string }
-  | { cmd: 'list' | 'backup' }
+  | { cmd: 'list' | 'backup'; history?: string }
   | { cmd: 'loaded'; id: string; title: string; artist: string; tuning: string }
   | { cmd: 'open'; id: string }
   | { cmd: 'edit'; id: string; favorite?: boolean; playlist?: string };

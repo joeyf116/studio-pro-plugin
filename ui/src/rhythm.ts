@@ -57,6 +57,16 @@ export class Rhythm {
     try { localStorage.setItem('spt.rhythm', JSON.stringify({ enabled, gain, bars })); } catch { /* optional */ }
   }
 
+  private grid: number[] = [];
+  nearest(seconds: number) {
+    let lo = 0, hi = this.grid.length;
+    while (lo < hi) {
+      const mid = (lo+hi)>>>1;
+      if (this.grid[mid] < seconds) lo=mid+1; else hi=mid;
+    }
+    const a=this.grid[lo-1] ?? -Infinity, b=this.grid[lo] ?? Infinity;
+    return seconds-a < b-seconds ? a : b;
+  }
   setScore(lookup: midi.MidiTickLookup | null, msAtTick: (tick: number) => number) {
     const beats: number[] = [];
     for (const bar of lookup?.masterBars ?? []) {
@@ -72,6 +82,7 @@ export class Rhythm {
         beats.push(ms / 1000, duration, (tick === bar.start ? num : -num) / group);
       }
     }
+    this.grid = beats.filter((_,i)=>i%3===0);
     this.toggle.disabled = this.count.disabled = this.level.disabled = !beats.length;
     this.bridge.practice({ cmd: 'beatGrid', beats });
     this.send();

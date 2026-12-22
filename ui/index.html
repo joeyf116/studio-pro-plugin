@@ -153,6 +153,9 @@
         <footer class="sidebar-footer">
           <details id="appearance">
             <summary>Appearance</summary>
+            <div class="row"><label for="cursor-width">Playhead</label><select id="cursor-width"><option value="2">Fine</option><option value="4">Bold</option><option value="6">Wide</option></select></div>
+            <label class="check"><input id="highlight-bar" type="checkbox" checked> Highlight current bar</label>
+            <label class="check"><input id="auto-hide" type="checkbox"> Hide controls during Focus playback</label>
             <div class="segmented" role="radiogroup" aria-label="Theme">
               <label><input type="radio" name="theme" value="system" /><span>Auto</span></label>
               <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
@@ -167,6 +170,11 @@
           <section aria-labelledby="sec-rhythm">
             <h2 id="sec-rhythm">Timing</h2>
             <div id="rhythm-slot"></div>
+            <details id="monitor"><summary>Live input check</summary>
+              <p class="small muted">Play one clean note per click. Timing is relative to the nearest beat and includes device latency.</p>
+              <strong id="pitch-check">Listening…</strong> <span id="attack-check"></span>
+              <div class="row"><label for="latency">Latency (ms)</label><input id="latency" type="number" min="0" max="500" value="0"></div>
+            </details>
           </section>
           <section aria-labelledby="sec-loop">
             <h2 id="sec-loop">Loop</h2>
@@ -192,8 +200,17 @@
           </section>
         </div>
         <div id="mixer-panel" hidden>
+          <section class="practice-only score-only">
+            <h2>Play along</h2>
+            <select id="mix-mode" aria-label="Mix preset"><option value="custom">Custom mix</option><option value="learn">Learn my part</option><option value="minus">Play my part</option><option value="band">Full band</option><option value="recording">Backing track</option></select>
+            <p class="small muted" id="mix-description"></p>
+            <div class="row"><label for="voice">Part sound</label><select id="voice"><option value="-1">From score</option></select></div>
+            <details><summary>Sound bank</summary><p class="small muted">Use a trusted General MIDI SF2 up to 256 MB. Applies until restart.</p><p class="small" id="bank-name">Built-in Sonivox</p><button id="bank-open">Load SF2…</button> <button id="bank-reset" hidden>Reset</button></details>
+          </section>
         <section aria-labelledby="sec-mix">
           <h2 id="sec-mix">Levels</h2>
+          <button id="clip-alert" hidden title="Lower input gain, then click to clear">Input clipped · Clear</button>
+          <label class="check"><input type="checkbox" id="limit-output"> Limit output peaks</label>
           <div class="mix-row practice-only">
             <label for="mix-synth" title="The tab played by the built-in synth">Tab</label>
             <button id="mute-synth" class="mute" type="button" aria-pressed="false" title="Mute the tab's sound">M<span class="sr-only"> (mute the tab)</span></button>
@@ -280,6 +297,10 @@
         </section>
 
         <!-- Timeline: where you are, how long the song is, and the loop. -->
+        <section id="performance" aria-label="Performance">
+          <div id="stage-info"><strong id="stage-title"></strong><span id="stage-bpm"></span><strong id="stage-progress"></strong><button id="stage-click" aria-pressed="false">Click</button></div>
+          <nav id="stage-sections" aria-label="Song sections"></nav>
+        </section>
         <footer id="timeline" aria-label="Song position">
           <div class="nav" role="group" aria-label="Move">
             <button id="go-start" class="icon-btn" type="button" aria-keyshortcuts="Home" title="Go to the start, or the loop start (Home)">
@@ -442,6 +463,7 @@
         <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Open a file</dd>
         <dt><kbd>?</kbd></dt><dd>Show this list</dd>
       </dl>
+      <details id="bindings"><summary>Keyboard and MIDI controls</summary><div id="bindings-list"></div></details>
       <h3>Mouse</h3>
       <dl class="keys">
         <dt>Click the tab</dt><dd>Move the playhead to that note</dd>

@@ -45,6 +45,10 @@ static juce::AudioBuffer<float> render (bool low, bool high, bool keyed, float r
 
 int main()
 {
+    auto bank = TabSynth::readBank (juce::File{});
+    if (!bank) return 2;
+    auto synth = std::make_unique<TabSynth>();
+    synth->installBank (std::move (bank));
     const auto chord = render (true, true, true, 0);
     const auto global = render (true, true, false, 0);
     const auto wet = render (true, true, true, 0.18f);

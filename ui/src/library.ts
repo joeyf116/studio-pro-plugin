@@ -1,5 +1,6 @@
 import type { Bridge, LibrarySong, Session } from './bridge';
 import './library.css';
+import type { Section } from './trainer';
 
 function line(tag: 'span' | 'strong', text: string) {
   const node = document.createElement(tag);
@@ -21,6 +22,124 @@ export class SongLibrary {
   private list: HTMLElement;
   private message: HTMLElement;
   private bridge: Bridge;
+  private flush = () => {};
+  private recall = (_:string) => {};
+  private pending?: {song:string; passage:string};
+  connect(flush:()=>void, recall:(id:string)=>void) { this.flush=flush; this.recall=recall; }
+  resume(key:string) {
+    if (this.pending?.song===key) this.recall(this.pending.passage);
+    this.pending=undefined;
+  }
+  private history() {
+    const data:Record<string,unknown>={};
+    this.flush();
+    for (const song of this.songs) {
+      for (const key of ['trainer','voices','mix']) {
+        const name='spt.'+key+'.'+song.id;
+        const value=localStorage.getItem(name);
+        if (value) data[name]=JSON.parse(value);
+      }
+    }
+    return data;
+  }
+  private restoreHistory() {
+    const file = document.createElement('input');
+    file.type='file';
+    file.accept='.json';
+    file.onchange = async () => {
+      const chosen=file.files?.[0];
+      if (!chosen) return;
+      let restored=0;
+      try {
+        if(chosen.size>12*1024*1024) throw Error();
+        const backup=JSON.parse(await chosen.text());
+        for(const song of this.songs) {
+          if (!/^[a-f0-9]{16}$/.test(song.id)) continue;
+          const key='spt.trainer.'+song.id;
+          const data=backup[key];
+          if(!data || !Array.isArray(data.sections) || !data.stats || !data.days) continue;
+          if(!data.sections.every((s:Section)=>s && typeof s.name==='string' && typeof s.id==='string'
+            && Number.isInteger(s.from) && s.from>0 && Number.isInteger(s.to) && s.to>=s.from
+            && Number.isFinite(s.speed) && (s.track===undefined || (Number.isInteger(s.track) && s.track>=0))
+            && (!s.note || typeof s.note==='string') && (!s.state || typeof s.state==='string'))) continue;
+          if(!Object.values(data.days).every(n=>typeof n==='number' && Number.isFinite(n) && n>=0)) continue;
+          const existing=JSON.parse(localStorage.getItem(key)||'null');
+          if(existing?.sections?.length || existing?.stats?.seconds || existing?.stats?.loops) continue;
+          localStorage.setItem(key,JSON.stringify(data));
+          const mode='spt.mix.'+song.id, voices='spt.voices.'+song.id;
+          if(!localStorage.getItem(mode) && ['custom','learn','minus','band','recording'].includes(backup[mode]))
+            localStorage.setItem(mode, JSON.stringify(backup[mode]));
+          if(!localStorage.getItem(voices) && backup[voices] && typeof backup[voices]==='object'
+              && Object.values(backup[voices]).every(n=>typeof n==='number' && Number.isInteger(n) && n>=-1 && n<128))
+            localStorage.setItem(voices,JSON.stringify(backup[voices]));
+          if(song.id===this.current) this.reloaded(song.id);
+          restored++;
+        }
+        this.message.textContent='Restored '+restored+' songs. Existing practice history was kept.';
+        if(!this.dialog.querySelector<HTMLElement>('.dashboard')!.hidden) this.dashboard();
+      } catch {this.message.textContent='Could not finish restoring practice.json. Check the file and available storage.';}
+    };
+    file.click();
+  }
+  reloaded = (_id:string)=>{};
+  private dashboard() {
+    const root = this.dialog.querySelector<HTMLElement>('.dashboard')!;
+    const entries:{song:LibrarySong; section:Section}[]=[];
+    let today=0,week=0;
+    let latest:typeof entries[number]|undefined;
+    let history: Record<string,unknown>;
+    try { history=this.history(); } catch { root.textContent='Local practice history unavailable.'; return; }
+    for(const song of this.songs){
+      const data=history['spt.trainer.'+song.id] as {days?:Record<string,number>; sections?:Section[]; last?:string};
+      if (!data) continue;
+      for(let i=0;i<7;i++){
+        const day=new Date();
+        day.setDate(day.getDate()-i);
+        const seconds=data.days?.[day.toDateString()]||0;
+        if(!i) today+=seconds;
+        week+=seconds;
+      }
+      for(const section of data.sections||[]){
+        if(section.queued) entries.push({song,section});
+        if(!latest && section.id && section.id===data.last) latest={song,section};
+      }
+    }
+    root.replaceChildren(line('strong','Today '+time(today)+' · Last 7 days '+time(week)));
+    const open = ({song,section}:typeof entries[number], resume=false)=>{
+      const row=document.createElement('div');
+      const button=document.createElement('button');
+      button.append(line('strong',(resume?'Resume · ':'')+section.name+' — '+(song.title||song.name)),
+        line('span',[section.state||'Learning',Math.round(section.speed*100)+'%',section.best?'Best '+section.best+'%':'', section.note].filter(Boolean).join(' · ')));
+      button.onclick=()=>{
+        this.dialog.close();
+        if (song.id===this.current) this.recall(section.id!);
+        else {
+          this.pending={song:song.id,passage:section.id!};
+          this.bridge.library?.({cmd:'open',id:song.id});
+        }
+      };
+      row.append(button);
+      root.append(row);
+    };
+    if (latest) open(latest,true);
+    else if(this.songs.length){
+      const first=this.songs[0];
+      const resume=document.createElement('button');
+      resume.textContent='Continue · '+(first.title||first.name);
+      resume.onclick=()=>{
+        if(first.id===this.current) this.dialog.close();
+        else this.bridge.library?.({cmd:'open',id:first.id});
+      };
+      root.append(resume);
+    }
+    root.append(line('strong','Practice queue'));
+    entries.sort((a,b)=>a.section.queued!-b.section.queued!).forEach(item=>open(item));
+    const restore=document.createElement('button');
+    restore.textContent='Restore missing history from practice.json…';
+    restore.onclick=()=>this.restoreHistory();
+    root.append(restore);
+    if (!entries.length) root.append(line('span','Save a loop in Practice, then choose + Queue under Practice notes.'));
+  }
 
   constructor(bridge: Bridge) {
     this.bridge = bridge;
@@ -32,6 +151,8 @@ export class SongLibrary {
         <h2 id="library-title">Song library</h2>
         <button type="button" data-close>Close</button>
       </div>
+      <button type="button" data-dashboard aria-pressed="false">Practice dashboard</button>
+      <div class="dashboard" hidden></div>
       <div class="library-tools">
         <input type="search" aria-label="Search songs" placeholder="Search songs, artists or tuning" autofocus>
         <select aria-label="Filter songs"></select>
@@ -40,7 +161,7 @@ export class SongLibrary {
       <p role="status" class="muted"></p>
       <footer>
         <button type="button" data-folder title="Import scores and link matching audio files in this folder">Import folder…</button>
-        <button type="button" data-backup title="Copy scores, session settings and playlists to a folder. External audio and trainer history are excluded.">Back up…</button>
+        <button type="button" data-backup title="Copy scores, session settings and playlists to a folder. Includes trainer history and notes. External audio is excluded.">Back up…</button>
         <button type="button" class="primary" data-add>Open score…</button>
       </footer>`;
     document.body.append(dialog);
@@ -48,8 +169,20 @@ export class SongLibrary {
     this.search = dialog.querySelector('input')!;
     this.filter = dialog.querySelector('select')!;
     this.message = dialog.querySelector('[role=status]')!;
+    const dashboard=dialog.querySelector<HTMLElement>('.dashboard')!;
+    const toggle=dialog.querySelector<HTMLButtonElement>('[data-dashboard]')!;
+    toggle.onclick=()=>{
+      dashboard.hidden=!dashboard.hidden;
+      toggle.setAttribute('aria-pressed',String(!dashboard.hidden));
+      toggle.textContent=dashboard.hidden?'Practice dashboard':'Return to songs';
+      this.list.hidden=!dashboard.hidden;
+      dialog.querySelector<HTMLElement>('.library-tools')!.hidden=!dashboard.hidden;
+      if(!dashboard.hidden) this.dashboard();
+    };
     this.button.setAttribute('aria-haspopup', 'dialog');
     this.button.addEventListener('click', () => {
+      this.flush();
+      if(!dashboard.hidden) toggle.click();
       this.search.value = '';
       this.filter.value = 'all';
       this.message.textContent = 'Loading songs…';
@@ -60,7 +193,10 @@ export class SongLibrary {
     dialog.querySelector('[data-add]')!.addEventListener('click', () => { dialog.close(); bridge.openFile(); });
     dialog.querySelector('[data-folder]')!.addEventListener('click', () => bridge.library?.({ cmd: 'folder' }));
     bridge.onCandidate?.(({ name }) => { this.message.textContent = 'Checking ' + name; });
-    dialog.querySelector('[data-backup]')!.addEventListener('click', () => bridge.library?.({ cmd: 'backup' }));
+    dialog.querySelector('[data-backup]')!.addEventListener('click', () => {
+      try { bridge.library?.({cmd:'backup',history:JSON.stringify(this.history())}); }
+      catch {this.message.textContent='Could not read practice history.';}
+    });
     this.search.addEventListener('input', () => this.render());
     this.filter.addEventListener('change', () => this.render());
     this.search.addEventListener('keydown', e => {
@@ -77,7 +213,9 @@ export class SongLibrary {
       this.filter.value = filter;
       if (!this.filter.value) this.filter.value = 'all';
       this.render();
+      if (!dashboard.hidden) this.dashboard();
       if (message) {
+        this.pending=undefined;
         this.message.textContent = message;
         if (!dialog.open) dialog.showModal();
       }

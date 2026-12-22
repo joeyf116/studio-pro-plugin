@@ -67,6 +67,20 @@ can practice songs without leaving the DAW.
 3. Set a count-in, metronome level, lead-in bars and optional rest between repeats. In **Mixer**, turn down the part you want to play and adjust the backing track.
 4. In **Speed trainer**, choose starting speed, target speed, step size and repetitions. For example, start at 60% and increase by 5 percentage points every three loops. Optionally extend the passage by a bar after reaching the target. Statistics measure playback time, completed loops and speed. They do not grade your playing.
 
+### Focus and hands-free practice
+
+Press **Z** for a larger transport, section buttons, playback BPM, count-in, rest countdown and trainer status. Choose cursor width, bar highlighting and optional control hiding under **Score → Appearance**. Move the pointer or press a key to show hidden controls.
+
+Open **? → Keyboard and MIDI controls** to assign letters or numbers. In the standalone app, choose a MIDI input and press Assign followed by a note or a footswitch sending a nonzero controller value. Use a momentary switch. Assignments are saved locally. Select the device again after restart.
+
+### Play-along mixer
+
+**Learn my part** brings the selected part forward. **Play my part** leaves it out. **Full band** plays all synthesized parts. **Backing track** plays the linked recording without the synth. Switch back to **Custom mix** to restore your mute, solo and level choices. Track edits also return to Custom. Live input remains independent. Tracks sharing a MIDI channel share its instrument and gain.
+
+Choose a part sound or load a trusted, complete General MIDI SF2 with drums (up to 256 MB) for this session. **Limit output peaks** applies a linked sample-peak ceiling to the master output. A latched input warning indicates that the input meter reached full scale.
+
+**Practice → Live input check** estimates single-note pitch and compares isolated attacks to the nearest metronome pulse. Use clean input, leave space between notes and enter measured device latency if available. Chords, distortion and background sound can confuse the estimate. It does not score a performance.
+
 ### Tab sound
 
 Use **Mixer → Room** to adjust the short stereo ambience on the generated tab audio. The default is 18%. Set it to **Dry** to hear the original samples without ambience. The control leaves live input, backing tracks and the click alone.
@@ -140,7 +154,9 @@ Open a score to add it to **Library**. Search by name, artist or tuning, star fa
 
 **Import folder** scans the selected folder only. It skips existing scores and unreadable files. A score named `Verse.gp` can link to `Verse.wav`, `Verse.flac`, `Verse.mp3` or `Verse.ogg`, in that order of preference. Audio stays at its original location. Use the mixer's sync controls to adjust timing.
 
-**Back up library** copies the scores and metadata from `%APPDATA%\StudioProTab\Library` to a new folder. Keep a separate copy of external audio. Named passages and trainer history live in the web view's local storage and are excluded. To restore a backup manually, close the app and copy the saved `.song` and `.json` pairs into the library folder. Keep a copy of any newer sessions before overwriting them.
+In **Practice**, save a loop and expand **Practice notes** to write a reminder, choose a learning status or queue a passage. **Library → Practice dashboard** shows your queue, a resume shortcut and playback time for today and the last seven days. Best speed measures trainer repetitions, not playing accuracy.
+
+**Back up** copies the scores and metadata from `%APPDATA%\StudioProTab\Library` to a new folder. Keep a separate copy of external audio. The backup includes a separate practice.json export of local passages, notes, queue, playback history and mix preferences. Keep SF2 files separately. After restoring the scores, open the Practice dashboard and choose **Restore missing history** to import practice.json. Songs with existing passages or playback history are skipped. To restore a backup manually, close the app and copy the saved `.song` and `.json` pairs into the library folder. Keep a copy of any newer sessions before overwriting them.
 
 ### Building the standalone app
 

@@ -42,6 +42,7 @@ namespace
 
 TabSynth::TabSynth()
 {
+    overrides.fill (-1);
     for (auto& g : channelGain)
         g = 1.0f;
 
@@ -170,6 +171,49 @@ void TabSynth::setChannelGains (const std::array<float, numChannels>& gains)
     gainsChanged = true;
 }
 
+TabSynth::Bank TabSynth::readBank (const juce::File& file)
+{
+    Bank next (nullptr, tsf_close);
+    if (file == juce::File{})
+        next.reset (tsf_load_memory (BinaryData::sonivox_sf2, BinaryData::sonivox_sf2Size));
+    else
+    {
+        juce::MemoryBlock data;
+        if (! file.hasFileExtension ("sf2") || file.getSize() > 256 * 1024 * 1024 || ! file.loadFileAsData (data)
+            || data.getSize() < 12 || std::memcmp (data.getData(), "RIFF", 4) || std::memcmp (static_cast<const char*> (data.getData()) + 8, "sfbk", 4))
+            return next;
+        next.reset (tsf_load_memory (data.getData(), (int) data.getSize()));
+    }
+    if (next)
+    {
+        for (int i = 0; i < 128; ++i)
+            if (tsf_get_presetindex (next.get(), 0, i) < 0) { next.reset(); return next; }
+        if (tsf_get_presetindex (next.get(), 128, 0) < 0 || ! tsf_set_max_voices (next.get(), maxVoices)
+            || ! tsf_channel_init (next.get(), numChannels - 1)) next.reset();
+    }
+    return next;
+}
+
+void TabSynth::installBank (Bank next)
+{
+    if (! next) return;
+    {
+        const juce::SpinLock::ScopedLockType lock (songLock);
+        auto* old = synth;
+        synth = next.release();
+        next.reset (old);
+        tsf_set_output (synth, TSF_STEREO_UNWEAVED, (int) std::lround (sampleRate), -3.0f);
+        resetChannels();
+        needsReset = true;
+    }
+}
+
+void TabSynth::setPrograms (const std::array<int, numChannels>& programs)
+{
+    const juce::SpinLock::ScopedLockType lock (songLock);
+    if (programs != overrides) { overrides = programs; programsChanged = true; }
+}
+
 void TabSynth::setGain (float gain)
 {
     masterGain = juce::jlimit (0.0f, 4.0f, gain);
@@ -178,6 +222,7 @@ void TabSynth::setGain (float gain)
 //==============================================================================
 void TabSynth::prepare (double newSampleRate, int)
 {
+    const juce::SpinLock::ScopedLockType lock (songLock);
     sampleRate = newSampleRate > 0 ? newSampleRate : 44100.0;
     updateRoom();
     room.setSampleRate (sampleRate);
@@ -198,7 +243,8 @@ void TabSynth::resetChannels()
     for (int ch = numChannels - 1; ch >= 0; --ch)
     {
         tsf_channel_sounds_off_all (synth, ch);
-        tsf_channel_set_presetnumber (synth, ch, 0, ch == drumChannel ? 1 : 0);
+        original[(size_t) ch] = 0;
+        tsf_channel_set_presetnumber (synth, ch, juce::jmax (0, overrides[(size_t) ch]), ch == drumChannel ? 1 : 0);
         tsf_channel_set_pitchwheel (synth, ch, 8192);
         tsf_channel_set_pitchrange (synth, ch, 2.0f);
         tsf_channel_set_pan (synth, ch, 0.5f);
@@ -272,7 +318,8 @@ void TabSynth::apply (const Event& e)
             break;
 
         case 0xc0:
-            tsf_channel_set_presetnumber (synth, ch, e.data1, ch == drumChannel ? 1 : 0);
+            original[(size_t) ch] = e.data1;
+            tsf_channel_set_presetnumber (synth, ch, overrides[(size_t) ch] < 0 ? e.data1 : overrides[(size_t) ch], ch == drumChannel ? 1 : 0);
             break;
 
         case 0xe0:
@@ -348,13 +395,14 @@ void TabSynth::renderSamples (juce::AudioBuffer<float>& buffer, int start, int c
 
 void TabSynth::render (juce::AudioBuffer<float>& buffer, double from, double to)
 {
-    if (synth == nullptr)
-        return;
-
     const juce::SpinLock::ScopedTryLockType sl (songLock);
-
-    if (! sl.isLocked())
-        return;
+    if (! sl.isLocked() || synth == nullptr) return;
+    if (programsChanged)
+    {
+        for (size_t ch = 0; ch < numChannels; ++ch)
+            tsf_channel_set_presetnumber (synth, (int) ch, overrides[ch] < 0 ? original[ch] : overrides[ch], ch == drumChannel ? 1 : 0);
+        programsChanged = false;
+    }
 
     updateRoom();
     if (gainsChanged.exchange (false))

@@ -1,4 +1,5 @@
 #pragma once
+#include "InputMonitor.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PracticePlayer.h"
@@ -117,6 +118,8 @@ public:
     PracticePlayer& getPracticePlayer() noexcept { return practice; }
 
     /** Live mix (message thread): gain on the signal passing through, and on the final output. */
+    InputMonitor monitor;
+    std::atomic<bool> limitPeaks { false };
     void setMix (float inputGain, float masterGain) noexcept;
 
     /** Peak levels since the last call (linear), for the UI meters. */
@@ -149,6 +152,7 @@ private:
     std::atomic<bool> runningInApp { false };
 
     std::atomic<float> inputGainTarget { 1.0f }, masterGainTarget { 1.0f };
+    float releaseStep = 0, limiterGain = 1;
     float inputGainCurrent = 1.0f, masterGainCurrent = 1.0f;   // audio thread
     std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
 

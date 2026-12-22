@@ -131,10 +131,11 @@ public:
         return writeMetadata (id, entry) && snapshot (id).replaceWithData (state.getData(), state.getSize());
     }
 
-    bool backup (const juce::File& parent) const
+    bool backup (const juce::File& parent, const juce::String& history = {}) const
     {
         const auto target = parent.getNonexistentChildFile ("StudioProTab Library", "");
         if (target.createDirectory().failed()) return false;
+        if (history.isNotEmpty() && ! target.getChildFile ("practice.json").replaceWithText (history)) return false;
         for (const auto& file : directory().findChildFiles (juce::File::findFiles, false))
             if (valid (file.getFileNameWithoutExtension()) && file.hasFileExtension ("song;json")
                 && ! file.copyFileTo (target.getChildFile (file.getFileName())))

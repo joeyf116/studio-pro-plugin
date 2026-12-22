@@ -64,6 +64,7 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                    .withEventListener ("uiReady", [this] (const juce::var&)
                    {
                        uiReady = true;
+                       webView.emitEventIfBrowserIsVisible ("bank", processor.getPracticePlayer().getSynth().bankName);
                        sendSession();
                    })
                    .withEventListener ("library", [this] (const juce::var& v)
@@ -126,6 +127,8 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
 StudioProTabEditor::~StudioProTabEditor()
 {
     stopTimer();
+    pedal.reset();
+    processor.monitor.enabled = false;
     library.save (processor);
 }
 
@@ -140,11 +143,39 @@ void StudioProTabEditor::resized()
 }
 
 //==============================================================================
+void StudioProTabEditor::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg)
+{
+    if (msg.isNoteOn()) pedalEvent = msg.getNoteNumber();
+    else if (msg.isController() && msg.getControllerValue() > 0) pedalEvent = 128 + msg.getControllerNumber();
+}
+
+void StudioProTabEditor::loadBank (juce::File file)
+{
+    if (pendingBank.valid()) return;
+    nextBank = file.getFileName();
+    webView.emitEventIfBrowserIsVisible ("bank", "Loading…");
+    pendingBank = std::async (std::launch::async, [file] { return TabSynth::readBank (file); });
+}
+
 void StudioProTabEditor::timerCallback()
 {
     if (! uiReady)
         return;
 
+    if (const auto code = pedalEvent.exchange (-1); code >= 0)
+        webView.emitEventIfBrowserIsVisible ("pedal", code);
+    if (pendingBank.valid() && pendingBank.wait_for (std::chrono::seconds (0)) == std::future_status::ready)
+    {
+        auto& synth = processor.getPracticePlayer().getSynth();
+        if (auto bank = pendingBank.get())
+        {
+            synth.installBank (std::move (bank));
+            synth.bankName = nextBank;
+        }
+        else juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Sound bank unchanged",
+                "Choose a complete General MIDI SF2 bank with drums, up to 256 MB.");
+        webView.emitEventIfBrowserIsVisible ("bank", synth.bankName);
+    }
     // The host may restore state (e.g. undo, preset load) while we are open.
     if (const auto gen = processor.getSessionGeneration(); gen != lastSessionGeneration)
     {
@@ -165,8 +196,16 @@ void StudioProTabEditor::timerCallback()
     obj->setProperty ("loopEnd", t.loopEndPpq);
 
     const auto p = processor.getPracticePlayer().getState();
+    if (processor.monitor.enabled)
+    {
+        const auto hz = processor.monitor.readHz();
+        if (hz >= 0) obj->setProperty ("pitchHz", hz);
+        const auto attack = processor.monitor.onset.exchange (-1);
+        if (attack >= 0) obj->setProperty ("attack", attack);
+    }
     obj->setProperty ("pCount", p.countRemaining);
     obj->setProperty ("pLoopCount", p.loopCount);
+    obj->setProperty ("restSeconds", p.restSeconds);
     obj->setProperty ("pResting", p.resting);
     obj->setProperty ("pPos", p.position);
     obj->setProperty ("pSpeed", p.speed);
@@ -337,10 +376,10 @@ void StudioProTabEditor::handleLibrary (const juce::var& v)
     {
         chooser = std::make_unique<juce::FileChooser> ("Choose a folder for your library backup");
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
-            [safe = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
+            [safe = juce::Component::SafePointer (this), history = v.getProperty ("history", "").toString()] (const juce::FileChooser& fc)
             {
                 if (safe != nullptr && fc.getResult().isDirectory())
-                    safe->sendLibrary (safe->library.backup (fc.getResult()) ? "Library backup saved."
+                    safe->sendLibrary (safe->library.backup (fc.getResult(), history) ? "Library backup saved."
                         : "Backup incomplete. Check permissions and free space.");
             });
         return;
@@ -414,7 +453,52 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
     auto& player = processor.getPracticePlayer();
     const auto cmd = v.getProperty ("cmd", {}).toString();
 
-    if (cmd == "play")        player.play();
+    if (cmd == "monitor") processor.monitor.enabled = (bool) v.getProperty ("enabled", false);
+    else if (cmd == "limit") processor.limitPeaks = (bool) v.getProperty ("enabled", false);
+    else if (cmd == "programs")
+    {
+        std::array<int, TabSynth::numChannels> programs;
+        programs.fill (-1);
+        const auto values = v.getProperty ("values", {});
+        if (auto* a = values.getArray())
+            for (int i = 0; i < juce::jmin (a->size(), 16); ++i)
+                if (i != 9) programs[(size_t) i] = juce::jlimit (-1, 127, (int) (*a)[i]);
+        player.getSynth().setPrograms (programs);
+    }
+    else if (cmd == "bank" && ! pendingBank.valid())
+    {
+        if ((bool) v.getProperty ("reset", false)) { loadBank ({}); return; }
+        chooser = std::make_unique<juce::FileChooser> ("Choose a trusted General MIDI SoundFont", juce::File{}, "*.sf2");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [safe = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
+            {
+                if (safe && fc.getResult().existsAsFile()) safe->loadBank (fc.getResult());
+            });
+    }
+    else if (cmd == "devices" && processor.isRunningInApp())
+    {
+        juce::Array<juce::var> list;
+        for (const auto& d : juce::MidiInput::getAvailableDevices())
+        {
+            auto* item = new juce::DynamicObject();
+            item->setProperty ("id", d.identifier);
+            item->setProperty ("name", d.name);
+            list.add (juce::var (item));
+        }
+        webView.emitEventIfBrowserIsVisible ("devices", juce::var (list));
+    }
+    else if (cmd == "pedal" && processor.isRunningInApp())
+    {
+        pedal.reset();
+        const auto device = v.getProperty ("id", "").toString();
+        if (device.isNotEmpty())
+        {
+            pedal = juce::MidiInput::openDevice (device, this);
+            if (pedal) pedal->start();
+            else webView.emitEventIfBrowserIsVisible ("pedal", -1);
+        }
+    }
+    else if (cmd == "play")        player.play();
     else if (cmd == "stop")   player.stop();
     else if (cmd == "seek")   player.seek ((double) v.getProperty ("seconds", 0.0));
     else if (cmd == "speed")  player.setSpeed ((double) v.getProperty ("speed", 1.0));

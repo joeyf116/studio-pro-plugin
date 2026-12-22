@@ -14,9 +14,11 @@ interface Controls {
   seek(): void;
   sync(): void;
   barCount(): number;
+  part(): number;
+  select(index: number): void;
 }
 
-type Section = { bounds?: Bounds | null; name: string; from: number; to: number; speed: number };
+export type Section = { id?: string; queued?: number; note?: string; state?: string; best?: number; track?: number; bounds?: Bounds | null; name: string; from: number; to: number; speed: number };
 type Stats = { seconds: number; loops: number; best: number };
 const defaults: Plan = { start: 60, target: 100, step: 5, repeats: 3, expand: false };
 const range = (from: number, to: number) => from === to ? 'Bar ' + from : 'Bars ' + from + '–' + to;
@@ -70,7 +72,9 @@ export class Trainer {
       const name = input.value.trim();
       const { loopFromBar: from, loopToBar: to, speed } = controls.view;
       if (!name || !from) return;
-      this.sections.unshift({ name, from, to, speed, bounds: controls.bounds() });
+      this.last = Date.now().toString(36);
+      this.active = { id:this.last, name, from, to, speed, track:controls.part(), bounds:controls.bounds() };
+      this.sections.unshift(this.active);
       input.value = '';
       this.renderSections();
       this.save();
@@ -88,11 +92,14 @@ export class Trainer {
   private input(name: string) { return this.root.querySelector<HTMLInputElement>('[name=' + name + ']')!; }
   private status(text: string) { this.find('#training-form [role=status]').textContent = text; }
 
-  load(songKey: string) {
-    if (this.key) this.save();
+  load(songKey: string, restoring = false) {
+    if (this.key && !restoring) this.save();
     this.key = songKey ? 'spt.trainer.' + songKey : '';
     this.stats = { seconds: 0, loops: 0, best: 0 };
     this.sections = [];
+    this.days = {};
+    this.last = "";
+    this.active = undefined;
     this.lastCount = undefined;
     this.lastPlaying = 0;
     this.find('.training-warning').textContent = '';
@@ -101,6 +108,8 @@ export class Trainer {
     this.plan = defaults;
     try {
       const data = this.key && JSON.parse(localStorage.getItem(this.key) || 'null');
+      if (data?.days) this.days = data.days;
+      this.last = data?.last || '';
       if (data?.plan && validPlan(data.plan)) this.plan = data.plan;
       if (data?.stats && [data.stats.seconds, data.stats.loops, data.stats.best].every(n => Number.isFinite(n) && n >= 0))
         this.stats = data.stats;
@@ -109,23 +118,44 @@ export class Trainer {
           && Number.isInteger(s.from) && Number.isInteger(s.to) && s.from > 0 && s.to >= s.from
           && s.to <= this.controls.barCount() && Number.isFinite(s.speed) && s.speed >= 0.25 && s.speed <= 1.5);
     } catch { /* Local preferences are optional. */ }
+    this.sections.forEach((s,i)=>{s.id ||= 'old-'+i;});
     this.writePlan();
     this.renderSections();
     this.renderStats();
     this.refresh();
   }
 
-  private save() {
+  save() {
     if (!this.key) return;
     this.lastSaved = performance.now();
     try {
-      localStorage.setItem(this.key, JSON.stringify({ plan: this.plan, sections: this.sections, stats: this.stats }));
+      localStorage.setItem(this.key, JSON.stringify({ days:this.days, last:this.last, plan: this.plan, sections: this.sections, stats: this.stats }));
     } catch { this.find('.training-warning').textContent = 'Changes will only last for this session.'; }
   }
 
   private writePlan() {
     for (const key of ['start', 'target', 'step', 'repeats'] as const) this.input(key).value = String(this.plan[key]);
     this.input('expand').checked = this.plan.expand;
+  }
+
+  private days: Record<string,number> = {};
+  private last = '';
+  private active?: Section;
+
+  recall(id: string) {
+    const s = this.sections.find(section => section.id === id);
+    if (!s) return;
+    this.end('');
+    this.active = s;
+    this.last = id;
+    if (s.track !== undefined && this.controls.part() !== s.track) this.controls.select(s.track);
+    this.controls.setLoop(s.from, s.to);
+    this.controls.restoreBounds(s.bounds);
+    this.controls.setSpeed(s.speed);
+    this.controls.sync();
+    this.controls.seek();
+    this.refresh();
+    this.save();
   }
 
   private renderSections() {
@@ -136,15 +166,27 @@ export class Trainer {
       detail.textContent = (s.bounds ? 'A–B · ' : '') + range(s.from, s.to) + ' · ' + Math.round(s.speed * 100) + '%';
       recall.textContent = s.name;
       recall.append(detail);
-      recall.onclick = () => {
-        this.end('');
-        this.controls.setLoop(s.from, s.to);
-        this.controls.restoreBounds(s.bounds);
-        this.controls.setSpeed(s.speed);
-        this.controls.sync();
-        this.controls.seek();
-        this.refresh();
+      recall.onclick = () => this.recall(s.id!);
+      const more = document.createElement('details');
+      more.innerHTML = '<summary>Practice notes</summary><select aria-label="Progress"><option>Learning</option><option>Improving</option><option>Comfortable</option></select><textarea maxlength="500" placeholder="What to work on" aria-label="Practice notes"></textarea>';
+      const state = more.querySelector('select')!;
+      const notes = more.querySelector('textarea')!;
+      state.value = s.state || 'Learning';
+      notes.value = s.note || '';
+      state.onchange = () => {s.state = state.value; this.save();};
+      notes.oninput = () => {s.note = notes.value; this.save();};
+      const queue = document.createElement('button');
+      queue.title = 'Toggle practice queue';
+      queue.textContent = s.queued ? 'Queued' : '+ Queue';
+      queue.setAttribute('aria-pressed',String(!!s.queued));
+      queue.onclick = () => {
+        s.queued = s.queued ? 0 : Date.now();
+        queue.textContent = s.queued ? 'Queued' : '+ Queue';
+        queue.setAttribute('aria-pressed',String(!!s.queued));
+        this.save();
       };
+      if (document.body.classList.contains('app')) more.append(queue);
+      if (s.best) detail.textContent += ' · Best '+s.best+'%';
       const remove = document.createElement('button');
       remove.textContent = '×';
       remove.setAttribute('aria-label', 'Remove ' + s.name);
@@ -160,7 +202,7 @@ export class Trainer {
         this.renderSections();
         this.save();
       };
-      row.append(recall, remove);
+      row.append(recall, remove, more);
       return row;
     }));
   }
@@ -207,6 +249,10 @@ export class Trainer {
     c.play();
   }
 
+  progressText() {
+    return this.round ? this.round.speed+'% · '+(this.round.done+1)+' / '+this.plan.repeats : Math.round(this.controls.view.speed*100)+'%';
+  }
+
   private progress() {
     if (!this.round) return;
     this.status(this.round.speed + '% · Repeat ' + (this.round.done + 1) + ' of ' + this.plan.repeats);
@@ -242,12 +288,28 @@ export class Trainer {
       return;
     }
     const before = Math.floor(this.stats.seconds);
-    if (this.lastPlaying && !t.pResting) this.stats.seconds += Math.min(now - this.lastPlaying, 500) / 1000;
+    if (this.lastPlaying && !t.pResting) {
+      const elapsed = Math.min(now - this.lastPlaying, 500) / 1000;
+      this.stats.seconds += elapsed;
+      const day = new Date().toDateString();
+      this.days[day] = (this.days[day] || 0) + elapsed;
+    }
     this.lastPlaying = t.pResting ? 0 : now;
     if (wraps) {
       this.stats.loops += wraps;
       if (this.round) {
         this.stats.best = Math.max(this.stats.best, this.round.speed);
+        const active = this.active;
+        if (active && active.from===this.from && active.to===this.round.end
+            && (active.track===undefined || active.track===c.part())
+            && JSON.stringify(active.bounds??null)===JSON.stringify(c.bounds())) {
+          active.best = Math.max(active.best||0,this.round.speed);
+        }
+        if (active && active.best) {
+          const index = this.sections.indexOf(active);
+          const label = this.root.querySelectorAll('.passages small')[index];
+          if (label) label.textContent = (label.textContent||'').split(' · Best')[0] + ' · Best ' + active.best + '%';
+        }
         const next = advance(this.plan, this.round, wraps, c.barCount());
         if (next) {
           if (next.end !== this.round.end) {
