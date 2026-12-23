@@ -139,15 +139,16 @@ bool TabSynth::loadMidi (const void* data, size_t size, juce::String& error, boo
     return true;   // the old song is freed here, on the message thread
 }
 
-std::vector<double> TabSynth::noteOnsets() const
+std::vector<BackingSync::Note> TabSynth::noteOnsets() const
 {
     // Only the message thread replaces the song. The audio thread only reads its events.
-    std::vector<double> times;
+    constexpr int drums = 9;
+    std::vector<BackingSync::Note> notes;
     if (song != nullptr)
         for (const auto& event : song->events)
             if ((event.status & 0xf0) == 0x90 && event.data2 != 0)
-                times.push_back (event.time);
-    return times;
+                notes.push_back ({ event.time, (event.status & 0x0f) == drums ? -1 : (int) event.data1 });
+    return notes;
 }
 
 void TabSynth::clear()
