@@ -6,6 +6,20 @@
 
 struct tsf;
 
+// Single audio writer, UI consumes the highest sample since its previous poll.
+class SourcePeak
+{
+public:
+    void push (float peak) noexcept
+    {
+        if (peak > value.load (std::memory_order_relaxed))
+            value.store (peak, std::memory_order_relaxed);
+    }
+    float take() noexcept { return value.exchange (0.0f, std::memory_order_relaxed); }
+private:
+    std::atomic<float> value { 0.0f };
+};
+
 //==============================================================================
 /** Plays the tab itself: the MIDI that alphaTab generates from the Guitar Pro
     file, through a General MIDI sound bank (TinySoundFont + Sonivox), so a song
@@ -22,6 +36,7 @@ struct tsf;
 class TabSynth
 {
 public:
+    SourcePeak tabPeak;
     TabSynth();
     ~TabSynth();
 
@@ -86,6 +101,7 @@ private:
     std::atomic<double> songLength { 0.0 };
 
     std::array<std::atomic<float>, numChannels> channelGain;
+    float currentGain = 1.0f;
     std::atomic<float> masterGain { 1.0f };
     std::atomic<bool> gainsChanged { true }, needsReset { true };
 

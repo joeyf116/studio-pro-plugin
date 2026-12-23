@@ -125,7 +125,7 @@ export function setupStudio(bridge: Bridge, actions: Record<string, () => void>)
       }
     },
     frame(t:Transport, tick:number, bpm:number, title:string, progress:string) {
-      if ((t.iLvl||0)>=1) get('clip-alert').hidden=false;
+      if ((t.rawLvl ?? t.iLvl ?? 0)>=0.999) get('clip-alert').hidden=false;
       const active=document.body.matches('.focused.practice.has-score');
       document.body.classList.toggle('concert-hide',active && hide.checked && !!t.pPlaying && performance.now()-interaction>3500);
       if (!active) return;

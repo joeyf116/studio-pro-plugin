@@ -1,3 +1,4 @@
+import { setupBalance } from './balance';
 import { Trainer } from './trainer';
 import { Rhythm } from './rhythm';
 import { SongLibrary } from './library';
@@ -104,7 +105,7 @@ const devAppMode = new URLSearchParams(location.search).has('app');
 // State
 // ---------------------------------------------------------------------------
 const view = {
-  startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
+  startBar: 1, trackIndex: 0, zoom: 1.5, staveProfile: 'default', loopFromBar: 0, loopToBar: 0,
   mode: 'host' as 'host' | 'practice', audioOffset: 0, speed: 1, volume: 1,
   inputGain: 1, masterGain: 1, inputMute: false, backingMute: false, loopEnabled: true,
   synthGain: 1, synthMute: false, trackMix: '', youtubeId: '', videoOffset: 0, videoSync: '',
@@ -157,7 +158,9 @@ const api = new alphaTab.AlphaTabApi(ui.alphaTab, {
   },
   display: {
     layoutMode: alphaTab.LayoutMode.Page,
-    scale: 1,
+    scale: 1.5,
+    systemPaddingTop: 14,
+    systemPaddingBottom: 14,
   },
   player: {
     // We draw our own cursor from Studio Pro's playhead; no built-in synth.
@@ -409,7 +412,17 @@ const latency=el<HTMLInputElement>('latency');
 latency.value=read('latency','0');
 latency.onchange=()=>{if(latency.validity.valid)store('latency',latency.value);};
 monitor.ontoggle=()=>bridge.practice({cmd:'monitor',enabled:monitor.open});
+const balance = setupBalance(
+  () => ({ inputGain: view.inputGain, synthGain: view.synthGain, masterGain: view.masterGain, volume: view.volume }),
+  gains => {
+    Object.assign(view, gains);
+    syncMixFaders();
+    sendMix();
+    saveView();
+  }
+);
 bridge.onTransport((t) => {
+  balance.frame(t);
   transport = { ...t, receivedAt: performance.now() };
   if (monitor.open && t.pitchHz!==undefined) {
     const note = 69 + 12*Math.log2(t.pitchHz/440);
@@ -428,6 +441,7 @@ bridge.onTransport((t) => {
 });
 
 bridge.onSession((s: Session) => {
+  balance.reset();
   library.session(s);
   resetBounds();
   songKey = s.libraryId || s.name;
@@ -440,7 +454,7 @@ bridge.onSession((s: Session) => {
   resetSync();
   view.startBar = s.startBar ?? 1;
   view.trackIndex = s.trackIndex ?? 0;
-  view.zoom = s.zoom || 1;
+  view.zoom = s.zoom || 1.5;
   view.staveProfile = s.staveProfile || 'default';
   view.loopFromBar = s.loopFromBar ?? 0;
   view.loopToBar = s.loopToBar ?? 0;
@@ -504,6 +518,11 @@ bridge.onSession((s: Session) => {
   const fixed = fixForcedBeamsAcrossTuplets(loaded);
   if (fixed > 0) console.info(`Adjusted beaming on ${fixed} beat(s) to avoid an alphaTab drawing bug`);
   if (view.trackIndex >= loaded.tracks.length) view.trackIndex = 0;
+  // Phrase breaks cap the row length while still letting dense bars wrap sooner.
+  loaded.stylesheet.barNumberDisplay = alphaTab.model.BarNumberDisplay.AllBars;
+  for (const track of loaded.tracks) {
+    for (let bar = 4; bar < loaded.masterBars.length; bar += 4) track.addLineBreaks(bar);
+  }
   applyStaffDisplay(loaded);
   api.renderScore(loaded, [view.trackIndex]);
 });
@@ -548,6 +567,10 @@ function syncControls() {
   ui.pSpeed.value = String(Math.round(view.speed * 100));
   showSpeed();
   ui.pOffset.value = String(view.audioOffset);
+  syncMixFaders();
+}
+
+function syncMixFaders() {
   ui.pVolume.value = String(Math.round(view.volume * 100));
   ui.mixInput.value = String(Math.round(view.inputGain * 100));
   ui.mixMaster.value = String(Math.round(view.masterGain * 100));
@@ -698,6 +721,7 @@ function applyTheme() {
   const c = (hex: string) => alphaTab.model.Color.fromJson(hex)!;
   const ink = darkScore ? '#e9e5dc' : '#000000';
   const soft = darkScore ? '#8d897f' : '#a5a5a5';
+  res.barNumberFont.size = 12;
   res.mainGlyphColor = c(ink);
   res.secondaryGlyphColor = c(darkScore ? '#e9e5dc66' : '#00000066');
   res.scoreInfoColor = c(ink);
@@ -738,7 +762,7 @@ ui.sidebarToggle.addEventListener('click', () => setSidebar(document.body.classL
 function restoreSidebar() {
   let saved: string | null = null;
   try { saved = localStorage.getItem('spt.sidebar'); } catch { /* storage unavailable */ }
-  setSidebar(!compactSidebar.matches && saved !== '0', false);
+  setSidebar(!compactSidebar.matches && saved === '1', false);
 }
 restoreSidebar();
 compactSidebar.addEventListener('change', restoreSidebar);
@@ -748,6 +772,9 @@ ui.viewport.addEventListener('pointerdown', () => {
 
 function applyDisplaySettings() {
   api.settings.display.scale = view.zoom;
+  // The title and artist already appear in the toolbar.
+  api.settings.notation.elements.set(alphaTab.NotationElement.ScoreTitle, false);
+  api.settings.notation.elements.set(alphaTab.NotationElement.ScoreArtist, false);
   // The Tab / Both / Notes choice is applied to the staves themselves (below), not
   // through alphaTab's stave profiles: a profile that asks for notation a staff
   // doesn't have (e.g. "Notes" on a tab-only part, "Tab" on drums) leaves the
@@ -1088,6 +1115,8 @@ window.addEventListener('keydown', (e) => {
       else if (compactSidebar.matches && !document.body.classList.contains('sidebar-hidden')) setSidebar(false, false);
       else setLoop(0, 0);
       break;
+    case '.': if (score) stepZoom(1); break;
+    case ',': if (score) stepZoom(-1); break;
     case 'z': case 'Z': if (score) setFocus(!document.body.classList.contains('focused')); break;
     case 'g': case 'G': if (score && view.mode === 'practice') goToBar(); break;
     case '[': selectTrack(view.trackIndex - 1); break;
@@ -2033,8 +2062,12 @@ function followLine(mbb: MasterBarBounds) {
   lastSystem = system;
   const { y, h } = system.realBounds;
   const vp = ui.viewport;
-  if (y >= vp.scrollTop && y + h <= vp.scrollTop + vp.clientHeight) return;
-  const margin = Math.max(0, Math.min(vp.clientHeight * 0.12, vp.clientHeight - h));
+  // Turn the page a line early only when both rows actually fit.
+  const next = api.renderer.boundsLookup?.staffSystems[system.index + 1]?.realBounds;
+  const pairHeight = next ? next.y + next.h - y : h;
+  const visibleHeight = pairHeight <= vp.clientHeight ? pairHeight : h;
+  if (y >= vp.scrollTop && y + visibleHeight <= vp.scrollTop + vp.clientHeight) return;
+  const margin = Math.max(0, Math.min(vp.clientHeight * 0.12, vp.clientHeight - visibleHeight));
   vp.scrollTop = Math.max(0, y - margin);
   expectedScrollTop = vp.scrollTop;
 }

@@ -66,7 +66,7 @@ public:
         juce::String scoreName;
         int startBar = 1;          // Studio Pro bar where bar 1 of the score starts
         int trackIndex = 0;
-        double zoom = 1.0;
+        double zoom = 1.5;
         juce::String staveProfile { "default" };
         int loopFromBar = 0;       // practice loop picked in the tab (score bar numbers, 0 = none)
         int loopToBar = 0;
@@ -98,7 +98,7 @@ public:
     struct ViewSettings
     {
         int startBar = 1, trackIndex = 0;
-        double zoom = 1.0;
+        double zoom = 1.5;
         juce::String staveProfile;
         int loopFromBar = 0, loopToBar = 0;
         bool loopEnabled = true;
@@ -125,7 +125,7 @@ public:
     void setMix (float inputGain, float masterGain) noexcept;
 
     /** Peak levels since the last call (linear), for the UI meters. */
-    struct Levels { float input = 0.0f, output = 0.0f; };
+    struct Levels { float input, output, raw, tab, backing, beforeLimiter; };
     Levels takePeakLevels() noexcept;
 
     /** Loads (or with an empty file, clears) the practice backing track and remembers its path. */
@@ -156,6 +156,7 @@ private:
     std::atomic<float> inputGainTarget { 1.0f }, masterGainTarget { 1.0f };
     float releaseStep = 0, limiterGain = 1;
     float inputGainCurrent = 1.0f, masterGainCurrent = 1.0f;   // audio thread
+    SourcePeak rawPeak, mixPeak;
     std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
 
     void applyMix (const Session&);

@@ -57,6 +57,7 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
                       play.isPlaying && !play.resting && play.countRemaining == 0 ? play.position : -1, play.speed);
     }
 
+    rawPeak.push (peakOf());
     // Mix: the live signal (guitar / amp), ramped to avoid clicks.
     const auto inTarget = inputGainTarget.load();
     buffer.applyGainRamp (0, numSamples, inputGainCurrent, inTarget);
@@ -69,6 +70,7 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const auto masterTarget = masterGainTarget.load();
     buffer.applyGainRamp (0, numSamples, masterGainCurrent, masterTarget);
     masterGainCurrent = masterTarget;
+    mixPeak.push (peakOf());
     // Linked sample peak limiter. Preserve stereo balance and add no lookahead latency.
     if (limitPeaks.load())
     {
@@ -144,7 +146,8 @@ void StudioProTabProcessor::setMix (float inputGain, float masterGain) noexcept
 
 StudioProTabProcessor::Levels StudioProTabProcessor::takePeakLevels() noexcept
 {
-    return { inputPeak.exchange (0.0f), outputPeak.exchange (0.0f) };
+    return { inputPeak.exchange (0.0f), outputPeak.exchange (0.0f), rawPeak.take(),
+             practice.getSynth().tabPeak.take(), practice.backingPeak.take(), mixPeak.take() };
 }
 
 void StudioProTabProcessor::applyMix (const Session& s)

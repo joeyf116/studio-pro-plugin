@@ -49,8 +49,8 @@
 
     <!-- Song and active part. -->
     <header id="topbar">
-      <button id="sidebar-toggle" class="icon-btn" type="button" aria-controls="sidebar" aria-expanded="true" title="Show or hide the sidebar">
-        <svg aria-hidden="true"><use href="#i-menu" /></svg><span class="sr-only">Sidebar</span>
+      <button id="sidebar-toggle" aria-label="Tools" class="icon-btn" type="button" aria-controls="sidebar" aria-expanded="false" title="Score, practice and mixer controls">
+        <svg aria-hidden="true"><use href="#i-menu" /></svg><span class="tools-label">Tools</span>
       </button>
 
       <span class="brand" title="StudioProTab">
@@ -234,7 +234,11 @@
           <div id="mix-tracks" class="practice-only"></div>
         <section aria-labelledby="sec-mix">
           <h2 id="sec-mix">Levels</h2>
-          <button id="clip-alert" hidden title="Lower input gain, then click to clear">Input clipped · Clear</button>
+          <div id="balance-tools" hidden>
+            <div class="row"><button type="button" id="balance">Auto-balance</button><button type="button" id="undo-balance" hidden>Undo</button></div>
+            <div class="small muted" id="balance-status" role="status">Play your loudest passage and strum for 7 seconds.</div>
+          </div>
+          <button id="clip-alert" hidden title="Check the amp or interface gain. Click to clear.">Hot guitar input · Check amp or interface</button>
           <label class="check"><input type="checkbox" id="limit-output"> Limit output peaks</label>
           <div class="mix-row practice-only">
             <label for="mix-synth" title="The tab played by the built-in synth">Tab</label>
@@ -481,6 +485,7 @@
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next track</dd>
         <dt><kbd>F</kbd></dt><dd>Follow the cursor or resume after scrolling</dd>
         <dt><kbd>G</kbd></dt><dd>Go to a bar or section</dd>
+        <dt><kbd>,</kbd> / <kbd>.</kbd></dt><dd>Zoom music out or in</dd>
         <dt><kbd>Z</kbd></dt><dd>Toggle focus mode</dd>
         <dt><kbd>B</kbd></dt><dd>Show / hide the fretboard on fretted tracks</dd>
         <dt><kbd>V</kbd></dt><dd>Show / hide the video</dd>

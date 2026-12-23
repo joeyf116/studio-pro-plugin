@@ -232,6 +232,10 @@ void StudioProTabEditor::timerCallback()
     const auto levels = processor.takePeakLevels();
     obj->setProperty ("iLvl", levels.input);
     obj->setProperty ("oLvl", levels.output);
+    obj->setProperty ("rawLvl", levels.raw);
+    obj->setProperty ("tabLvl", levels.tab);
+    obj->setProperty ("backingLvl", levels.backing);
+    obj->setProperty ("mixLvl", levels.beforeLimiter);
 
     if (backingAnalysis.valid() && webView.isShowing()
         && backingAnalysis.wait_for (std::chrono::seconds (0)) == std::future_status::ready)

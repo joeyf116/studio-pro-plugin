@@ -257,3 +257,13 @@ picker, and a fake 120 bpm transport runs (Space = play/stop, Home = rewind).
 Set a loop and choose the start speed, target, increase and repetitions in **Practice**. The preview counts all repetitions, including added bars if enabled. Name and save the passage to keep its training plan. Use **Saved passages** at the top of Practice to reopen it. Playback starts when you press **Start training**.
 
 Use **Edit passage & notes** to rename a drill or choose **Use current trainer settings** to replace its plan while keeping the original loop, notes and history. Passages saved before 1.8 use the current trainer settings until you attach a plan.
+
+### Music Stand
+
+The score opens with Tools collapsed unless you saved an open sidebar. New sessions start at 150% zoom. Use comma and period to shrink or enlarge the score. Four-bar groups wrap earlier when needed. Follow keeps the next line in sight when both lines fit. Scroll manually to browse, then press **F** to return.
+
+### Auto-balance
+
+Open **Tools → Mixer → Levels**. Play the loudest section of the song, click **Auto-balance** and keep strumming at performance volume for seven seconds. The first five seconds measure the live guitar, synthesized tab mix and backing track independently. The final two check their combined output before limiting. Auto-balance only reduces levels. It leaves the linked output sample limiter enabled to catch later peaks. **Undo** restores the previous levels and limiter setting.
+
+These adjustments affect the app mix. Individual Guitar Pro instruments share a synth output. Auto-balance does not change hardware gain, direct monitoring, or downstream DAW effects. If the guitar input is already distorted, check interface gain and amp output before repeating. The limiter controls sample peaks and cannot guarantee true-peak protection or repair recorded distortion.

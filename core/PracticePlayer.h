@@ -27,6 +27,7 @@ public:
     // Audio thread
     void prepare (double sampleRate, int maximumBlockSize);
     /** Adds the backing track (if any) to the buffer and advances the clock. */
+    SourcePeak backingPeak;
     void process (juce::AudioBuffer<float>& buffer);
 
     //==========================================================================
@@ -101,6 +102,7 @@ private:
     std::atomic<double> restLeft { 0 };
     std::atomic<bool> resting { false };
     int restSamples = 0;
+    float currentVolume = 1.0f;
     std::atomic<float> volume { 1.0f };
 
     juce::SpinLock beatLock;

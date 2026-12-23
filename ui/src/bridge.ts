@@ -28,6 +28,10 @@ export interface Transport {
   suggestedOffset?: number;
   /** Peak levels since the last update (linear, 1 = 0 dBFS): guitar/input after its fader, and the final output. */
   iLvl?: number;
+  rawLvl?: number;
+  tabLvl?: number;
+  backingLvl?: number;
+  mixLvl?: number;
   oLvl?: number;
 }
 
@@ -160,7 +164,7 @@ function juceBridge(backend: JuceBackend): Bridge {
 function devBridge(): Bridge {
   let sessionHandler: Handler<Session> | null = null;
   let transportHandler: Handler<Transport> | null = null;
-  const settings = { startBar: 1, trackIndex: 0, zoom: 1, staveProfile: 'default', loopFromBar: 0, loopToBar: 0 };
+  const settings = { startBar: 1, trackIndex: 0, zoom: 1.5, staveProfile: 'default', loopFromBar: 0, loopToBar: 0 };
 
   const t: Transport = { ppq: 0, bpm: 120, num: 4, den: 4, playing: false, valid: true, looping: false, loopStart: 12, loopEnd: 24 };
   const p = { resumeAt: 0, rest: 0, wraps: 0, pos: 0, speed: 1, playing: false, loop: { enabled: false, start: 0, end: 0 } };

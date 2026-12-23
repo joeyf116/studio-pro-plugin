@@ -100,3 +100,27 @@ body.focused #focus { background: #22242a; }
 #part-title { display: block; overflow-wrap: anywhere; }
 #info-tuning { font-variant-numeric: tabular-nums; word-spacing: 3px; line-height: 1.8; }
 #capo-badge { margin-left: 6px; color: #ffc478; white-space: nowrap; }
+
+/* Music Stand */
+#topbar #sidebar-toggle { width:auto; gap:6px; padding-inline:7px; }
+#sidebar-toggle[aria-expanded=true] { background:var(--control-hover); }
+#bar-highlight { background:rgba(255,166,42,.13); border-radius:4px; }
+@media(max-width:1050px) {
+  #sidebar-toggle .tools-label { display:none; }
+  #topbar #sidebar-toggle { padding-inline:4px; }
+}
+@container (min-width: 1120px) {
+  body.practice.has-score #timeline {
+    grid-template-columns:auto auto minmax(100px,1fr) auto auto auto;
+    grid-template-areas:"nav pos strip transport loop status";
+    gap:12px;
+    padding:10px 16px;
+  }
+  #timeline #p-speed { width:86px; }
+  #timeline #status { max-width:105px; }
+}
+/* Keep the playhead below the fret digits, even on sustained chords. */
+#score-wrap #cursor { z-index:1; }
+@media(min-width:1051px) {
+  body.has-score #topbar .brand-name { display:none; }
+}

@@ -267,7 +267,19 @@ void PracticePlayer::processSong (juce::AudioBuffer<float>& buffer, double pos, 
         const auto gain = volume.load();
 
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-            buffer.addFrom (ch, 0, outputScratch[(size_t) juce::jmin (ch, 1)].data(), outCount, gain);
+        {
+            const auto* source = outputScratch[(size_t) juce::jmin (ch, 1)].data();
+            if (outCount > 0)
+            {
+                const auto range = juce::FloatVectorOperations::findMinAndMax (source, outCount);
+                backingPeak.push (gain * juce::jmax (std::abs (range.getStart()), std::abs (range.getEnd())));
+            }
+            if (currentVolume != gain && gain > 0 && currentVolume > 0)
+                buffer.addFromWithRamp (ch, 0, source, outCount, currentVolume, gain);
+            else
+                buffer.addFrom (ch, 0, source, outCount, gain);
+        }
+        currentVolume = gain;
 
         if (pos >= duration.load() + 0.5 && ! synth.hasSong())
             playing = false;   // ran off the end of the backing track

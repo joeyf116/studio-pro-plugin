@@ -377,6 +377,9 @@ void TabSynth::renderSamples (juce::AudioBuffer<float>& buffer, int start, int c
         tsf_render_float (synth, scratch.data(), n, 0);
         room.processStereo (scratch.data(), scratch.data() + n, n);
 
+        const float initialGain = currentGain > 0 ? currentGain : gain;
+        const float step = (gain - initialGain) / (float) n;
+        currentGain = gain;
         if (gain > 0.0f && outChannels > 0)
         {
             for (int ch = 0; ch < outChannels; ++ch)
@@ -384,8 +387,14 @@ void TabSynth::renderSamples (juce::AudioBuffer<float>& buffer, int start, int c
                 auto* dest = buffer.getWritePointer (ch, start);
                 const auto* src = scratch.data() + juce::jmin (ch, 1) * n;
 
+                float peak = 0;
                 for (int i = 0; i < n; ++i)
-                    dest[i] += (outChannels == 1 ? 0.5f * (src[i] + src[n + i]) : src[i]) * gain;
+                {
+                    const auto sample = (outChannels == 1 ? 0.5f * (src[i] + src[n + i]) : src[i]) * (initialGain + step * (float) i);
+                    peak = juce::jmax (peak, std::abs (sample));
+                    dest[i] += sample;
+                }
+                tabPeak.push (peak);
             }
         }
 
