@@ -180,6 +180,33 @@ First run:
 The app remembers the audio device, the amp plug-in and its settings, and the
 song, loops and speed between runs (`%APPDATA%\StudioProTab\StudioProTab Practice.settings`).
 
+## Behringer FLOW 8 mixer
+
+Open **Audio → FLOW 8 mixer** in the standalone app or **Mixer → FLOW 8 mixer** in either build. The hardware mixer works without a score and is independent of the software playback mixer.
+
+### Guitar setup
+
+1. Connect the rear USB data port to the computer and power the mixer. Install the [FLOW 8 ASIO driver](https://www.behringer.com/en/products/0603-AEW) on Windows if needed.
+2. Keep **Recording (10×4)** for individual instrument inputs. Streaming (2×4) is for sending a stereo mix to the computer. Both modes have four USB playback channels. Close audio clients before changing USB modes.
+3. For guitar on **6R**, choose **FLOW ASIO Driver** in Audio → Audio setup, enable only input 6 and choose a stereo playback pair. Try 48 kHz and 128 samples. Check the return routing for USB Out 1/2 or 3/4 in FLOW Mix. Avoid feeding Main L/R back into your amp input.
+4. Pick your amp in **Amp → Choose amp plug-in**. If you hear both dry and processed guitar, check direct monitoring and the USB input tap in FLOW Mix.
+5. In the FLOW 8 panel choose **FLOW 8 MIDI OUT** and **Connect**. If missing, check the USB cable, close other MIDI controllers and refresh. Connecting sends no settings. Closing the panel releases the MIDI port. Use **5/6** for the 6R guitar because MIDI addresses this pair together.
+
+### Hardware controls
+
+| Panel | Settings |
+|---|---|
+| Inputs | Main level, pan or balance, mute, solo, four EQ bands, sends to both monitors and both effects. Analog channels also have gain, low cut and compression. Phantom power is limited to inputs 1 and 2. |
+| Outputs | Main and monitor levels, limiters and nine EQ bands. Main balance and FX return levels. |
+| Effects | 16 presets per processor, percentage and A/B parameters, returns, global FX mute and tap tempo for FX 2 presets 1–12 (50–250 BPM). |
+| Snapshots | Recall slots 1–15. Program 16 resets the mixer and requires typed confirmation. |
+
+**USB controls are one-way.** Slider positions start as previews. Adjust a slider and press Send. Once sent, optional Live faders transmit further movements immediately. Switches, preset loads and taps send directly. The displayed units are estimates. Last sent values can become stale if you change the hardware elsewhere. Close and reopen to clear them. Snapshot recall clears all last sent values.
+
+Save a known-good snapshot and lower monitoring volume before making changes. Check equipment compatibility before switching 48 V or recalling a snapshot. Use FLOW Mix for actual readings, routing, monitor pre/post settings, output delays, channel links and snapshot storage.
+
+References include [Behringer's MIDI chart, pages 44–45](https://mediadl.musictribe.com/media/PLM/data/docs/P0DNM/QSG_BE_0603-AEW_FLOW-8_WW.pdf#page=23), [USB routing notes](https://cdn.mediavalet.com/aunsw/musictribe/DYE-BagROU-mTknESdbSdg/v_us3QSo9k6hOGeXI5KB1g/Original/BE-P0DNM-FLOW8-Firmware_V11739.pdf) and [community USB readback notes](https://github.com/abelroes/flow-8-midi/blob/main/docs/MANUAL.md).
+
 ## Using it in Studio Pro
 
 1. Insert **StudioProTab** as an effect on any track (an empty audio track works fine).

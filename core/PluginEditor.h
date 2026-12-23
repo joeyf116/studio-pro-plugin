@@ -4,6 +4,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 #include "SongLibrary.h"
+#include "Flow8Midi.h"
 
 //==============================================================================
 /** Hosts the alphaTab web UI in a WebView (WebView2 on Windows) and bridges it
@@ -22,6 +23,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void openFlowMixer();
 
 private:
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
@@ -36,6 +38,8 @@ private:
     juce::MemoryBlock candidateData;
     int imported = 0, skipped = 0;
     void nextCandidate();
+    Flow8::Remote flowMixer;
+    int flowPoll = 0;
     SongLibrary library;
     void handleLibrary (const juce::var&);
     void sendLibrary (const juce::String& message = {});

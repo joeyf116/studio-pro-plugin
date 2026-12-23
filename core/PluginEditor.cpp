@@ -67,6 +67,10 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        webView.emitEventIfBrowserIsVisible ("bank", processor.getPracticePlayer().getSynth().bankName);
                        sendSession();
                    })
+                   .withEventListener ("flow8", [this] (const juce::var& v)
+                   {
+                       webView.emitEventIfBrowserIsVisible ("flow8Result", flowMixer.handle (v));
+                   })
                    .withEventListener ("library", [this] (const juce::var& v)
                    {
                        if (processor.isRunningInApp()) handleLibrary (v);
@@ -157,11 +161,22 @@ void StudioProTabEditor::loadBank (juce::File file)
     pendingBank = std::async (std::launch::async, [file] { return TabSynth::readBank (file); });
 }
 
+void StudioProTabEditor::openFlowMixer()
+{
+    webView.emitEventIfBrowserIsVisible ("flow8Open", true);
+}
+
 void StudioProTabEditor::timerCallback()
 {
     if (! uiReady)
         return;
 
+    if (flowMixer.connected() && ++flowPoll >= 60)
+    {
+        flowPoll = 0;
+        const auto result = flowMixer.status();
+        if (!flowMixer.connected()) webView.emitEventIfBrowserIsVisible ("flow8Result", result);
+    }
     if (const auto code = pedalEvent.exchange (-1); code >= 0)
         webView.emitEventIfBrowserIsVisible ("pedal", code);
     if (pendingBank.valid() && pendingBank.wait_for (std::chrono::seconds (0)) == std::future_status::ready)

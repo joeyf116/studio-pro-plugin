@@ -1,0 +1,39 @@
+#flow8, #flow-confirm {
+  background:var(--panel); color:var(--text); border:1px solid var(--line);
+  border-radius:14px; box-shadow:0 22px 65px #0006; padding:18px;
+  width:min(820px,96vw); max-height:94vh;
+}
+#flow8[open] { display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+#flow8::backdrop, #flow-confirm::backdrop { background:#090d16a8; }
+#flow8 .dialog-head { margin:0; }
+#flow8 h2 { font-size:19px; letter-spacing:-.4px; }
+#flow8 h2 span { font-size:11px; color:var(--muted); margin-left:7px; letter-spacing:1px; }
+#flow8 :is(nav,.flow-parts,.flow-connect,.flow-caption,.flow-action) { display:flex; gap:6px; align-items:center; }
+#flow8 :is(nav,.flow-parts) { overflow:auto; flex-shrink:0; }
+#flow8 :is(nav,.flow-parts) button { flex:1; min-width:fit-content; }
+#flow8 nav button { border-color:transparent; background:var(--panel-2); padding:6px; font-weight:600; }
+#flow8 nav [aria-pressed=true] { color:var(--accent-text); border-color:var(--accent); }
+#flow8 .flow-parts [aria-pressed=true] { background:var(--accent); color:var(--accent-ink); font-weight:700; }
+#flow8 .flow-parts:empty { display:none; }
+#flow8 .flow-connect select { flex:1; min-width:0; }
+#flow8 p, #flow8 footer, #flow8 small, #flow8 .flow-caption label { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
+#flow8 .flow-caption { justify-content:space-between; margin-bottom:8px; }
+#flow8 h3 { font-size:14px; margin:0; }
+#flow8 .flow-scroll { overflow:auto; min-height:60px; scrollbar-width:thin; }
+#flow8 .flow-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr)); gap:8px; }
+#flow8 .flow-control { display:grid; grid-template-columns:1fr auto; gap:6px; border-radius:9px; padding:10px 12px; background:var(--panel-2); border:1px solid var(--line); }
+#flow8 .flow-action { grid-column:1/-1; flex-wrap:wrap; }
+#flow8 .flow-action :is(input,select) { min-width:60px; flex:1; margin:0; accent-color:var(--accent); }
+#flow8 output { min-width:65px; text-align:right; font-variant-numeric:tabular-nums; }
+#flow8 details { margin:12px 0; }
+#flow8 details p { margin-top:7px; }
+#flow8 footer { border-top:1px solid var(--line); padding-top:8px; }
+#flow-confirm { width:min(380px,94vw); }
+#flow-confirm div { display:flex; justify-content:flex-end; gap:8px; }
+#flow-confirm input { width:100%; background:var(--control); border:1px solid var(--line); padding:8px; margin-bottom:12px; }
+#flow-confirm [data-accept], #flow8 .flow-danger { border-color:#df6257; }
+@media (max-height:540px), (max-width:520px) {
+  #flow8[open] { padding:10px; gap:5px; max-height:98vh; }
+  #flow8 button { padding:4px 6px; }
+  #flow8 .flow-control { padding:6px; }
+}

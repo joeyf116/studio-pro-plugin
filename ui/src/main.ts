@@ -6,6 +6,7 @@ import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
+import { setupFlow8 } from './flow8';
 import { setupStudio, read, store } from './studio';
 import { updatePanels, setFocus, openJump, enableJump } from './workspace';
 import { base64ToBytes, bytesToBase64, createBridge, type Session, type Transport } from './bridge';
@@ -304,6 +305,7 @@ function showError(text: string) {
 // ---------------------------------------------------------------------------
 const fretboard = new Fretboard();
 const bridge = createBridge();
+setupFlow8();
 const library = new SongLibrary(bridge);
 bridge.onCandidate?.(({ id, data }) => {
   try {

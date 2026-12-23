@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "PluginEditor.h"
 
 namespace
 {
@@ -12,6 +13,7 @@ namespace
         removeAmpPlugin,
         checkUpdates,
         automaticUpdates,
+        flowMixer,
     };
 
     juce::File getDefaultVst3Folder()
@@ -114,6 +116,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
     if (index == 0)
     {
         menu.addItem (audioSetup, "Audio setup...");
+        menu.addItem (flowMixer, "FLOW 8 mixer...");
         menu.addSeparator();
         menu.addItem (quit, "Quit");
     }
@@ -151,6 +154,10 @@ void MainComponent::menuItemSelected (int itemId, int)
        #else
         case checkUpdates: juce::URL ("https://github.com/joeyf116/studio-pro-plugin/releases/latest").launchInDefaultBrowser(); break;
        #endif
+        case flowMixer:
+            if (auto* editor = dynamic_cast<StudioProTabEditor*> (tabEditor.get()))
+                editor->openFlowMixer();
+            break;
         case audioSetup:      showAudioSetup(); break;
         case quit:            juce::JUCEApplication::getInstance()->systemRequestedQuit(); break;
         case chooseAmpPlugin: chooseAmp(); break;
