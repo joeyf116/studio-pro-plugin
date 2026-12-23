@@ -1830,7 +1830,7 @@ ui.syncBacking.addEventListener('click', () => {
   ui.syncBacking.disabled = true;
   ui.syncBacking.textContent = 'Matching…';
   ui.backingResult.textContent = '';
-  syncTimeout = window.setTimeout(() => resetSync('Matching timed out. Try again.'), 15000);
+  syncTimeout = window.setTimeout(() => resetSync('Matching timed out. Try again.'), 30000);
   bridge.practice({ cmd: 'syncBacking', id: pendingSync, centre: view.audioOffset });
 });
 ui.undoSync.addEventListener('click', () => {

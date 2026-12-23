@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <array>
+#include "BackingSync.h"
 
 struct tsf;
 
@@ -31,7 +32,7 @@ public:
     /** Standard MIDI file bytes (alphaTab's MidiFileGenerator output). */
     bool loadMidi (const void* data, size_t size, juce::String& error, bool keyedBends = false);
     void clear();
-    std::vector<double> noteOnsets() const;
+    std::vector<BackingSync::Note> noteOnsets() const;
     bool hasSong() const { return songLength.load() > 0.0; }
     double getLength() const { return songLength.load(); }
 
