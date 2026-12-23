@@ -251,3 +251,9 @@ picker, and a fake 120 bpm transport runs (Space = play/stop, Home = rewind).
 1. In **Score**, pick the part you play. Check its tuning (lowest string number last) and capo. Search is available for scores with five or more tracks.
 2. In **Mixer**, set the level for each tab part. Use **M** to mute or **S** to solo. Editing a preset returns to your custom mix. **Clear mute / solo** preserves fader levels. The separate **FLOW 8 mixer** controls hardware.
 3. In **Practice**, choose a marked section or enter the first and last bar and press **Loop**. Move to the previous or next passage to practice the same number of bars. Use A/B for a phrase that starts or ends inside a bar. Exact points, lead-in and rest are saved with the session.
+
+### Returning to a drill
+
+Set a loop and choose the start speed, target, increase and repetitions in **Practice**. The preview counts all repetitions, including added bars if enabled. Name and save the passage to keep its training plan. Use **Saved passages** at the top of Practice to reopen it. Playback starts when you press **Start training**.
+
+Use **Edit passage & notes** to rename a drill or choose **Use current trainer settings** to replace its plan while keeping the original loop, notes and history. Passages saved before 1.8 use the current trainer settings until you attach a plan.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, validPlan } from '../src/trainerProgress.ts';
+import { advance, validPlan, workload } from '../src/trainerProgress.ts';
 
 const plan = { start: 70, target: 85, step: 10, repeats: 2, expand: false };
 const first = { speed: 70, done: 0, end: 4 };
@@ -27,4 +27,20 @@ test('only settings supported by the transport can start a workout', () => {
   assert(validPlan({ ...plan, start: 85 }));
   for (const change of [{ target: 65 }, { start: 27 }, { step: 0 }, { repeats: 1.5 }, { repeats: 21 }])
     assert(!validPlan({ ...plan, ...change }));
+});
+
+test('practice preview counts every pass through the exact target and added bars', () => {
+  const expanding = { ...plan, expand: true };
+  let round = first;
+  let completed = 0;
+  while (round) {
+    assert.deepEqual(workload(expanding, 4, 6, round), { total: 18, completed });
+    completed++;
+    round = advance(expanding, round, 1, 6);
+  }
+  assert.equal(completed, 18);
+});
+
+test('single speed plan counts only the selected repetitions', () => {
+  assert.deepEqual(workload({...plan, target:70}, 1, 100), {total:2, completed:0});
 });

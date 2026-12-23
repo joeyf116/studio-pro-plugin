@@ -1,5 +1,5 @@
 import './trainer.css';
-import { advance, validPlan, type Plan, type Round } from './trainerProgress';
+import { advance, validPlan, workload, type Plan, type Round } from './trainerProgress';
 
 type Bounds = { start: number; end: number };
 
@@ -18,7 +18,7 @@ interface Controls {
   select(index: number): void;
 }
 
-export type Section = { id?: string; queued?: number; note?: string; state?: string; best?: number; track?: number; bounds?: Bounds | null; name: string; from: number; to: number; speed: number };
+export type Section = { plan?: Plan; id?: string; queued?: number; note?: string; state?: string; best?: number; track?: number; bounds?: Bounds | null; name: string; from: number; to: number; speed: number };
 type Stats = { seconds: number; loops: number; best: number };
 const defaults: Plan = { start: 60, target: 100, step: 5, repeats: 3, expand: false };
 const range = (from: number, to: number) => from === to ? 'Bar ' + from : 'Bars ' + from + '–' + to;
@@ -31,6 +31,8 @@ export class Trainer {
   private stats: Stats = { seconds: 0, loops: 0, best: 0 };
   private round: Round | null = null;
   private plan = defaults;
+  private initialEnd = 0;
+  private quick = document.getElementById('quick-recall') as HTMLSelectElement;
   private from = 0;
   private lastCount?: number;
   private lastPlaying = 0;
@@ -40,7 +42,10 @@ export class Trainer {
   constructor(controls: Controls) {
     this.controls = controls;
     this.root.innerHTML = `
+      <div id="training-hint" class="small muted">Choose a loop above or open a saved passage to train.</div>
       <form id="training-form">
+        <div id="training-preview"></div>
+        <progress hidden aria-label="Completed repetitions"></progress>
         <fieldset>
           <label>Start %<input type="number" name="start" min="25" max="150" step="5" required></label>
           <label>Target %<input type="number" name="target" min="25" max="150" step="5" required></label>
@@ -59,6 +64,15 @@ export class Trainer {
       </form>
       <div class="passages"></div>
       <div class="training-warning" role="status"></div>`;
+    this.quick.onchange = () => {
+      const id = this.quick.value;
+      this.quick.selectedIndex = 0;
+      if (id) this.recall(id);
+    };
+    this.find('fieldset').oninput = () => {
+      this.status('');
+      this.preview();
+    };
     this.find('#training-form').addEventListener('submit', e => {
       e.preventDefault();
       if (this.round) {
@@ -72,8 +86,10 @@ export class Trainer {
       const name = input.value.trim();
       const { loopFromBar: from, loopToBar: to, speed } = controls.view;
       if (!name || !from) return;
+      const plan = this.readPlan();
+      if (!validPlan(plan)) return this.status('Check training speeds and repetitions before saving.');
       this.last = Date.now().toString(36);
-      this.active = { id:this.last, name, from, to, speed, track:controls.part(), bounds:controls.bounds() };
+      this.active = { id:this.last, plan, name, from, to, speed, track:controls.part(), bounds:controls.bounds() };
       this.sections.unshift(this.active);
       input.value = '';
       this.renderSections();
@@ -146,6 +162,10 @@ export class Trainer {
     const s = this.sections.find(section => section.id === id);
     if (!s) return;
     this.end('');
+    if (s.plan && validPlan(s.plan)) {
+      this.plan = s.plan;
+      this.writePlan();
+    }
     this.active = s;
     this.last = id;
     if (s.track !== undefined && this.controls.part() !== s.track) this.controls.select(s.track);
@@ -159,16 +179,58 @@ export class Trainer {
   }
 
   private renderSections() {
+    this.quick.parentElement!.hidden = !this.sections.length;
+    this.quick.replaceChildren(new Option('Open a passage…', ''), ...this.sections.map(s =>
+      new Option(s.name + ' · ' + range(s.from, s.to), s.id)));
+
     this.find('.passages').replaceChildren(...this.sections.map(s => {
       const row = document.createElement('div');
       const recall = document.createElement('button');
       const detail = document.createElement('small');
       detail.textContent = (s.bounds ? 'A–B · ' : '') + range(s.from, s.to) + ' · ' + Math.round(s.speed * 100) + '%';
+      if (s.plan && validPlan(s.plan))
+        detail.textContent += ' · Train ' + s.plan.start + '–' + s.plan.target + '%';
       recall.textContent = s.name;
       recall.append(detail);
       recall.onclick = () => this.recall(s.id!);
       const more = document.createElement('details');
-      more.innerHTML = '<summary>Practice notes</summary><select aria-label="Progress"><option>Learning</option><option>Improving</option><option>Comfortable</option></select><textarea maxlength="500" placeholder="What to work on" aria-label="Practice notes"></textarea>';
+      more.innerHTML = '<summary>Edit passage &amp; notes</summary><select aria-label="Progress"><option>Learning</option><option>Improving</option><option>Comfortable</option></select><textarea maxlength="500" placeholder="What to work on" aria-label="Practice notes"></textarea>';
+      const rename = document.createElement('input');
+      rename.value = s.name;
+      rename.maxLength = 48;
+      rename.setAttribute('aria-label', 'Rename passage');
+      rename.onchange = () => {
+        s.name = rename.value.trim() || s.name;
+        rename.value = s.name;
+        recall.replaceChildren(s.name, detail);
+        remove.setAttribute('aria-label', 'Remove ' + s.name);
+        const option = Array.from(this.quick.options).find(o => o.value === s.id);
+        if (option) option.text = s.name + ' · ' + range(s.from, s.to);
+        this.save();
+      };
+      const update = document.createElement('button');
+      update.textContent = 'Use current trainer settings';
+      update.onclick = () => {
+        const plan = this.readPlan();
+        if (!validPlan(plan)) return this.status('Check training speeds and repetitions before saving.');
+        s.plan = plan;
+        this.save();
+        this.renderSections();
+        const rowIndex = this.sections.indexOf(s);
+        const editor = this.root.querySelectorAll('details')[rowIndex];
+        editor.open = true;
+        const saved = editor.querySelector('button')!;
+        saved.focus();
+        const message = document.createElement('div');
+        message.setAttribute('role', 'status');
+        saved.after(message);
+        message.textContent = 'Plan saved at ' + plan.start + '–' + plan.target + '%.';
+
+      };
+      const nameLabel = document.createElement('label');
+      nameLabel.textContent = 'Passage name';
+      nameLabel.append(rename);
+      more.prepend(nameLabel, update);
       const state = more.querySelector('select')!;
       const notes = more.querySelector('textarea')!;
       state.value = s.state || 'Learning';
@@ -197,6 +259,8 @@ export class Trainer {
           remove.onblur = () => { remove.textContent = '×'; };
           return;
         }
+        if (this.active === s) this.active = undefined;
+        if (this.last === s.id) this.last = '';
         this.sections = this.sections.filter(section => section !== s);
         this.refresh();
         this.renderSections();
@@ -218,17 +282,37 @@ export class Trainer {
   private refresh() {
     const { loopFromBar: from, loopToBar: to, loopEnabled } = this.controls.view;
     this.selection = [from, to, loopEnabled].join('/');
+    this.find('#training-hint').hidden = !!from;
+    this.find('#training-form').hidden = !from;
+    if (!this.round) this.preview();
     this.find('#passage-form').hidden = !from;
     this.find('h2').hidden = !from && !this.sections.length;
     for (const button of this.root.querySelectorAll<HTMLButtonElement>('form button')) button.disabled = !from;
   }
 
-  private start() {
-    const plan = {
+  private readPlan(): Plan {
+    return {
       start: this.input('start').valueAsNumber, target: this.input('target').valueAsNumber,
       step: this.input('step').valueAsNumber, repeats: this.input('repeats').valueAsNumber,
       expand: this.input('expand').checked,
     };
+  }
+
+  private preview() {
+    const plan = this.readPlan();
+    const preview = this.find('#training-preview');
+    const end = this.controls.view.loopToBar;
+    if (!validPlan(plan) || !end) {
+      preview.textContent = 'Check speeds and repetitions. Target must be at least the start speed.';
+      return;
+    }
+    const { total } = workload(plan, end, this.controls.barCount());
+    preview.textContent = total + (total === 1 ? ' repetition' : ' repetitions')
+      + (plan.expand ? ' · through bar ' + this.controls.barCount() : ' · ' + range(this.controls.view.loopFromBar, end));
+  }
+
+  private start() {
+    const plan = this.readPlan();
     if (!validPlan(plan)) return this.status('Choose a target at or above the start speed.');
     const c = this.controls;
     const { loopFromBar: from, loopToBar: end } = c.view;
@@ -241,6 +325,7 @@ export class Trainer {
     c.setSpeed(plan.start / 100);
     c.sync();
     c.seek();
+    this.initialEnd = end;
     this.from = from;
     this.round = { speed: plan.start, done: 0, end };
     this.root.querySelector('fieldset')!.disabled = true;
@@ -255,11 +340,19 @@ export class Trainer {
 
   private progress() {
     if (!this.round) return;
+    const { total, completed } = workload(this.plan, this.initialEnd, this.controls.barCount(), this.round);
+    const meter = this.root.querySelector('progress')!;
+    meter.hidden = false;
+    meter.max = total;
+    meter.value = completed;
+    this.find('#training-preview').textContent = completed + ' of ' + total + ' complete · ' + range(this.from, this.round.end);
     this.status(this.round.speed + '% · Repeat ' + (this.round.done + 1) + ' of ' + this.plan.repeats);
   }
 
   private end(message: string) {
     this.round = null;
+    this.find('progress').hidden = true;
+    this.preview();
     this.root.querySelector('fieldset')!.disabled = false;
     this.find('#training-form button').textContent = 'Start training';
     this.status(message);
@@ -325,6 +418,7 @@ export class Trainer {
         }
       }
     }
+    if (wraps && !this.round) this.save();
     if (wraps || Math.floor(this.stats.seconds) !== before) this.renderStats();
     if (now - this.lastSaved >= 5000) this.save();
   }

@@ -17,3 +17,14 @@
 #trainer-slot .passages { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); }
 #trainer-slot .passages button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; display: block; text-align: left; }
 #trainer-slot .passages small { display: block; color: var(--muted); }
+#quick-passages label { display:block; color:var(--muted); font-size:12px; margin-bottom:6px; }
+#quick-recall, #training-form progress { width:100%; min-width:0; }
+#training-form progress { height:8px; accent-color:var(--accent); }
+#training-preview { color:var(--accent-text); font-size:12px; font-weight:600; }
+#trainer-slot .passages details input, #trainer-slot .passages details > button {
+  display:block; margin:6px 0; width:100%; min-width:0;
+}
+#trainer-slot .passages details input {
+  color:var(--text); background:var(--control); border:1px solid var(--control-line);
+  border-radius:6px; padding:6px; font:inherit;
+}
