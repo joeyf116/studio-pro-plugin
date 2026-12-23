@@ -72,3 +72,31 @@ body.focused #focus { background: #22242a; }
   #timeline #pos-bar { display: block; margin: 0; }
   #timeline { padding-inline: 7px; }
 }
+
+/* Shared part selector and mix strips */
+#track-bank .row h2, #practice-panel .row h2 { margin:0; }
+#track-filter { width:100%; padding:8px 10px; background:var(--panel-2); border:1px solid var(--line); border-radius:7px; }
+#clear-ms { min-height:26px; font-size:12px; padding:2px 7px; }
+#mix-tracks .track-more { display:none; }
+#mix-tracks .track-list { max-height:min(44vh,410px); scrollbar-width:thin; }
+#mix-tracks .track { background:var(--panel-2); border-radius:9px; }
+#mix-tracks .track.selected { background:color-mix(in srgb,var(--accent) 9%,var(--panel)); }
+#mix-tracks .track-vol { padding:0 9px 8px 12px; }
+#mix-tracks .track-vol input { min-width:0; width:100%; }
+#mix-tracks .track-info { display:none; }
+#mix-tracks .track-mute, #mix-tracks .track-solo { min-height:28px; width:28px; }
+#flow8-open { width:100%; }
+#sidebar #practice-panel section { gap:9px; }
+#loop-summary { color:var(--accent-text); font-weight:600; font-size:12px; }
+#bar-range { display:grid; grid-template-columns:1fr 1fr auto; gap:7px; align-items:end; }
+#bar-range label { font-size:12px; color:var(--muted); min-width:0; }
+#bar-range input { width:100%; min-width:0; margin-top:4px; padding-inline:7px; font-variant-numeric:tabular-nums; }
+#bar-range button { background:var(--accent); color:var(--accent-ink); border-color:transparent; font-weight:600; }
+#loop-section { width:100%; min-width:0; text-overflow:ellipsis; }
+#move-loop { display:flex; gap:6px; }
+#move-loop button { flex:1; font-size:12px; }
+#loop-options { display:grid; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
+#part-summary { padding: 10px 12px; background: #ffffff09; border-radius: 8px; font-size: 12px; }
+#part-title { display: block; overflow-wrap: anywhere; }
+#info-tuning { font-variant-numeric: tabular-nums; word-spacing: 3px; line-height: 1.8; }
+#capo-badge { margin-left: 6px; color: #ffc478; white-space: nowrap; }

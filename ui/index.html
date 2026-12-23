@@ -115,11 +115,21 @@
           </div>
         </section>
 
-        <section class="score-only" aria-labelledby="sec-tracks">
-          <h2 id="sec-tracks">Tracks</h2>
+        <div id="score-tracks">
+          <div class="score-only" id="part-summary">
+            <strong id="part-title"></strong>
+            <span id="info-tuning"></span>
+            <span id="capo-badge">Capo <b id="info-capo"></b></span>
+          </div>
+        <section class="score-only" id="track-bank" aria-labelledby="sec-tracks">
+          <div class="row"><h2 id="sec-tracks">Tracks</h2><button id="clear-ms" type="button" hidden>Clear mute / solo</button></div>
+          <input type="search" id="track-filter" aria-label="Filter tracks" placeholder="Find a part…" hidden>
+          <div id="track-note" class="small muted" hidden>Editing a track restores your custom mix.</div>
+          <div id="track-empty" class="small muted" hidden>No matching tracks</div>
           <ul id="track-list" class="track-list" aria-labelledby="sec-tracks"></ul>
         </section>
 
+        </div>
         <section class="score-only" aria-labelledby="sec-view">
           <h2 id="sec-view">View</h2>
           <div class="segmented four" role="radiogroup" aria-label="Notation">
@@ -145,8 +155,7 @@
             <dt>Time</dt><dd id="info-time"></dd>
             <dt>Key</dt><dd id="info-key"></dd>
             <dt>Bars</dt><dd id="info-bars"></dd>
-            <dt>Tuning</dt><dd id="info-tuning"></dd>
-            <dt>Capo</dt><dd id="info-capo"></dd>
+
           </dl>
         </section>
 
@@ -177,7 +186,17 @@
             </details>
           </section>
           <section aria-labelledby="sec-loop">
-            <h2 id="sec-loop">Loop</h2>
+            <div class="row"><h2 id="sec-loop">Loop</h2><output id="loop-summary"></output></div>
+            <form id="bar-range">
+              <label>From bar<input type="number" required min="1" id="bar-from"></label>
+              <label>To bar<input type="number" required min="1" id="bar-to"></label>
+              <button type="submit">Loop</button>
+            </form>
+            <select id="loop-section" aria-label="Loop a song section" hidden></select>
+            <div id="move-loop" hidden>
+              <button id="range-back" type="button">← Previous</button>
+              <button id="range-next" type="button">Next →</button>
+            </div>
             <button type="button" id="loop-current">Loop current bar</button>
             <div class="row">
               <button id="mark-a" type="button" title="Start a loop at the cursor">Set A</button>
@@ -208,6 +227,7 @@
             <div class="row"><label for="voice">Part sound</label><select id="voice"><option value="-1">From score</option></select></div>
             <details><summary>Sound bank</summary><p class="small muted">Use a trusted General MIDI SF2 up to 256 MB. Applies until restart.</p><p class="small" id="bank-name">Built-in Sonivox</p><button id="bank-open">Load SF2…</button> <button id="bank-reset" hidden>Reset</button></details>
           </section>
+          <div id="mix-tracks" class="practice-only"></div>
         <section aria-labelledby="sec-mix">
           <h2 id="sec-mix">Levels</h2>
           <button id="clip-alert" hidden title="Lower input gain, then click to clear">Input clipped · Clear</button>

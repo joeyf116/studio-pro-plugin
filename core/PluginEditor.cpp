@@ -96,6 +96,7 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                        settings.backingMute = (bool) v.getProperty ("backingMute", false);
                        settings.synthGain = (double) v.getProperty ("synthGain", 1.0);
                        settings.synthMute = (bool) v.getProperty ("synthMute", false);
+                       settings.loopSettings = v.getProperty ("loopSettings", "").toString();
                        settings.trackMix = v.getProperty ("trackMix", {}).toString();
                        settings.youtubeId = v.getProperty ("youtubeId", {}).toString();
                        settings.videoOffset = (double) v.getProperty ("videoOffset", 0.0);
@@ -295,6 +296,7 @@ void StudioProTabEditor::sendSession()
     obj->setProperty ("backingMute", s.backingMute);
     obj->setProperty ("synthGain", s.synthGain);
     obj->setProperty ("synthMute", s.synthMute);
+    obj->setProperty ("loopSettings", s.loopSettings);
     obj->setProperty ("trackMix", s.trackMix);
     obj->setProperty ("youtubeId", s.youtubeId);
     obj->setProperty ("videoOffset", s.videoOffset);

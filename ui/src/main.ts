@@ -6,6 +6,7 @@ import { upperBound } from './timeline';
 import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
+import { sections, shiftRange } from './passages';
 import { setupFlow8 } from './flow8';
 import { setupStudio, read, store } from './studio';
 import { updatePanels, setFocus, openJump, enableJump } from './workspace';
@@ -195,6 +196,7 @@ api.scoreLoaded.on((s) => {
     view.trackIndex = 0;
     api.renderTracks([s.tracks[0]]);
   }
+  guarded('loop editor', setupRanges);
   guarded('metronome', () => rhythm.setScore(tickLookup, msAtTick));
   guarded('trainer', () => trainer.load(songKey));
   guarded('track list', buildTrackList);
@@ -355,6 +357,7 @@ const trainer = new Trainer({
         && bounds.end <= (tickLookup?.masterBars.at(-1)?.end ?? 0)) {
       preciseLoop = bounds;
       showBounds();
+      saveView();
     }
   },
   sync: syncPracticeLoop, barCount: () => score?.masterBars.length ?? 0,
@@ -450,6 +453,7 @@ bridge.onSession((s: Session) => {
   view.inputMute = !!s.inputMute;
   view.backingMute = !!s.backingMute;
   view.loopEnabled = s.loopEnabled ?? true;
+  savedLoop = s.loopSettings || '';
   view.synthGain = s.synthGain ?? 1;
   view.synthMute = !!s.synthMute;
   view.trackMix = s.trackMix ?? '';
@@ -527,7 +531,8 @@ function clearScore() {
 }
 
 function saveView() {
-  bridge.saveViewSettings({ ...view });
+  const loopSettings = savedLoop = JSON.stringify({ bounds:preciseLoop, lead:lead.value, rest:rest.value });
+  bridge.saveViewSettings({ ...view, loopSettings });
   if (mixMode.value !== "custom") sendMix();
 }
 
@@ -801,12 +806,41 @@ function trackLabel(t: alphaTab.model.Track) {
   return strings ? `${strings}-string` : '';
 }
 
+const trackFilter = el<HTMLInputElement>('track-filter');
+const clearMS = el<HTMLButtonElement>('clear-ms');
+trackFilter.oninput = () => {
+  const query = trackFilter.value.trim().toLocaleLowerCase();
+  let matches = 0;
+  for (const row of ui.trackList.querySelectorAll<HTMLLIElement>('.track')) {
+    row.hidden = !row.querySelector('.track-text')!.textContent!.toLocaleLowerCase().includes(query);
+    if (!row.hidden) ++matches;
+  }
+  el('track-empty').hidden = matches > 0;
+};
+el('track-bank').addEventListener('bankview', () => {
+  trackFilter.value = '';
+  trackFilter.dispatchEvent(new Event('input'));
+  markTracks();
+});
+clearMS.onclick = () => {
+  for (const [index, item] of Object.entries(trackMix)) {
+    if (item.v === undefined) delete trackMix[Number(index)];
+    else trackMix[Number(index)] = {v: item.v};
+  }
+  markTracks();
+  sendTrackMix();
+  saveView();
+};
 function buildTrackList() {
   const tracks = score?.tracks ?? [];
   ui.parts.hidden = tracks.length === 0;
   ui.part.replaceChildren(...tracks.map((t, i) => new Option(t.name || `Track ${i + 1}`, String(i))));
   document.body.classList.toggle('has-score', tracks.length > 0);
   updatePanels();
+  expandedTrack = -1;
+  trackFilter.value = '';
+  trackFilter.hidden = tracks.length < 5;
+  el('track-empty').hidden = true;
   ui.trackList.replaceChildren(...tracks.map((t, i) => {
     const mix = trackMix[i] ?? {};
     const li = document.createElement('li');
@@ -833,8 +867,8 @@ function buildTrackList() {
     li.querySelector('.track-name')!.textContent = name;
     li.querySelector('.track-info')!.textContent = trackLabel(t);
     li.querySelector<HTMLButtonElement>('.track-pick')!.addEventListener('click', () => selectTrack(i));
-    li.querySelector<HTMLButtonElement>('.track-mute')!.addEventListener('click', () => setTrackMix(i, { m: !trackMix[i]?.m }));
-    li.querySelector<HTMLButtonElement>('.track-solo')!.addEventListener('click', () => setTrackMix(i, { s: !trackMix[i]?.s }));
+    li.querySelector<HTMLButtonElement>('.track-mute')!.addEventListener('click', e => setTrackMix(i, { m: (e.currentTarget as HTMLButtonElement).getAttribute('aria-pressed') !== 'true' }));
+    li.querySelector<HTMLButtonElement>('.track-solo')!.addEventListener('click', e => setTrackMix(i, { s: (e.currentTarget as HTMLButtonElement).getAttribute('aria-pressed') !== 'true' }));
     li.querySelector<HTMLButtonElement>('.track-more')!.addEventListener('click', () => {
       expandedTrack = expandedTrack === i ? -1 : i;
       markTracks();
@@ -857,13 +891,18 @@ function escapeHtml(text: string) {
 function markSelectedTrack() { markTracks(); }
 
 ui.part.addEventListener('change', () => selectTrack(ui.part.selectedIndex));
-ui.partMute.addEventListener('click', () => setTrackMix(view.trackIndex, { m: !trackMix[view.trackIndex]?.m }));
-ui.partSolo.addEventListener('click', () => setTrackMix(view.trackIndex, { s: !trackMix[view.trackIndex]?.s }));
+ui.partMute.addEventListener('click', e => setTrackMix(view.trackIndex, { m: (e.currentTarget as HTMLButtonElement).getAttribute('aria-pressed') !== 'true' }));
+ui.partSolo.addEventListener('click', e => setTrackMix(view.trackIndex, { s: (e.currentTarget as HTMLButtonElement).getAttribute('aria-pressed') !== 'true' }));
 
 function markTracks() {
   ui.part.selectedIndex = view.trackIndex;
-  ui.partMute.setAttribute('aria-pressed', String(!!trackMix[view.trackIndex]?.m));
-  ui.partSolo.setAttribute('aria-pressed', String(!!trackMix[view.trackIndex]?.s));
+  const custom = mixMode.value === 'custom';
+  const mixer = !!ui.trackList.closest('#mix-tracks');
+  const muted = (i: number) => custom ? !!trackMix[i]?.m : mixMode.value === 'recording' || (mixMode.value === 'minus' && i === view.trackIndex);
+  clearMS.hidden = !custom || !Object.values(trackMix).some(m => m.m || m.s);
+  el('track-note').hidden = custom || !mixer;
+  ui.partMute.setAttribute('aria-pressed', String(muted(view.trackIndex)));
+  ui.partSolo.setAttribute('aria-pressed', String(custom && !!trackMix[view.trackIndex]?.s));
   const anySolo = Object.values(trackMix).some((m) => m.s);
   for (const li of ui.trackList.querySelectorAll<HTMLLIElement>('.track')) {
     const i = Number(li.dataset.index);
@@ -871,15 +910,17 @@ function markTracks() {
     const selected = i === view.trackIndex;
     li.classList.toggle('selected', selected);
     li.querySelector('.track-pick')!.setAttribute('aria-current', selected ? 'true' : 'false');
-    li.querySelector('.track-mute')!.setAttribute('aria-pressed', String(!!mix.m));
-    li.querySelector('.track-solo')!.setAttribute('aria-pressed', String(!!mix.s));
+    li.querySelector('.track-mute')!.setAttribute('aria-pressed', String(muted(i)));
+    li.querySelector('.track-solo')!.setAttribute('aria-pressed', String(custom && !!mix.s));
     li.classList.toggle('silent', mixMode.value==='custom' ? !!mix.m || (anySolo && !mix.s)
       : mixMode.value==='recording' || (mixMode.value==='minus' && selected));
-    const open = expandedTrack === i;
+    const open = mixer || expandedTrack === i;
     li.querySelector('.track-more')!.setAttribute('aria-expanded', String(open));
     (li.querySelector('.track-vol') as HTMLElement).hidden = !open;
     const out = li.querySelector('.track-vol output')!;
-    out.textContent = dbText(mix.v ?? 1);
+    const volume = custom ? (mix.v ?? 1) : mixMode.value === 'learn' && !selected ? 0.32 : 1;
+    li.querySelector<HTMLInputElement>('.track-vol input')!.value = String(Math.round(volume * 100));
+    out.textContent = dbText(volume);
   }
 }
 
@@ -901,7 +942,7 @@ function sendTrackMix() {
   if (!score) return;
   const mode = mixMode.value;
   const descriptions: Record<string,string> = {
-    custom:'Adjust individual tracks in Score.', learn:'Your part leads. Other parts play quietly.',
+    custom:'Use M to mute or S to solo a part.', learn:'Your part leads. Other parts play quietly.',
     minus:'Your selected part is muted. Play it with the band.', band:'All score parts play together.',
     recording:'Only the backing recording and your live input play.'
   };
@@ -959,6 +1000,9 @@ function updateSongInfo() {
   const staff = frettedStaff ?? track.staves[0];
   const tuning = staff?.tuning ?? [];
   const strings = track.isPercussion ? [] : [...tuning].reverse();
+  set('part-title', track.name || 'Part ' + (view.trackIndex + 1));
+  el('capo-badge').hidden = !staff?.capo;
+  el('info-tuning').hidden = !strings.length;
   set('info-tuning', strings.map(v => pitch(v)).join(' ') || '–');
   document.getElementById('info-tuning')!.title = strings.length
     ? 'Tuning before capo, last string to first: ' + strings.map(v => pitch(v, true)).join(' ')
@@ -972,7 +1016,11 @@ ui.trackList.addEventListener('keydown', (e) => {
   if (!(e.target as HTMLElement).classList.contains('track-pick')) return;
   e.preventDefault();
   e.stopPropagation();
-  selectTrack(view.trackIndex + (e.key === 'ArrowDown' ? 1 : -1));
+  const visible = [...ui.trackList.querySelectorAll<HTMLLIElement>('.track:not([hidden])')];
+  const index = visible.indexOf((e.target as HTMLElement).closest('li')!);
+  const target = visible[index + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (!target) return;
+  selectTrack(Number(target.dataset.index));
   ui.trackList.querySelector<HTMLButtonElement>('.selected .track-pick')?.focus();
 });
 
@@ -1154,7 +1202,70 @@ let pendingA: number | null = null;
 let previousLoop: { from: number; to: number; enabled: boolean; bounds: typeof preciseLoop } | null = null;
 let preciseLoop: { start: number; end: number } | null = null;
 
+const fromField = el<HTMLInputElement>('bar-from');
+const toField = el<HTMLInputElement>('bar-to');
+const loopSection = el<HTMLSelectElement>('loop-section');
+const backRange = el<HTMLButtonElement>('range-back');
+const nextRange = el<HTMLButtonElement>('range-next');
+let savedLoop = '';
+
+function setupRanges() {
+  const bars = score?.masterBars ?? [];
+  fromField.max = toField.max = String(bars.length);
+  const markers = sections(bars);
+  loopSection.hidden = !markers.length;
+  loopSection.replaceChildren(new Option('Loop a section…', ''), ...markers.map(r =>
+    new Option(r.name + ' · ' + r.from + '–' + r.to, r.from + '/' + r.to)));
+  try {
+    const data = JSON.parse(savedLoop || '{}');
+    lead.value = ['1','2'].includes(data.lead) ? data.lead : '0';
+    rest.value = ['1','2','4','8'].includes(data.rest) ? data.rest : '0';
+    const b = data.bounds;
+    if (view.loopFromBar && b && Number.isFinite(b.start) && Number.isFinite(b.end)
+        && b.start >= 0 && b.end > b.start && b.end <= (tickLookup?.masterBars.at(-1)?.end ?? 0))
+      preciseLoop = { start:b.start, end:b.end };
+  } catch { lead.value = rest.value = '0'; }
+  showBounds();
+}
+
+function useBars(from: number, to: number) {
+  if (!score || !tickLookup || !Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > score.masterBars.length) {
+    rangeStatus.textContent = 'Enter a valid range with the end at or after the start.';
+    return;
+  }
+  setLoop(from, to);
+  syncPracticeLoop();
+  goToStart();
+}
+el('bar-range').onsubmit = e => {
+  e.preventDefault();
+  useBars(fromField.valueAsNumber, toField.valueAsNumber);
+};
+loopSection.onchange = () => {
+  if (!loopSection.value) return;
+  const [from,to] = loopSection.value.split('/').map(Number);
+  useBars(from,to);
+};
+function adjacent(direction: -1 | 1) {
+  return shiftRange({from:view.loopFromBar,to:view.loopToBar}, score?.masterBars.length ?? 0, direction);
+}
+for (const [button, dir] of [[backRange,-1],[nextRange,1]] as const) {
+  button.onclick=()=>{
+    const range = adjacent(dir);
+    if (range) useBars(range.from,range.to);
+  };
+}
+lead.onchange = rest.onchange = () => { saveView(); syncPracticeLoop(); };
+
 function showBounds() {
+  fromField.value = String(view.loopFromBar || 1);
+  toField.value = String(view.loopToBar || 1);
+  loopSection.selectedIndex = 0;
+  el('move-loop').hidden = !view.loopFromBar || !!preciseLoop;
+  backRange.disabled = !adjacent(-1);
+  nextRange.disabled = !adjacent(1);
+  const size = view.loopToBar - view.loopFromBar + 1;
+  el('loop-summary').textContent = preciseLoop ? 'A–B' : view.loopFromBar ? size + (size===1?' bar':' bars') : '';
   const seconds = (tick: number) => (msAtTick(tick) / 1000).toFixed(2) + ' s';
   markB.disabled = pendingA === null;
   cancelAB.hidden = pendingA === null;
@@ -1162,7 +1273,7 @@ function showBounds() {
   el('loop-current').hidden = pendingA !== null || !!view.loopFromBar;
   rangeStatus.textContent = preciseLoop ? `A ${seconds(preciseLoop.start)} → B ${seconds(preciseLoop.end)}`
     : pendingA !== null ? `A at ${seconds(pendingA)}. Move to the end and set B.`
-    : view.loopFromBar ? 'Use A and B to refine the loop.' : 'Drag over bars or mark two points during playback.';
+    : view.loopFromBar ? 'Set A and B for a partial bar.' : 'Drag over bars or mark two points during playback.';
 }
 
 function resetBounds() {
@@ -1197,6 +1308,7 @@ markB.onclick = () => {
   setLoop(from, to);
   preciseLoop = { start, end };
   showBounds();
+  saveView();
   syncPracticeLoop();
   goToStart();
 };
@@ -1206,6 +1318,7 @@ function cancelMark() {
   setLoop(saved.from, saved.to);
   preciseLoop = saved.bounds;
   if (saved.from && !saved.enabled) toggleLoop();
+  else saveView();
   showBounds();
   syncPracticeLoop();
 }
@@ -1213,6 +1326,7 @@ cancelAB.onclick = cancelMark;
 el('loop-current').onclick = toggleLoop;
 
 function setLoop(from: number, to: number) {
+  savedLoop = '';
   view.loopFromBar = from;
   view.loopToBar = to;
   resetBounds();

@@ -14,6 +14,10 @@ function showPanel(button: HTMLButtonElement) {
     item.setAttribute('aria-pressed', String(item === button));
     document.getElementById(item.getAttribute('aria-controls')!)!.hidden = item !== button;
   }
+  const mixing = button.getAttribute('aria-controls') === 'mixer-panel';
+  const bank = document.getElementById('track-bank')!;
+  document.getElementById(mixing ? 'mix-tracks' : 'score-tracks')!.append(bank);
+  bank.dispatchEvent(new Event('bankview'));
   sidebar.scrollTop = 0;
 }
 for (const button of panels) button.addEventListener('click', () => showPanel(button));

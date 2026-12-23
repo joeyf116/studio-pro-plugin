@@ -184,6 +184,7 @@ void StudioProTabProcessor::setScore (juce::MemoryBlock data, const juce::String
     session.trackIndex = 0;
     session.loopFromBar = 0;
     session.loopToBar = 0;
+    session.loopSettings = {};
     session.trackMix = {};
     session.youtubeId = {};
     session.videoOffset = 0.0;
@@ -210,6 +211,7 @@ void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
     session.backingMute = v.backingMute;
     session.synthGain = juce::jlimit (0.0, 2.0, v.synthGain);
     session.synthMute = v.synthMute;
+    session.loopSettings = v.loopSettings.substring (0, 512);
     session.trackMix = v.trackMix;
     session.youtubeId = v.youtubeId.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_").substring (0, 32);
     session.videoOffset = juce::jlimit (-36000.0, 36000.0, v.videoOffset);
@@ -263,6 +265,7 @@ void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("backingMute", s.backingMute);
     xml.setAttribute ("synthGain", s.synthGain);
     xml.setAttribute ("synthMute", s.synthMute);
+    xml.setAttribute ("loopSettings", s.loopSettings);
     xml.setAttribute ("trackMix", s.trackMix);
     xml.setAttribute ("youtubeId", s.youtubeId);
     xml.setAttribute ("videoOffset", s.videoOffset);
@@ -301,6 +304,7 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
     s.backingMute = xml->getBoolAttribute ("backingMute", false);
     s.synthGain = juce::jlimit (0.0, 2.0, xml->getDoubleAttribute ("synthGain", 1.0));
     s.synthMute = xml->getBoolAttribute ("synthMute", false);
+    s.loopSettings = xml->getStringAttribute ("loopSettings");
     s.trackMix = xml->getStringAttribute ("trackMix");
     s.youtubeId = xml->getStringAttribute ("youtubeId");
     s.videoOffset = xml->getDoubleAttribute ("videoOffset", 0.0);

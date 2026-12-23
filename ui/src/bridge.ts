@@ -91,6 +91,7 @@ export interface Session {
   inputMute?: boolean;
   backingMute?: boolean;
   loopEnabled?: boolean;
+  loopSettings?: string;
   synthGain?: number;
   synthMute?: boolean;
   /** Per-track mute / solo / volume for the synth, as JSON (kept by the host for the UI). */

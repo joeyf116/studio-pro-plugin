@@ -245,3 +245,9 @@ picker, and a fake 120 bpm transport runs (Space = play/stop, Home = rewind).
 * alphaTab is MPL-2.0. Its Bravura font is SIL OFL.
 * TinySoundFont is MIT. The Sonivox sound bank (`core/soundfont/sonivox.sf2`) is Apache 2.0.
 * Signalsmith Stretch is MIT.
+
+## Practicing a Guitar Pro passage
+
+1. In **Score**, pick the part you play. Check its tuning (lowest string number last) and capo. Search is available for scores with five or more tracks.
+2. In **Mixer**, set the level for each tab part. Use **M** to mute or **S** to solo. Editing a preset returns to your custom mix. **Clear mute / solo** preserves fader levels. The separate **FLOW 8 mixer** controls hardware.
+3. In **Practice**, choose a marked section or enter the first and last bar and press **Loop**. Move to the previous or next passage to practice the same number of bars. Use A/B for a phrase that starts or ends inside a bar. Exact points, lead-in and rest are saved with the session.
