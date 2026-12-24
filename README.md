@@ -4,6 +4,8 @@
 
 [![Build](https://github.com/joeyf116/studio-pro-plugin/actions/workflows/build.yml/badge.svg)](https://github.com/joeyf116/studio-pro-plugin/actions/workflows/build.yml)
 
+**Product page:** <https://joeyf116.github.io/studio-pro-plugin/>
+
 **Download:** the [latest release](https://github.com/joeyf116/studio-pro-plugin/releases/latest) has the VST3 plugin and the
 StudioProTab Practice app for Windows (x64) and Linux (x64). Every push also builds both on GitHub Actions.
 
@@ -224,6 +226,19 @@ npm run dev
 
 In a normal browser the page runs in **dev mode**: **Open…** uses a browser file
 picker, and a fake 120 bpm transport runs (Space = play/stop, Home = rewind).
+
+## Product page
+
+`site/` is the page published to GitHub Pages by `.github/workflows/pages.yml`. `site/build.mjs` fills in the version,
+download links, sizes and SHA-256 of the newest complete release. The page is redeployed when `site/` changes on `main`
+and after **Build** has attached the files to a release. In the repository's *Settings > Pages*, **Source** must be
+**GitHub Actions**.
+
+```bash
+node site/build.mjs                                # writes _site/
+(cd ui && npm ci && npm run build)                 # then, with Playwright installed:
+node site/tools/screenshots.mjs                    # retakes the screenshots from the current UI
+```
 
 ## Known limitations / next steps
 

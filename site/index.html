@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudioProTab: practice along with Guitar Pro tabs</title>
+<meta name="description" content="Loop the hard bars, slow them down without changing pitch, and play through your own amp sim. A Windows and Linux practice app and VST3 plugin for Guitar Pro tabs.">
+<meta name="theme-color" content="#ffb43d">
+<link rel="canonical" href="{{siteUrl}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="StudioProTab">
+<meta property="og:description" content="Play along with your Guitar Pro tabs, at your speed.">
+<meta property="og:url" content="{{siteUrl}}">
+<meta property="og:image" content="{{siteUrl}}assets/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.ico" sizes="any">
+<link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="hero">
+  <header class="bar">
+    <a class="brand" href="#main"><img src="assets/logo.svg" alt="" width="34" height="34">StudioProTab</a>
+    <nav aria-label="Page">
+      <a href="#try">Try it</a><a href="#features">Features</a><a href="#versions">App or plugin</a><a href="{{repoUrl}}">GitHub</a>
+      <a class="nav-get" href="#download">Download</a>
+    </nav>
+  </header>
+  <main id="main" class="intro">
+    <h1>Play along with your Guitar&nbsp;Pro tabs, at your speed</h1>
+    <p>Loop the bars you’re learning, slow them down without changing pitch, and play through your own amp sim. Use it as a desktop app, or as a VST3 plugin inside Fender Studio Pro&nbsp;8.</p>
+    <div class="cta">
+      <a class="button" href="{{installerUrl}}">Download for Windows</a>
+      <a class="quiet" href="{{linuxUrl}}">Get the Linux build</a>
+    </div>
+    <p class="fine">Version {{version}}, {{installerSize}}. Free, for 64-bit Windows 10 and 11.</p>
+  </main>
+  <div class="stage">
+    <div class="strings" aria-hidden="true"></div>
+    <img class="shot" src="assets/player-dark.webp" srcset="assets/player-dark-1280.webp 1280w, assets/player-dark.webp 2560w" sizes="(max-width: 1180px) 92vw, 1120px" width="2560" height="1600" fetchpriority="high"
+      alt="StudioProTab Practice playing bar 21 of a guitar solo at 70% speed, with bars 21 to 24 looped and the practice tools open on the left.">
+  </div>
+</div>
+
+<section id="try" class="try">
+  <div class="wrap">
+    <div class="head">
+      <h2>Hear how a slow loop feels</h2>
+      <p>These two bars come from the demo song in the screenshots. Press play, then change the speed while it loops. The notes stay in tune.</p>
+    </div>
+    <div class="demo">
+      <div class="scroller" tabindex="0" role="group" aria-label="Tab for the two demo bars"><svg id="tab" viewBox="0 0 1040 210" role="img" aria-label="Two bars of an A minor pentatonic solo at 112 beats per minute"></svg></div>
+      <div class="controls">
+        <button id="play" type="button" class="button">Play</button>
+        <fieldset id="speeds"><legend>Speed</legend>
+          <label><input type="radio" name="speed" value="0.4"><span>40%</span></label>
+          <label><input type="radio" name="speed" value="0.6" checked><span>60%</span></label>
+          <label><input type="radio" name="speed" value="0.8"><span>80%</span></label>
+          <label><input type="radio" name="speed" value="1"><span>100%</span></label>
+        </fieldset>
+        <output id="tempo">67 bpm</output>
+      </div>
+    </div>
+    <p class="fine">Your browser makes this sound. The app has its own multi-track synth and can also play your backing recording.</p>
+  </div>
+</section>
+
+<section id="features" class="features">
+  <div class="wrap">
+    <article>
+      <div>
+        <h2>See where your fingers go</h2>
+        <p>Open the fretboard under the score and the current notes light up as they play. Gray dots show what’s coming in the same bar. There’s a left-handed neck, and capo and tuning are read from the file.</p>
+        <p>Show tab, notation or both, and switch parts while the song is running.</p>
+      </div>
+      <img src="assets/fretboard.webp" srcset="assets/fretboard-1280.webp 1280w, assets/fretboard.webp 2560w" sizes="(max-width: 900px) 92vw, 760px" width="2560" height="1600" loading="lazy" alt="Notation and tab for a chorus, with the fretboard below highlighting the 12th fret of the high E string.">
+    </article>
+    <article>
+      <div>
+        <h2>Take over any part of the band</h2>
+        <p>Every track in the file plays through the built-in synth with its own mute, solo and level. Choose “Play my part” and your guitar drops out of the mix.</p>
+        <p>Add a backing track and Auto-sync looks for where bar&nbsp;1 falls in the recording. A YouTube video can follow along too.</p>
+      </div>
+      <img src="assets/mixer.webp" srcset="assets/mixer-1280.webp 1280w, assets/mixer.webp 2560w" sizes="(max-width: 900px) 92vw, 760px" width="2560" height="1600" loading="lazy" alt="The mixer panel with separate levels, mute and solo for lead guitar, rhythm guitar, bass and drums.">
+    </article>
+    <article>
+      <div>
+        <h2>Pick up where you stopped</h2>
+        <p>The library remembers each song’s speed, position and saved passages. Search by title, artist or tuning, and group songs into collections.</p>
+        <p>Your library works offline. Sign in if you want to browse tabs and practice passages other players have published.</p>
+      </div>
+      <img src="assets/library.webp" srcset="assets/library-1280.webp 1280w, assets/library.webp 2560w" sizes="(max-width: 900px) 92vw, 760px" width="2560" height="1600" loading="lazy" alt="The tab browser listing six sample songs, with saved practice passages for the selected song.">
+    </article>
+  </div>
+</section>
+
+<section class="more">
+  <div class="wrap">
+    <h2>Built for repetition</h2>
+    <dl>
+      <div><dt>Speed trainer</dt><dd>Start at 60% and add 5 points every three loops until you reach your target.</dd></div>
+      <div><dt>Exact loops</dt><dd>Drag over bars, or mark A and B inside one. Add a lead-in or a rest between repeats.</dd></div>
+      <div><dt>Saved passages</dt><dd>Name a loop and keep its speed, training plan and notes with the song.</dd></div>
+      <div><dt>Hands-free control</dt><dd>Assign a MIDI footswitch in the app, or use the keyboard shortcuts.</dd></div>
+      <div><dt>Focus mode</dt><dd>A large score and transport that you can read from a music stand’s distance.</dd></div>
+      <div><dt>MIDI export</dt><dd>Send every part and the tempo map to your DAW as a MIDI file.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="versions" class="versions">
+  <div class="wrap">
+    <h2>One installer, two ways to practice</h2>
+    <div class="scroller" tabindex="0" role="group" aria-label="Comparison of the app and the plugin">
+      <table>
+        <thead><tr><td></td><th scope="col">Practice app</th><th scope="col">VST3 plugin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Best for</th><td>Sitting down to learn a song</td><td>Reading tab beside a Studio Pro session</td></tr>
+          <tr><th scope="row">Playback</th><td>Its own player, 25% to 150% speed</td><td>Follows Studio Pro’s playhead, or its own player</td></tr>
+          <tr><th scope="row">Your guitar sound</th><td>Hosts your VST3 amp sim, with ASIO on Windows</td><td>Uses the amps already in your session</td></tr>
+          <tr><th scope="row">Song library</th><td>Included</td><td>Saved inside each Studio Pro song</td></tr>
+          <tr><th scope="row">Updates</th><td>Checks at startup and updates both</td><td>Updated with the app</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Both open Guitar Pro 3 to 8 files (.gp3, .gp4, .gp5, .gpx, .gp) and MusicXML.</p>
+  </div>
+</section>
+
+<section id="download" class="download">
+  <div class="wrap">
+    <div>
+      <h2>Install StudioProTab {{version}}</h2>
+      <p>Released {{date}}. The Windows installer adds the app and the VST3 plugin together. Run a newer one later and it upgrades in place, keeping your songs and settings.</p>
+      <a class="button" href="{{installerUrl}}">Download the installer</a>
+      <p class="fine">{{installerName}}, {{installerSize}}</p>
+      <ul class="files">
+        <li><a href="{{zipUrl}}">Windows zip</a> for a manual install, {{zipSize}}</li>
+        <li><a href="{{linuxUrl}}">Linux build</a> for x64, {{linuxSize}}</li>
+        <li><a href="{{releaseUrl}}">Release notes</a> and <a href="{{repoUrl}}/releases">older versions</a></li>
+      </ul>
+    </div>
+    <div>
+      <ol>
+        <li><strong>Run the installer.</strong> It isn’t code-signed yet, so Windows may show a “Windows protected your PC” message. If you’re happy to continue, choose More info, then Run anyway.</li>
+        <li><strong>Open StudioProTab Practice</strong> from the Start menu and choose Open to load a tab.</li>
+        <li><strong>Add your amp.</strong> Pick your audio device under Audio, then your VST3 amp sim under Amp.</li>
+        <li><strong>Using Studio Pro?</strong> Rescan in Plug-in Manager, then insert StudioProTab on any track.</li>
+      </ol>
+      <details>
+        <summary>Check the download</summary>
+        <p>In PowerShell, run <code>Get-FileHash</code> on the installer and compare the SHA-256:</p>
+        <code class="hash">{{installerSha}}</code>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><a href="{{repoUrl}}">Source code</a> <a href="{{repoUrl}}#readme">Guide</a> <a href="{{repoUrl}}/issues">Report a problem</a></p>
+    <p class="fine">StudioProTab is an independent project. It isn’t affiliated with or endorsed by Fender, Arobas Music (Guitar Pro) or Google (YouTube). Product names belong to their owners. VST is a trademark of Steinberg Media Technologies GmbH. Screenshots show an original demo song and sample library.</p>
+  </div>
+</footer>
+<script src="demo.js"></script>
+</body>
+</html>
