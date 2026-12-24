@@ -60,12 +60,20 @@ file(GLOB_RECURSE UI_SOURCES CONFIGURE_DEPENDS
     "${UI_DIR}/scripts/*"
     "${UI_DIR}/index.html"
     "${UI_DIR}/package.json"
+    "${UI_DIR}/package-lock.json"
     "${UI_DIR}/vite.config.ts"
     "${UI_DIR}/tsconfig.json")
 
+# Keep local installs intact. Clean CI runners can use the locked dependency
+# tree and the npm download cache restored by setup-node.
+set(UI_INSTALL install)
+if(DEFINED ENV{GITHUB_ACTIONS})
+    set(UI_INSTALL ci --prefer-offline)
+endif()
+
 add_custom_command(
     OUTPUT "${UI_ZIP}"
-    COMMAND ${NPM_COMMAND} install --no-audit --no-fund
+    COMMAND ${NPM_COMMAND} ${UI_INSTALL} --no-audit --no-fund
     COMMAND ${NPM_COMMAND} run build
     COMMAND "${CMAKE_COMMAND}" -E rm -f "${UI_ZIP}"
     COMMAND "${CMAKE_COMMAND}" -E chdir "${UI_DIR}/dist"
