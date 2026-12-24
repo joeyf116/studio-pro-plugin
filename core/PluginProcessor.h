@@ -3,17 +3,18 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PracticePlayer.h"
+#include "StorageNames.h"
 
 //==============================================================================
 /** Audio pass-through effect that reads the host transport (playhead) and
     keeps the loaded Guitar Pro file plus view settings in the plugin state,
     so they are saved with the Studio Pro song.
 */
-class StudioProTabProcessor final : public juce::AudioProcessor
+class OverwoundProcessor final : public juce::AudioProcessor
 {
 public:
-    StudioProTabProcessor();
-    ~StudioProTabProcessor() override = default;
+    OverwoundProcessor();
+    ~OverwoundProcessor() override = default;
 
     //==========================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -26,7 +27,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override                          { return true; }
 
-    const juce::String getName() const override              { return "StudioProTab"; }
+    const juce::String getName() const override              { return "Overwound"; }
     bool acceptsMidi() const override                        { return false; }
     bool producesMidi() const override                       { return false; }
     bool isMidiEffect() const override                       { return false; }
@@ -161,5 +162,5 @@ private:
 
     void applyMix (const Session&);
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StudioProTabProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OverwoundProcessor)
 };

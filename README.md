@@ -1,26 +1,31 @@
-# StudioProTab
+# Overwound
 
-<img src="branding/logo.svg" alt="StudioProTab" width="96">
+<img src="branding/logo.svg" alt="Overwound" width="96">
 
 [![Build](https://github.com/joeyf116/studio-pro-plugin/actions/workflows/build.yml/badge.svg)](https://github.com/joeyf116/studio-pro-plugin/actions/workflows/build.yml)
 
 **Product page:** <https://joeyf116.github.io/studio-pro-plugin/>
 
-**Download:** the [latest release](https://github.com/joeyf116/studio-pro-plugin/releases/latest) has the VST3 plugin and the
-StudioProTab Practice app for Windows (x64) and Linux (x64). Every push also builds both on GitHub Actions.
+**Download:** the [latest release](https://github.com/joeyf116/studio-pro-plugin/releases/latest) has the Overwound VST3 plugin and
+app for Windows (x64) and Linux (x64). Every push also builds both on GitHub Actions.
 
-**Windows install / update:** run `StudioProTab-Setup-<version>-x64.exe` from the release. It installs the app
-(Program Files\StudioProTab, Start menu) and the VST3 (Common Files\VST3) together. Running the installer of a newer
+**Windows install / update:** run `Overwound-Setup-<version>-x64.exe` from the release. It installs the app
+(Program Files\Overwound, Start menu) and the VST3 (Common Files\VST3) together. Running the installer of a newer
 release **upgrades the existing install in place**: same folder, one entry in *Installed apps*, the old VST3 bundle is
 replaced, and the app is closed first if it's running (close Studio Pro too if it has the plugin loaded). Your settings and
 songs in `%APPDATA%\StudioProTab` are kept, also when uninstalling. Uninstall from *Settings > Apps > Installed apps*.
 The zip is still there for a manual install.
 
-**Updates in Practice 1.1.0 and later** — The Windows app checks GitHub for a newer stable release at startup.
+**Renamed in 1.12.0** — Overwound was called StudioProTab up to version 1.11. Updating from inside the app or running the
+new installer replaces the old app, shortcuts and VST3. Your library, settings and saved Studio Pro songs carry over, which is
+why the data folder is still `%APPDATA%\StudioProTab`. An existing install also stays in its original Program Files folder. If you
+installed from the zip, delete the old `StudioProTab.vst3` yourself. Rescan plug-ins in Studio Pro after the update.
+
+**Updates in 1.1.0 and later** — The Windows app checks GitHub for a newer stable release at startup.
 Use **Help → Check for updates** at any time, or turn off **Check at startup** in the same menu.
 Close any DAW using the plugin, choose **Update now**, then approve the Windows administrator prompt.
-Practice downloads the installer, checks its size and SHA-256 against the GitHub release metadata, and closes
-when setup starts. Reopen Practice after setup finishes. This upgrades the installed app and VST3 together.
+The app downloads the installer, checks its size and SHA-256 against the GitHub release metadata, and closes
+when setup starts. Reopen it after setup finishes. This upgrades the installed app and VST3 together.
 If you run from a zip, setup installs a separate copy in Program Files. Use the release zip to stay portable.
 On Linux, **Help → View releases** opens the downloads page. The plugin itself never checks for updates.
 
@@ -43,7 +48,7 @@ can practice songs without leaving the DAW.
 - **YouTube video** opens from **Video** (V) or **Tools → Mixer → YouTube**. Paste a link, then float or dock the player. It follows playback, speed and loops. A link timestamp such as `?t=1m12s` places bar 1 at 72 seconds.
   - **Auto-sync both** analyzes the local backing track and applies the result to both timelines. Use it when the recording and intro are identical. **Copy offset** uses the current backing offset for video only. **Undo** restores prior timing.
   - With a different intro or no backing file, select a bar, open **Fine-tune → Match a bar**, move the video to the first beat and press **Set**. Add more points for changing tempos, or use **Tap the beat** and press T on at least four beats. **Linked / Free** temporarily separates the two playheads.
-  - Video starts muted. Turn sound on in the panel or Mixer to temporarily silence the local backing. Muting or closing video restores the previous mix. YouTube uses system audio outside the app limiter and Auto-balance. The official player streams the video. StudioProTab saves the video ID and timing points with the song.
+  - Video starts muted. Turn sound on in the panel or Mixer to temporarily silence the local backing. Muting or closing video restores the previous mix. YouTube uses system audio outside the app limiter and Auto-balance. The official player streams the video. Overwound saves the video ID and timing points with the song.
 - **Fretboard** (B) shows finger positions below the score for tracks with string and fret data. Orange notes are active, gray dots mark other positions in the measure, and column 0 shows open strings. Numbers are relative to the capo. Turn on **Left-handed** to mirror the neck. Hover over a fret for its string number and pitch with octave. The sidebar shows the original tuning before the capo. Both viewer preferences are saved locally. Use the score for bends, slides and other techniques.
 - **Keyboard:** With focus on the score, Space play/pause, ←/→ previous/next bar, Home loop start or song start, −/+ speed in 5% steps, L loop on/off, Esc clear loop, `[` `]` tracks, F scroll with the cursor, V video, T tap the beat when lining up, Ctrl+O open, ? shows the list.
 - **Practice player**: set **Cursor follows** to *Practice player* to use the plugin's own transport instead of Studio Pro's:
@@ -127,22 +132,22 @@ Build (from a "Developer PowerShell for VS 2022"):
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target StudioProTab_VST3
+cmake --build build --config Release --target Overwound_VST3
 ```
 
 The first configure downloads JUCE 9.0.7, which takes a few minutes. The build runs
 `npm install` and `npm run build` in `ui/` automatically.
 
-The plugin ends up in `build\StudioProTab_artefacts\Release\VST3\StudioProTab.vst3`.
+The plugin ends up in `build\Overwound_artefacts\Release\VST3\Overwound.vst3`.
 Copy that folder to `C:\Program Files\Common Files\VST3\` (needs admin), then in
 Studio Pro open **Plug-in Manager** and rescan.
 
-There's also a `StudioProTab_Standalone` target for quick UI checks. It has no
+There's also an `Overwound_Standalone` target for quick UI checks. It has no
 playhead, so the cursor won't move.
 
 ## Standalone practice app
 
-`StudioProTab Practice` is a Windows app that runs the same tab UI and practice
+The Overwound app is a Windows program that runs the same tab UI and practice
 player without a DAW, and plays your guitar live through a VST3 amp sim such as
 Neural DSP Archetype: Nolly.
 
@@ -165,10 +170,10 @@ In **Practice**, save a loop and expand **Practice notes** to write a reminder, 
 Build it (same prerequisites as the plugin):
 
 ```powershell
-cmake --build build --config Release --target StudioProTabPractice
+cmake --build build --config Release --target OverwoundApp
 ```
 
-The app is `build\StudioProTabPractice_artefacts\Release\StudioProTab Practice.exe`.
+The app is `build\OverwoundApp_artefacts\Release\Overwound.exe`.
 ASIO is switched on; JUCE ships the ASIO headers, so no extra SDK download is needed.
 
 First run:
@@ -211,7 +216,7 @@ References include [Behringer's MIDI chart, pages 44–45](https://mediadl.music
 
 ## Using it in Studio Pro
 
-1. Insert **StudioProTab** as an effect on any track (an empty audio track works fine).
+1. Insert **Overwound** as an effect on any track (an empty audio track works fine).
 2. Click **Open…** and pick your Guitar Pro file.
 3. Set the song tempo in Studio Pro to the GP tempo (the status bar shows both), or use **Export MIDI** and drag the file into the arrangement to import the full tempo map.
 4. Press play. To practice slower, lower Studio Pro's tempo and the tab follows.
@@ -256,7 +261,7 @@ node site/tools/screenshots.mjs                    # retakes the screenshots fro
 
 ## Licenses
 
-StudioProTab is licensed under the [GNU AGPLv3](LICENSE). It includes:
+Overwound is licensed under the [GNU AGPLv3](LICENSE). It includes:
 
 * JUCE, used under AGPLv3.
 * alphaTab is MPL-2.0. Its Bravura font is SIL OFL.
@@ -285,7 +290,7 @@ Open **Tools → Mixer → Levels**. Play the loudest section of the song, click
 
 These adjustments affect the app mix. Individual Guitar Pro instruments share a synth output. Auto-balance does not change hardware gain, direct monitoring, or downstream DAW effects. If the guitar input is already distorted, check interface gain and amp output before repeating. The limiter controls sample peaks and cannot guarantee true-peak protection or repair recorded distortion.
 
-## Tab browser in StudioProTab Practice
+## Tab browser in the app
 
 Open **Library** (Ctrl+L) and use Ctrl+K to search titles, artists, tunings, contributors or passage names. Arrow keys select a result. Enter or a double-click opens it. **Continue practicing** returns to your latest local song and its last saved passage when available. Star local songs or assign a collection in the details pane. Local practice, folder import and backups work offline.
 

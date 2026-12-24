@@ -1,5 +1,5 @@
 // Offline JUCE smoke test. Link against the same PracticePlayer, TabSynth, embedded assets
-// and JUCE modules as StudioProTab Practice. No audio device or webview is required.
+// and JUCE modules as the Overwound app. No audio device or webview is required.
 #include "PracticePlayer.h"
 #include <cmath>
 #include <iostream>

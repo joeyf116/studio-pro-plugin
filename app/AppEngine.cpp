@@ -7,9 +7,9 @@ namespace
     std::unique_ptr<juce::PropertiesFile> openSettingsFile()
     {
         juce::PropertiesFile::Options options;
-        options.applicationName = "StudioProTab Practice";
+        options.applicationName = StorageNames::settingsFile;
         options.filenameSuffix = ".settings";
-        options.folderName = "StudioProTab";
+        options.folderName = StorageNames::dataFolder;
         options.osxLibrarySubFolder = "Application Support";
         options.storageFormat = juce::PropertiesFile::storeAsXML;
         return std::make_unique<juce::PropertiesFile> (options);
@@ -45,7 +45,7 @@ AppEngine::AppEngine()
     inputNode  = graph.addNode (std::make_unique<IO> (IO::audioInputNode));
     outputNode = graph.addNode (std::make_unique<IO> (IO::audioOutputNode));
 
-    auto tabProcessor = std::make_unique<StudioProTabProcessor>();
+    auto tabProcessor = std::make_unique<OverwoundProcessor>();
     tab = tabProcessor.get();
     tab->setRunningInApp (true);
     tabNode = graph.addNode (std::move (tabProcessor));
@@ -107,7 +107,7 @@ void AppEngine::restoreSettings()
     // The app always uses the built-in practice player: there is no host transport.
     {
         const auto s = tab->getSession();
-        StudioProTabProcessor::ViewSettings v;
+        OverwoundProcessor::ViewSettings v;
         v.startBar = s.startBar;
         v.trackIndex = s.trackIndex;
         v.zoom = s.zoom;

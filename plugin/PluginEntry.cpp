@@ -4,5 +4,5 @@
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new StudioProTabProcessor();
+    return new OverwoundProcessor();
 }

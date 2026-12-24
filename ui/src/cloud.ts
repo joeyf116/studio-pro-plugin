@@ -123,7 +123,7 @@ export class CloudLibrary {
     this.status('');
     this.body.innerHTML=`<form class="account">
       <h3>${recovery?'Reset password':'Verify your email'}</h3>
-      <p>Enter the code from your StudioProTab email.</p>
+      <p>Enter the code from your Overwound email.</p>
       <label>Email<input name="email" required type="email" autocomplete="email"></label>
       <label>Verification code<input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}"></label>
       ${recovery?'<label>New password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>':''}

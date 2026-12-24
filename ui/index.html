@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <!-- YouTube's embedded player needs the page origin as referrer. -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>StudioProTab</title>
+    <title>Overwound</title>
     <link rel="icon" href="data:," />
     <script>
       // Apply the saved theme before the first paint, so the page never flashes.
@@ -16,16 +16,12 @@
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
-        <linearGradient id="brandPick" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#ffb43d" /><stop offset="1" stop-color="#ff7a1a" />
-        </linearGradient>
-        <clipPath id="brandClip"><path d="M128 242C104 220 22 146 16 88 11 42 60 16 128 16s117 26 112 72c-6 58-88 132-112 154z" /></clipPath>
+        <clipPath id="brandClip"><rect width="256" height="256" rx="58" /></clipPath>
         <symbol id="logo" viewBox="0 0 256 256">
-          <path d="M128 242C104 220 22 146 16 88 11 42 60 16 128 16s117 26 112 72c-6 58-88 132-112 154z" fill="url(#brandPick)" />
-          <g clip-path="url(#brandClip)" stroke="#1b1a1f" stroke-width="12">
-            <line x1="0" y1="72" x2="256" y2="72" /><line x1="0" y1="110" x2="256" y2="110" /><line x1="0" y1="148" x2="256" y2="148" />
+          <g clip-path="url(#brandClip)">
+            <rect width="256" height="256" fill="#e8692c" />
+            <path d="M110 105H162A37.5 37.5 0 0 1 162 180H110A52.5 52.5 0 0 1 110 75H162A67.5 67.5 0 0 1 162 210H110A82.5 82.5 0 0 1 110 45H270" fill="none" stroke="#1e0e08" stroke-width="17.5" stroke-linecap="round" stroke-linejoin="round" />
           </g>
-          <rect x="140" y="44" width="16" height="140" rx="8" fill="#fff8ec" />
         </symbol>
         <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></symbol>
         <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" /></symbol>
@@ -53,9 +49,9 @@
         <svg aria-hidden="true"><use href="#i-menu" /></svg><span class="tools-label">Tools</span>
       </button>
 
-      <span class="brand" title="StudioProTab">
+      <span class="brand" title="Overwound">
         <svg class="brand-mark" aria-hidden="true"><use href="#logo" /></svg>
-        <span class="brand-name">StudioPro<b>Tab</b></span>
+        <span class="brand-name">Overwound</span>
       </span>
 
       <button type="button" id="library" hidden class="ghost" aria-label="Library" title="Tab browser (Ctrl+L)">

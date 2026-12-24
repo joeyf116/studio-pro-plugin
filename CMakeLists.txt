@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 
 # Release builds pass -DSPT_VERSION=x.y.z (taken from the v* tag).
-set(SPT_VERSION "1.11.0" CACHE STRING "Version of the plugin, app and installer")
-project(StudioProTab VERSION ${SPT_VERSION} LANGUAGES C CXX)
+set(SPT_VERSION "1.12.0" CACHE STRING "Version of the plugin, app and installer")
+project(Overwound VERSION ${SPT_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -83,10 +83,10 @@ add_custom_command(
     COMMENT "Building alphaTab web UI"
     VERBATIM)
 
-add_custom_target(StudioProTabUI DEPENDS "${UI_ZIP}")
+add_custom_target(OverwoundUI DEPENDS "${UI_ZIP}")
 
-juce_add_binary_data(StudioProTabAssets SOURCES "${UI_ZIP}" "${CMAKE_CURRENT_SOURCE_DIR}/core/soundfont/sonivox.sf2")
-add_dependencies(StudioProTabAssets StudioProTabUI)
+juce_add_binary_data(OverwoundAssets SOURCES "${UI_ZIP}" "${CMAKE_CURRENT_SOURCE_DIR}/core/soundfont/sonivox.sf2")
+add_dependencies(OverwoundAssets OverwoundUI)
 
 # ---------------------------------------------------------------------------
 # Shared core: processor, practice player and the WebView tab UI. An INTERFACE
@@ -96,34 +96,34 @@ add_dependencies(StudioProTabAssets StudioProTabUI)
 # Keep full LTO, but give GCC two partitions at a time per link.
 set(SPT_LTO_TARGET juce::juce_recommended_lto_flags)
 if(DEFINED ENV{GITHUB_ACTIONS} AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    add_library(StudioProTabLTO INTERFACE)
-    target_compile_options(StudioProTabLTO INTERFACE $<$<CONFIG:Release>:-flto>)
-    target_link_options(StudioProTabLTO INTERFACE $<$<CONFIG:Release>:-flto=2>)
-    set(SPT_LTO_TARGET StudioProTabLTO)
+    add_library(OverwoundLTO INTERFACE)
+    target_compile_options(OverwoundLTO INTERFACE $<$<CONFIG:Release>:-flto>)
+    target_link_options(OverwoundLTO INTERFACE $<$<CONFIG:Release>:-flto=2>)
+    set(SPT_LTO_TARGET OverwoundLTO)
 endif()
 
-add_library(StudioProTabCore INTERFACE)
+add_library(OverwoundCore INTERFACE)
 
-target_sources(StudioProTabCore INTERFACE
+target_sources(OverwoundCore INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/core/PluginProcessor.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/PluginEditor.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/PracticePlayer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/TabSynth.cpp")
 
-target_include_directories(StudioProTabCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/core")
+target_include_directories(OverwoundCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/core")
 # Third-party header diagnostics should not drown out warnings in our audio code.
-target_include_directories(StudioProTabCore SYSTEM INTERFACE
+target_include_directories(OverwoundCore SYSTEM INTERFACE
     "${tinysoundfont_SOURCE_DIR}"
     "$<TARGET_PROPERTY:signalsmith-stretch,INTERFACE_INCLUDE_DIRECTORIES>"
     "$<TARGET_PROPERTY:signalsmith-linear,INTERFACE_INCLUDE_DIRECTORIES>")
 
-target_compile_definitions(StudioProTabCore INTERFACE
+target_compile_definitions(OverwoundCore INTERFACE
     JUCE_USE_CURL=0
     JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
 
-target_link_libraries(StudioProTabCore INTERFACE
-    StudioProTabAssets
+target_link_libraries(OverwoundCore INTERFACE
+    OverwoundAssets
     signalsmith-stretch
     juce::juce_audio_utils
     juce::juce_gui_extra)
@@ -131,12 +131,13 @@ target_link_libraries(StudioProTabCore INTERFACE
 # ---------------------------------------------------------------------------
 # VST3 plugin (for Studio Pro)
 # ---------------------------------------------------------------------------
-juce_add_plugin(StudioProTab
-    COMPANY_NAME                 "StudioProTab"
+juce_add_plugin(Overwound
+    COMPANY_NAME                 "Overwound"
+    # Studio Pro finds the plugin in saved songs by these two codes. Never change them.
     PLUGIN_MANUFACTURER_CODE     Sptb
     PLUGIN_CODE                  SpTb
     FORMATS                      VST3 Standalone
-    PRODUCT_NAME                 "StudioProTab"
+    PRODUCT_NAME                 "Overwound"
     IS_SYNTH                     FALSE
     NEEDS_MIDI_INPUT             FALSE
     NEEDS_MIDI_OUTPUT            FALSE
@@ -148,14 +149,14 @@ juce_add_plugin(StudioProTab
     VST3_CATEGORIES              Fx Tools
     ICON_BIG                     "${CMAKE_CURRENT_SOURCE_DIR}/branding/icon-1024.png")
 
-target_sources(StudioProTab PRIVATE plugin/PluginEntry.cpp)
+target_sources(Overwound PRIVATE plugin/PluginEntry.cpp)
 
-target_compile_definitions(StudioProTab PUBLIC
+target_compile_definitions(Overwound PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
-target_link_libraries(StudioProTab
+target_link_libraries(Overwound
     PRIVATE
-        StudioProTabCore
+        OverwoundCore
     PUBLIC
         juce::juce_recommended_config_flags
         ${SPT_LTO_TARGET}
@@ -165,33 +166,33 @@ target_link_libraries(StudioProTab
 # Standalone practice app: hosts a VST3 amp sim (e.g. Archetype) on the live
 # guitar input over ASIO, in front of the same tab UI and practice player.
 # ---------------------------------------------------------------------------
-juce_add_gui_app(StudioProTabPractice
-    PRODUCT_NAME          "StudioProTab Practice"
-    COMPANY_NAME          "StudioProTab"
+juce_add_gui_app(OverwoundApp
+    PRODUCT_NAME          "Overwound"
+    COMPANY_NAME          "Overwound"
     ICON_BIG              "${CMAKE_CURRENT_SOURCE_DIR}/branding/icon-1024.png"
     NEEDS_WEB_BROWSER     TRUE
     NEEDS_WEBVIEW2        TRUE)
 
-target_sources(StudioProTabPractice PRIVATE
+target_sources(OverwoundApp PRIVATE
     app/Main.cpp
     app/AppEngine.cpp
     app/MainComponent.cpp)
 
 if(WIN32)
-    target_sources(StudioProTabPractice PRIVATE app/AppUpdater.cpp)
-    target_link_libraries(StudioProTabPractice PRIVATE juce::juce_cryptography)
+    target_sources(OverwoundApp PRIVATE app/AppUpdater.cpp)
+    target_link_libraries(OverwoundApp PRIVATE juce::juce_cryptography)
 endif()
 
-target_compile_definitions(StudioProTabPractice PRIVATE
-    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:StudioProTabPractice,JUCE_PRODUCT_NAME>"
-    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:StudioProTabPractice,JUCE_VERSION>"
+target_compile_definitions(OverwoundApp PRIVATE
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:OverwoundApp,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:OverwoundApp,JUCE_VERSION>"
     JUCE_PLUGINHOST_VST3=1
     $<$<PLATFORM_ID:Windows>:JUCE_ASIO=1>
     JUCE_WEB_BROWSER=1)
 
-target_link_libraries(StudioProTabPractice
+target_link_libraries(OverwoundApp
     PRIVATE
-        StudioProTabCore
+        OverwoundCore
         juce::juce_audio_processors
     PUBLIC
         juce::juce_recommended_config_flags

@@ -495,7 +495,7 @@ bridge.onSession((s: Session) => {
   view.loopToBar = s.loopToBar ?? 0;
   const isApp = !!s.app || devAppMode;
   document.body.classList.toggle('app', isApp);
-  if (isApp) document.title = 'StudioProTab Practice';
+  if (isApp) document.title = 'Overwound';
   view.mode = isApp || s.mode === 'practice' ? 'practice' : 'host';
   view.inputGain = s.inputGain ?? 1;
   view.masterGain = s.masterGain ?? 1;

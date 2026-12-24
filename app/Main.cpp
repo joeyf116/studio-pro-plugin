@@ -1,7 +1,7 @@
 #include "MainComponent.h"
 
 //==============================================================================
-class StudioProTabPracticeApp final : public juce::JUCEApplication
+class OverwoundApplication final : public juce::JUCEApplication
 {
 public:
     const juce::String getApplicationName() override       { return JUCE_APPLICATION_NAME_STRING; }
@@ -10,7 +10,7 @@ public:
 
     void initialise (const juce::String&) override
     {
-        // StudioProTab look for the native parts (menu bar, dialogs, Audio setup).
+        // Look for the native parts (menu bar, dialogs, Audio setup).
         lookAndFeel.setColourScheme ({ juce::Colour (0xff141417),    // window background
                                        juce::Colour (0xff1c1c21),    // widget background
                                        juce::Colour (0xff1c1c21),    // menu background
@@ -67,4 +67,4 @@ private:
     std::unique_ptr<MainWindow> mainWindow;
 };
 
-START_JUCE_APPLICATION (StudioProTabPracticeApp)
+START_JUCE_APPLICATION (OverwoundApplication)

@@ -5,7 +5,7 @@
 
 //==============================================================================
 /** The practice app's main window content: a menu bar for Audio setup and the
-    amp, above the same tab UI (StudioProTabEditor) the VST3 plugin shows. */
+    amp, above the same tab UI (OverwoundEditor) the VST3 plugin shows. */
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel
 {

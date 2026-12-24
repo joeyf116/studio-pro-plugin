@@ -16,11 +16,17 @@ if (process.env.GH_TOKEN) headers.authorization = `Bearer ${process.env.GH_TOKEN
 const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=30`, { headers });
 if (!response.ok) throw new Error(`Could not list releases: HTTP ${response.status}`);
 
-const patterns = { installer: /^StudioProTab-Setup-[\d.]+-x64\.exe$/, zip: /^StudioProTab-windows-x64\.zip$/, linux: /^StudioProTab-linux-x64\.tar\.gz$/ };
+// Releases up to 1.11 used the old name. Later ones also carry a copy of the
+// installer under it, for the old app's updater, so the new name wins.
+const names = ['Overwound', 'StudioProTab'];
+const patterns = { installer: 'Setup-[\\d.]+-x64\\.exe', zip: 'windows-x64\\.zip', linux: 'linux-x64\\.tar\\.gz' };
+const pick = (assets, pattern) => names
+  .map((name) => assets.find((a) => new RegExp(`^${name}-${pattern}$`).test(a.name) && a.state === 'uploaded'))
+  .find(Boolean);
 // A release is published before its builds are attached, so skip incomplete ones.
 const found = (await response.json())
   .filter((r) => !r.draft && !r.prerelease && /^v?\d+\.\d+\.\d+$/.test(r.tag_name))
-  .map((r) => ({ release: r, files: Object.fromEntries(Object.entries(patterns).map(([key, p]) => [key, r.assets.find((a) => p.test(a.name) && a.state === 'uploaded')])) }))
+  .map((r) => ({ release: r, files: Object.fromEntries(Object.entries(patterns).map(([key, p]) => [key, pick(r.assets, p)])) }))
   .filter(({ files }) => Object.values(files).every(Boolean))
   .sort((a, b) => b.release.tag_name.replace(/^v/, '').localeCompare(a.release.tag_name.replace(/^v/, ''), 'en', { numeric: true }))[0];
 if (!found) throw new Error('No release has the installer, zip and Linux build attached');
