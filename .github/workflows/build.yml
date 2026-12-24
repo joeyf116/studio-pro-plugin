@@ -33,7 +33,7 @@ jobs:
     outputs:
       duplicate: ${{ steps.tags.outputs.duplicate }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - id: tags
         run: |
           if git ls-remote --tags origin 'refs/tags/v*' > "$RUNNER_TEMP/tags" &&
@@ -47,9 +47,9 @@ jobs:
     name: Windows (VST3 + Practice app)
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -113,7 +113,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem dist\*.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           compression-level: 0
           name: StudioProTab-windows-x64
@@ -127,9 +127,9 @@ jobs:
     name: Linux (VST3 + Practice app)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -176,7 +176,7 @@ jobs:
           cp README.md "$out/"
           tar -C dist -czf dist/StudioProTab-linux-x64.tar.gz StudioProTab-linux-x64
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           compression-level: 0
           name: StudioProTab-linux-x64
@@ -192,7 +192,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: dist
           merge-multiple: true

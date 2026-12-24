@@ -274,7 +274,7 @@ void PracticePlayer::processSong (juce::AudioBuffer<float>& buffer, double pos, 
                 const auto range = juce::FloatVectorOperations::findMinAndMax (source, outCount);
                 backingPeak.push (gain * juce::jmax (std::abs (range.getStart()), std::abs (range.getEnd())));
             }
-            if (currentVolume != gain && gain > 0 && currentVolume > 0)
+            if (! juce::exactlyEqual (currentVolume, gain) && gain > 0 && currentVolume > 0)
                 buffer.addFromWithRamp (ch, 0, source, outCount, currentVolume, gain);
             else
                 buffer.addFrom (ch, 0, source, outCount, gain);

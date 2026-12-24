@@ -99,7 +99,7 @@ bool TabSynth::loadMidi (const void* data, size_t size, juce::String& error, boo
             if (keyedBends && (raw[0] & 0xf0) == 0xe0 && newSong->events.size() > trackStart)
             {
                 const auto& prev = newSong->events.back();
-                if (prev.status == (0xb0 | (raw[0] & 15)) && prev.data1 == 119 && prev.time == m.getTimeStamp())
+                if (prev.status == (0xb0 | (raw[0] & 15)) && prev.data1 == 119 && juce::exactlyEqual (prev.time, m.getTimeStamp()))
                 {
                     bendKey = prev.data2;
                     newSong->events.pop_back();
@@ -123,7 +123,7 @@ bool TabSynth::loadMidi (const void* data, size_t size, juce::String& error, boo
     std::stable_sort (newSong->events.begin(), newSong->events.end(),
                       [&] (const Event& a, const Event& b)
                       {
-                          if (a.time != b.time) return a.time < b.time;
+                          if (! juce::exactlyEqual (a.time, b.time)) return a.time < b.time;
                           return rank (a) < rank (b);
                       });
 
@@ -281,7 +281,7 @@ void TabSynth::tuneKey (int ch, int key, int wheel)
 void TabSynth::updateRoom()
 {
     const auto amount = roomAmount.load();
-    if (amount == appliedRoom) return;
+    if (juce::exactlyEqual (amount, appliedRoom)) return;
     appliedRoom = amount;
     juce::Reverb::Parameters p;
     p.roomSize = 0.22f;
