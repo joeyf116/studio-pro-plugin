@@ -143,7 +143,7 @@ OverwoundEditor::~OverwoundEditor()
 
 void OverwoundEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff141417));
+    g.fillAll (juce::Colour (0xff141312));
 }
 
 void OverwoundEditor::resized()

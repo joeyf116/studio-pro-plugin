@@ -5,13 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overwound: practice along with Guitar Pro tabs</title>
 <meta name="description" content="Loop the hard bars, slow them down without changing pitch, and play through your own amp sim. A Windows and Linux practice app and VST3 plugin for Guitar Pro tabs.">
-<meta name="theme-color" content="#e8692c">
+<meta name="theme-color" content="#fcf9f3">
 <link rel="canonical" href="{{siteUrl}}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Overwound">
 <meta property="og:description" content="Play along with your Guitar Pro tabs, at your speed.">
 <meta property="og:url" content="{{siteUrl}}">
 <meta property="og:image" content="{{siteUrl}}assets/social.png">
+<meta property="og:image:alt" content="Overwound showing a guitar solo looped at 70% speed">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon.ico" sizes="any">
@@ -20,15 +23,16 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="hero">
-  <header class="bar">
+<header class="bar">
     <a class="brand" href="#main"><img src="assets/wordmark.svg" alt="Overwound" width="250" height="34"></a>
     <nav aria-label="Page">
       <a href="#try">Try it</a><a href="#features">Features</a><a href="#versions">App or plugin</a><a href="{{repoUrl}}">GitHub</a>
       <a class="nav-get" href="#download">Download</a>
     </nav>
-  </header>
-  <main id="main" class="intro">
+</header>
+<main id="main">
+<div class="hero">
+  <div class="intro">
     <h1>Play along with your Guitar&nbsp;Pro tabs, at your speed</h1>
     <p>Loop the bars you’re learning, slow them down without changing pitch, and play through your own amp sim. Use it as a desktop app, or as a VST3 plugin inside Fender Studio Pro&nbsp;8.</p>
     <div class="cta">
@@ -36,7 +40,7 @@
       <a class="quiet" href="{{linuxUrl}}">Get the Linux build</a>
     </div>
     <p class="fine">Version {{version}}, {{installerSize}}. Free, for 64-bit Windows 10 and 11.</p>
-  </main>
+  </div>
   <div class="stage">
     <div class="coil" aria-hidden="true"></div>
     <img class="shot" src="assets/player-dark.webp" srcset="assets/player-dark-1280.webp 1280w, assets/player-dark.webp 2560w" sizes="(max-width: 1180px) 92vw, 1120px" width="2560" height="1600" fetchpriority="high"
@@ -158,6 +162,7 @@
   </div>
 </section>
 
+</main>
 <footer>
   <div class="wrap">
     <p><a href="{{repoUrl}}">Source code</a> <a href="{{repoUrl}}#readme">Guide</a> <a href="{{repoUrl}}/issues">Report a problem</a></p>

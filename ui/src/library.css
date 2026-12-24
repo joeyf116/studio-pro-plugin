@@ -19,7 +19,7 @@
 #song-library aside > * {flex-shrink:0}
 #song-library aside strong:first-of-type {font-size:21px}
 #song-library .library-row {display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:4px}
-#song-library .library-row[aria-current=true] {background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 3px 0 var(--accent)}
+#song-library .library-row[aria-current=true] {background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 3px 0 var(--accent-edge)}
 #song-library .library-row > span {text-align:center;color:var(--accent-text)}
 #song-library .library-song {text-align:left;display:grid;gap:4px;justify-content:stretch;padding:9px;height:auto}
 #song-library span,#song-library p {color:var(--muted);font-size:13px;margin:0;line-height:1.4}

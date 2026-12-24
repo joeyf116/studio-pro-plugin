@@ -11,15 +11,15 @@ public:
     void initialise (const juce::String&) override
     {
         // Look for the native parts (menu bar, dialogs, Audio setup).
-        lookAndFeel.setColourScheme ({ juce::Colour (0xff141417),    // window background
-                                       juce::Colour (0xff1c1c21),    // widget background
-                                       juce::Colour (0xff1c1c21),    // menu background
-                                       juce::Colour (0xff34343d),    // outline
-                                       juce::Colour (0xffece9e4),    // text
-                                       juce::Colour (0xff2c2c34),    // default fill
-                                       juce::Colour (0xff1b1a1f),    // highlighted text
-                                       juce::Colour (0xffff8a1f),    // highlighted fill (amber)
-                                       juce::Colour (0xffece9e4) }); // menu text
+        lookAndFeel.setColourScheme ({ juce::Colour (0xff141312),    // window background
+                                       juce::Colour (0xff201e1d),    // widget background
+                                       juce::Colour (0xff201e1d),    // menu background
+                                       juce::Colour (0xff93877f),    // outline
+                                       juce::Colour (0xfffaf6ef),    // text
+                                       juce::Colour (0xff302c29),    // default fill
+                                       juce::Colour (0xff1e0e08),    // highlighted text
+                                       juce::Colour (0xffe8692c),    // highlighted fill (copper)
+                                       juce::Colour (0xfffaf6ef) }); // menu text
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
 
         engine = std::make_unique<AppEngine>();
@@ -45,7 +45,7 @@ private:
     public:
         MainWindow (const juce::String& name, AppEngine& engine)
             : DocumentWindow (name,
-                              juce::Colour (0xff141417),
+                              juce::Colour (0xff141312),
                               juce::DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);

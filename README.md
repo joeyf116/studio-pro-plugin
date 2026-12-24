@@ -7,7 +7,7 @@
 **Product page:** <https://joeyf116.github.io/studio-pro-plugin/>
 
 **Download:** the [latest release](https://github.com/joeyf116/studio-pro-plugin/releases/latest) has the Overwound VST3 plugin and
-app for Windows (x64) and Linux (x64). Every push also builds both on GitHub Actions.
+app for Windows (x64) and Linux (x64). GitHub Actions builds both when the app changes.
 
 **Windows install / update:** run `Overwound-Setup-<version>-x64.exe` from the release. It installs the app
 (Program Files\Overwound, Start menu) and the VST3 (Common Files\VST3) together. Running the installer of a newer

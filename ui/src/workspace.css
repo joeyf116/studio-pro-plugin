@@ -1,14 +1,14 @@
 /* A charcoal toolbar frames the score in both paper themes. */
 :root { --sidebar-w: 282px; }
 #topbar {
-  background: #161b24; color: #f7f5f0; border-color: #36373e;
-  --text: #f7f5f0; --control: #292a32; --control-hover: #36373f; --control-line: #666771;
-  --line: #3e3e48; --muted: #c5c5cd; --accent-text: #ffb361; --focus: #8fcaff;
+  background: #191614; color: #f7f5f0; border-color: #443f3b;
+  --text: #f7f5f0; --control: #302c29; --control-hover: #413a36; --control-line: #93877f;
+  --line: #443f3b; --muted: #c6bbb1; --accent-text: #ffa577; --accent-edge: #fa864d; --focus: #84dcef;
   gap: 6px; padding: 9px 14px; min-height: 56px; color-scheme: dark;
 }
 #topbar .brand { padding-right: 17px; margin-right: 4px; gap: 7px; }
 .brand .brand-mark { width: 28px; height: 28px; }
-.brand .brand-name { font-weight: 650; font-size: 16px; letter-spacing: -.5px; }
+.brand .brand-name { font-weight: 750; font-size: 16px; letter-spacing: -.5px; }
 #topbar .song-title { padding-inline: 10px; font-weight: 550; }
 #topbar .icon-btn.labeled, #topbar .ghost { font-size: 13px; min-height: 34px; }
 #sidebar { padding-inline: 16px; scrollbar-width: thin; }
@@ -20,12 +20,12 @@
 #panels button { flex: 1; border-color: transparent; font-weight: 600; color: var(--muted); }
 #panels button[aria-pressed=true] {
   background: color-mix(in srgb, var(--accent) 14%, var(--panel));
-  color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+  color: var(--accent-text); border-color: var(--accent-edge);
 }
 #sidebar h2 { font-size: 11px; letter-spacing: 1.45px; }
 #sidebar section { padding-block: 16px; gap: 12px; }
 #sidebar .track-row { padding-block: 6px; }
-#sidebar .track.selected { border-color: var(--accent); }
+#sidebar .track.selected { border-color: var(--accent-edge); }
 #sidebar .track-name { font-weight: 600; }
 #timeline { padding: 8px 14px; }
 #timeline #p-play { min-height: 36px; border-radius: 9px; }
@@ -54,7 +54,7 @@
 #jump-sections span { white-space: nowrap; color: var(--muted); }
 body.focused #sidebar, body.focused #topbar > :not(#focus) { display: none !important; }
 body.focused #topbar { position: absolute; right: 14px; top: 8px; padding: 0; min-height: 0; border-radius: 8px; }
-body.focused #focus { background: #22242a; }
+body.focused #focus { background: #292624; }
 @media (max-width: 1120px) {
   #topbar .brand-name, #topbar .icon-btn.labeled span { display: none; }
 }
@@ -99,12 +99,12 @@ body.focused #focus { background: #22242a; }
 #part-summary { padding: 10px 12px; background: #ffffff09; border-radius: 8px; font-size: 12px; }
 #part-title { display: block; overflow-wrap: anywhere; }
 #info-tuning { font-variant-numeric: tabular-nums; word-spacing: 3px; line-height: 1.8; }
-#capo-badge { margin-left: 6px; color: #ffc478; white-space: nowrap; }
+#capo-badge { margin-left: 6px; color: var(--accent-text); white-space: nowrap; }
 
 /* Music Stand */
 #topbar #sidebar-toggle { width:auto; gap:6px; padding-inline:7px; }
 #sidebar-toggle[aria-expanded=true] { background:var(--control-hover); }
-#bar-highlight { background:rgba(255,166,42,.13); border-radius:4px; }
+#bar-highlight { border-radius:4px; }
 @media(max-width:1050px) {
   #sidebar-toggle .tools-label { display:none; }
   #topbar #sidebar-toggle { padding-inline:4px; }
@@ -121,9 +121,7 @@ body.focused #focus { background: #22242a; }
 }
 /* Keep the playhead below the fret digits, even on sustained chords. */
 #score-wrap #cursor { z-index:1; }
-@media(min-width:1051px) {
-  body.has-score #topbar .brand-name { display:none; }
-}
+
 #video-quick { display:grid; gap:6px; padding:9px 12px; border-top:1px solid var(--line); }
 #video-quick .row { justify-content:flex-start; gap:6px; flex-wrap:wrap; }
 #video-quick button { min-height:30px; font-size:12px; padding:4px 9px; }

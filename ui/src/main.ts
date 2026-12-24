@@ -756,15 +756,15 @@ function applyTheme() {
 
   const res = api.settings.display.resources as any;
   const c = (hex: string) => alphaTab.model.Color.fromJson(hex)!;
-  const ink = darkScore ? '#e9e5dc' : '#000000';
-  const soft = darkScore ? '#8d897f' : '#a5a5a5';
-  res.barNumberFont.size = 12;
-  res.mainGlyphColor = c(ink);
-  res.secondaryGlyphColor = c(darkScore ? '#e9e5dc66' : '#00000066');
-  res.scoreInfoColor = c(ink);
-  res.staffLineColor = c(soft);
-  res.barSeparatorColor = c(darkScore ? '#b9b4aa' : '#222222');
-  res.barNumberColor = c(darkScore ? '#ff9d4d' : '#c8501f');
+  const palette = getComputedStyle(document.documentElement);
+  const sheet = (role:string) => c(palette.getPropertyValue('--paper-' + role).trim());
+  res.barNumberFont.size = 13;
+  res.mainGlyphColor = sheet('ink');
+  res.secondaryGlyphColor = sheet('soft');
+  res.scoreInfoColor = sheet('ink');
+  res.staffLineColor = sheet('soft');
+  res.barSeparatorColor = sheet('ink');
+  res.barNumberColor = sheet('accent');
   api.updateSettings();
   if (score) {
     rendered = false;

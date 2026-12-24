@@ -18,7 +18,7 @@ const score = readFileSync(gp).toString('base64');
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml' };
 const server = createServer((req, res) => {
-  const path = normalize(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html');
+  const path = normalize(new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
   const file = join(dist, path);
   if (!existsSync(file)) return res.writeHead(404).end();
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
@@ -73,7 +73,7 @@ const shots = [
   { name: 'mixer', at: 4 * bar + 0.1, session: { zoom: 1.25, staveProfile: 'tab' }, sidebar: true, panel: 'mixer-panel' },
   { name: 'library', at: 0, session: {}, library: true },
 ];
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
 for (const shot of shots) for (const theme of shot.themes ?? ['dark']) {
   if (process.argv[2] && !shot.name.includes(process.argv[2])) continue;
   const page = await browser.newPage({ viewport: shot.size ?? { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: theme });
@@ -109,6 +109,24 @@ for (const shot of shots) for (const theme of shot.themes ?? ['dark']) {
   await sheet.close();
   console.log(base);
   await page.close();
+}
+// Generate the link preview from the same wordmark, headline and app capture.
+if (!process.argv[2] || process.argv[2] === 'player') {
+  const card = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  await card.goto(new URL('../index.html', import.meta.url).href);
+  await card.addStyleTag({ content: [
+    'nav, .intro > :not(h1), main > section, footer { display: none; }',
+    '.bar { justify-content: center; padding: 26px 0 0; }',
+    '.intro { padding: 22px 0 36px; }',
+    '.intro h1 { font-size: 52px; max-width: 23ch; }',
+    '.shot { width: 86%; }',
+  ].join('\n') });
+  await card.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all([...document.querySelectorAll('.brand img, .shot')].map(img => img.decode()));
+  });
+  await card.screenshot({ path: join(root, 'site/assets/social.png') });
+  await card.close();
 }
 await browser.close();
 server.close();
