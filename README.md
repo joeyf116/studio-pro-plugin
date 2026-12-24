@@ -256,7 +256,9 @@ node site/tools/screenshots.mjs                    # retakes the screenshots fro
 
 ## Licenses
 
-* JUCE is used under AGPLv3 (or a commercial JUCE licence). Pick a licence for this repo that is compatible, or get a JUCE licence before distributing builds.
+StudioProTab is licensed under the [GNU AGPLv3](LICENSE). It includes:
+
+* JUCE, used under AGPLv3.
 * alphaTab is MPL-2.0. Its Bravura font is SIL OFL.
 * TinySoundFont is MIT. The Sonivox sound bank (`core/soundfont/sonivox.sf2`) is Apache 2.0.
 * Signalsmith Stretch is MIT.

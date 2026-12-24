@@ -102,6 +102,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 44px; display: list-ite
 footer { background: var(--night); color: #f3f1ee; padding-bottom: 40px; }
 footer .wrap { border-top: 1px solid #45434c; padding-top: 28px; display: grid; gap: 14px; }
 footer a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 24px; }
+footer .fine a { display: inline; margin: 0; }
 footer .fine { color: #b9b6bf; max-width: 90ch; }
 
 @media (max-width: 900px) {
