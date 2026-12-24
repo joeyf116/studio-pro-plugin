@@ -14,12 +14,12 @@
                        "transport" (host ppq / bpm / time signature, ~30 Hz)
     JS -> C++ events:  "uiReady", "openFile", "viewSettings", "saveMidi"
 */
-class StudioProTabEditor final : public juce::AudioProcessorEditor,
+class OverwoundEditor final : public juce::AudioProcessorEditor,
                                  private juce::MidiInputCallback, private juce::Timer
 {
 public:
-    explicit StudioProTabEditor (StudioProTabProcessor&);
-    ~StudioProTabEditor() override;
+    explicit OverwoundEditor (OverwoundProcessor&);
+    ~OverwoundEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -54,7 +54,7 @@ private:
 
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
 
-    StudioProTabProcessor& processor;
+    OverwoundProcessor& processor;
 
     bool uiReady = false;
     int lastSessionGeneration = 0;
@@ -66,5 +66,5 @@ private:
 
     juce::WebBrowserComponent webView;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StudioProTabEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OverwoundEditor)
 };

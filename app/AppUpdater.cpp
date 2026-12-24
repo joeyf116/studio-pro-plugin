@@ -33,11 +33,11 @@ namespace
 
     juce::String setupName (const juce::String& version)
     {
-        return "StudioProTab-Setup-" + version + "-x64.exe";
+        return "Overwound-Setup-" + version + "-x64.exe";
     }
 }
 
-AppUpdater::AppUpdater() : Thread ("StudioProTab updates") {}
+AppUpdater::AppUpdater() : Thread ("Overwound updates") {}
 
 AppUpdater::~AppUpdater()
 {
@@ -67,7 +67,7 @@ void AppUpdater::startRequest (const juce::String& url, bool download)
     error.clear();
     request = std::make_unique<juce::WebInputStream> (juce::URL (url), false);
     request->withConnectionTimeout (15000).withNumRedirectsToFollow (download ? 4 : 0)
-            .withExtraHeaders ("User-Agent: StudioProTab/" JUCE_APPLICATION_VERSION_STRING "\r\n");
+            .withExtraHeaders ("User-Agent: Overwound/" JUCE_APPLICATION_VERSION_STRING "\r\n");
     if (! startThread())
     {
         if (! quiet) showMessage ("Could not start the update check.");
@@ -77,8 +77,8 @@ void AppUpdater::startRequest (const juce::String& url, bool download)
     if (! quiet)
     {
         dialog = juce::AlertWindow::showScopedAsync (juce::MessageBoxOptions()
-            .withTitle ("StudioProTab updates")
-            .withMessage (download ? "Downloading and verifying StudioProTab " + version + "..." : juce::String ("Checking for updates..."))
+            .withTitle ("Overwound updates")
+            .withMessage (download ? "Downloading and verifying Overwound " + version + "..." : juce::String ("Checking for updates..."))
             .withButton ("Cancel", 0), [this] (int)
             {
                 cancelled = true;
@@ -111,7 +111,7 @@ void AppUpdater::run()
         return;
 
     installer = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                    .getChildFile ("StudioProTab-" + juce::Uuid().toString() + ".exe");
+                    .getChildFile ("Overwound-" + juce::Uuid().toString() + ".exe");
     if (installer.replaceWithData (data.getData(), data.getSize()))
         error.clear();
 }
@@ -157,7 +157,7 @@ void AppUpdater::readRelease (const juce::MemoryBlock& data)
 void AppUpdater::showMessage (const juce::String& message)
 {
     dialog = juce::AlertWindow::showScopedAsync (juce::MessageBoxOptions()
-        .withTitle ("StudioProTab updates").withMessage (message).withButton ("OK", 0), [] (int) {});
+        .withTitle ("Overwound updates").withMessage (message).withButton ("OK", 0), [] (int) {});
 }
 
 void AppUpdater::timerCallback()
@@ -204,14 +204,14 @@ void AppUpdater::timerCallback()
 
     if (version.isEmpty())
     {
-        if (! quiet) showMessage ("StudioProTab " JUCE_APPLICATION_VERSION_STRING " is up to date.");
+        if (! quiet) showMessage ("Overwound " JUCE_APPLICATION_VERSION_STRING " is up to date.");
         return;
     }
 
     awaitingChoice = true;
     dialog = juce::AlertWindow::showScopedAsync (juce::MessageBoxOptions()
-        .withTitle ("StudioProTab " + version + " is available")
-        .withMessage ("Close any DAW using StudioProTab first. Updating will close Practice and upgrade both the app and VST3. Windows will ask for administrator approval.")
+        .withTitle ("Overwound " + version + " is available")
+        .withMessage ("Close any DAW using Overwound first. Updating will close the app and upgrade both the app and VST3. Windows will ask for administrator approval.")
         .withButton ("Update now", 1).withButton ("Later", 0), [this] (int result)
         {
             awaitingChoice = false;

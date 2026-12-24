@@ -33,7 +33,7 @@ class MainComponent::AmpWindow final : public juce::DocumentWindow
 {
 public:
     explicit AmpWindow (juce::AudioPluginInstance& amp)
-        : DocumentWindow ("StudioProTab Practice - " + amp.getName(),
+        : DocumentWindow ("Overwound - " + amp.getName(),
                           juce::LookAndFeel::getDefaultLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId),
                           juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton)
     {
@@ -132,7 +132,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
 
     else if (index == 2)
     {
-        menu.addItem (-1, "StudioProTab " JUCE_APPLICATION_VERSION_STRING, false);
+        menu.addItem (-1, "Overwound " JUCE_APPLICATION_VERSION_STRING, false);
        #if JUCE_WINDOWS
         menu.addItem (checkUpdates, updater.busy() ? "Checking for updates..." : "Check for updates...", ! updater.busy());
         menu.addItem (automaticUpdates, "Check at startup", true, engine.checksForUpdates());
@@ -155,7 +155,7 @@ void MainComponent::menuItemSelected (int itemId, int)
         case checkUpdates: juce::URL ("https://github.com/joeyf116/studio-pro-plugin/releases/latest").launchInDefaultBrowser(); break;
        #endif
         case flowMixer:
-            if (auto* editor = dynamic_cast<StudioProTabEditor*> (tabEditor.get()))
+            if (auto* editor = dynamic_cast<OverwoundEditor*> (tabEditor.get()))
                 editor->openFlowMixer();
             break;
         case audioSetup:      showAudioSetup(); break;

@@ -10,10 +10,10 @@
 
         audio input (e.g. FLOW 8 input 6R over ASIO)
             -> amp sim plugin (VST3, optional)
-            -> StudioProTabProcessor (adds the practice player's backing track)
+            -> OverwoundProcessor (adds the practice player's backing track)
             -> audio output
 
-    The StudioProTabProcessor is the same class the VST3 plugin uses, so the
+    The OverwoundProcessor is the same class the VST3 plugin uses, so the
     tab, practice player, loops and speed control behave exactly as in the
     plugin's practice mode. Here it simply has no host playhead.
 
@@ -26,7 +26,7 @@ public:
     ~AppEngine() override;
 
     juce::AudioDeviceManager& getDeviceManager() noexcept   { return deviceManager; }
-    StudioProTabProcessor& getTabProcessor() noexcept       { return *tab; }
+    OverwoundProcessor& getTabProcessor() noexcept       { return *tab; }
 
     //==========================================================================
     // Amp sim
@@ -62,7 +62,7 @@ private:
     juce::AudioProcessorPlayer player;
 
     juce::AudioProcessorGraph::Node::Ptr inputNode, outputNode, tabNode, ampNode;
-    StudioProTabProcessor* tab = nullptr;   // owned by tabNode
+    OverwoundProcessor* tab = nullptr;   // owned by tabNode
 
     std::unique_ptr<juce::PropertiesFile> settings;
 

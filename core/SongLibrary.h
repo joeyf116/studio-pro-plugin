@@ -20,7 +20,7 @@ public:
 
     juce::String current;
 
-    void attach (StudioProTabProcessor& processor, const juce::String& id)
+    void attach (OverwoundProcessor& processor, const juce::String& id)
     {
         if (id == current) return;
         current = id;
@@ -29,7 +29,7 @@ public:
             processor.getPracticePlayer().seek ((double) metadata (id).getProperty ("position", 0.0));
     }
 
-    bool save (StudioProTabProcessor& processor, const juce::var& info = {})
+    bool save (OverwoundProcessor& processor, const juce::var& info = {})
     {
         if (! processor.isRunningInApp() || ! valid (current)) return true;
         if (info.getProperty ("id", "").toString() == current) validated = true;
@@ -62,14 +62,14 @@ public:
         return valid (id) && snapshot (id).existsAsFile();
     }
 
-    bool restore (StudioProTabProcessor& processor, const juce::String& id)
+    bool restore (OverwoundProcessor& processor, const juce::String& id)
     {
         if (! processor.isRunningInApp() || ! contains (id)) return false;
         juce::MemoryBlock state, score;
         if (! snapshot (id).loadFileAsData (state) || state.getSize() > 0x7fffffff) return false;
         const auto size = (int) state.getSize();
         const auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), size);
-        if (! xml || ! xml->hasTagName ("StudioProTab")) return false;
+        if (! xml || ! xml->hasTagName (StorageNames::stateTag)) return false;
         auto* embedded = xml->getChildByName ("Score");
         if (! embedded || ! score.fromBase64Encoding (embedded->getAllSubText()) || key (score) != id)
             return false;
@@ -108,7 +108,7 @@ public:
     {
         const auto id = key (data);
         if (! valid (id) || contains (id) || directory().createDirectory().failed()) return false;
-        juce::XmlElement xml ("StudioProTab");
+        juce::XmlElement xml (StorageNames::stateTag);
         xml.setAttribute ("mode", "practice");
         xml.setAttribute ("scoreName", file.getFileName());
         xml.createNewChildElement ("Score")->addTextElement (data.toBase64Encoding());
@@ -133,7 +133,7 @@ public:
 
     bool backup (const juce::File& parent, const juce::String& history = {}) const
     {
-        const auto target = parent.getNonexistentChildFile ("StudioProTab Library", "");
+        const auto target = parent.getNonexistentChildFile ("Overwound Library", "");
         if (target.createDirectory().failed()) return false;
         if (history.isNotEmpty() && ! target.getChildFile ("practice.json").replaceWithText (history)) return false;
         for (const auto& file : directory().findChildFiles (juce::File::findFiles, false))
@@ -149,7 +149,7 @@ private:
     static juce::File directory()
     {
         return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-            .getChildFile ("StudioProTab").getChildFile ("Library");
+            .getChildFile (StorageNames::dataFolder).getChildFile ("Library");
     }
     static juce::File snapshot (const juce::String& id) { return directory().getChildFile (id + ".song"); }
     static juce::File catalog (const juce::String& id) { return directory().getChildFile (id + ".json"); }

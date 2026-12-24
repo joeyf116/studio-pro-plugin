@@ -1,14 +1,14 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
-StudioProTabProcessor::StudioProTabProcessor()
+OverwoundProcessor::OverwoundProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
 }
 
-void StudioProTabProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void OverwoundProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     monitor.prepare (sampleRate);
     limiterGain = 1;
@@ -16,7 +16,7 @@ void StudioProTabProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     practice.prepare (sampleRate, samplesPerBlock);
 }
 
-bool StudioProTabProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool OverwoundProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
 
@@ -26,7 +26,7 @@ bool StudioProTabProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
     return layouts.getMainInputChannelSet() == out;
 }
 
-void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void OverwoundProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -138,26 +138,26 @@ void StudioProTabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     transportValid = true;
 }
 
-void StudioProTabProcessor::setMix (float inputGain, float masterGain) noexcept
+void OverwoundProcessor::setMix (float inputGain, float masterGain) noexcept
 {
     inputGainTarget = juce::jlimit (0.0f, 4.0f, inputGain);
     masterGainTarget = juce::jlimit (0.0f, 4.0f, masterGain);
 }
 
-StudioProTabProcessor::Levels StudioProTabProcessor::takePeakLevels() noexcept
+OverwoundProcessor::Levels OverwoundProcessor::takePeakLevels() noexcept
 {
     return { inputPeak.exchange (0.0f), outputPeak.exchange (0.0f), rawPeak.take(),
              practice.getSynth().tabPeak.take(), practice.backingPeak.take(), mixPeak.take() };
 }
 
-void StudioProTabProcessor::applyMix (const Session& s)
+void OverwoundProcessor::applyMix (const Session& s)
 {
     setMix (s.inputMute ? 0.0f : (float) s.inputGain, (float) s.masterGain);
     practice.setVolume (s.backingMute ? 0.0f : (float) s.volume);
     practice.getSynth().setGain (s.synthMute ? 0.0f : (float) s.synthGain);
 }
 
-StudioProTabProcessor::Transport StudioProTabProcessor::getTransport() const
+OverwoundProcessor::Transport OverwoundProcessor::getTransport() const
 {
     Transport t;
     t.ppq = ppq.load();
@@ -173,13 +173,13 @@ StudioProTabProcessor::Transport StudioProTabProcessor::getTransport() const
 }
 
 //==============================================================================
-StudioProTabProcessor::Session StudioProTabProcessor::getSession() const
+OverwoundProcessor::Session OverwoundProcessor::getSession() const
 {
     const juce::ScopedLock sl (sessionLock);
     return session;
 }
 
-void StudioProTabProcessor::setScore (juce::MemoryBlock data, const juce::String& name)
+void OverwoundProcessor::setScore (juce::MemoryBlock data, const juce::String& name)
 {
     const juce::ScopedLock sl (sessionLock);
     session.scoreData = std::move (data);
@@ -194,7 +194,7 @@ void StudioProTabProcessor::setScore (juce::MemoryBlock data, const juce::String
     session.videoSync = {};
 }
 
-void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
+void OverwoundProcessor::setViewSettings (const ViewSettings& v)
 {
     const juce::ScopedLock sl (sessionLock);
     session.startBar = juce::jlimit (-999, 9999, v.startBar);
@@ -224,7 +224,7 @@ void StudioProTabProcessor::setViewSettings (const ViewSettings& v)
     applyMix (session);
 }
 
-bool StudioProTabProcessor::setBackingTrack (const juce::File& file, juce::String& error)
+bool OverwoundProcessor::setBackingTrack (const juce::File& file, juce::String& error)
 {
     if (file == juce::File{})
     {
@@ -243,11 +243,11 @@ bool StudioProTabProcessor::setBackingTrack (const juce::File& file, juce::Strin
 }
 
 //==============================================================================
-void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
+void OverwoundProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     const auto s = getSession();
 
-    juce::XmlElement xml ("StudioProTab");
+    juce::XmlElement xml (StorageNames::stateTag);
     xml.setAttribute ("version", 1);
     xml.setAttribute ("scoreName", s.scoreName);
     xml.setAttribute ("startBar", s.startBar);
@@ -280,11 +280,11 @@ void StudioProTabProcessor::getStateInformation (juce::MemoryBlock& destData)
     copyXmlToBinary (xml, destData);
 }
 
-void StudioProTabProcessor::setStateInformation (const void* data, int sizeInBytes)
+void OverwoundProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     const auto xml = getXmlFromBinary (data, sizeInBytes);
 
-    if (xml == nullptr || ! xml->hasTagName ("StudioProTab"))
+    if (xml == nullptr || ! xml->hasTagName (StorageNames::stateTag))
         return;
 
     Session s;
@@ -341,7 +341,7 @@ void StudioProTabProcessor::setStateInformation (const void* data, int sizeInByt
 }
 
 //==============================================================================
-juce::AudioProcessorEditor* StudioProTabProcessor::createEditor()
+juce::AudioProcessorEditor* OverwoundProcessor::createEditor()
 {
-    return new StudioProTabEditor (*this);
+    return new OverwoundEditor (*this);
 }

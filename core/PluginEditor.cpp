@@ -45,13 +45,13 @@ namespace
     {
         // WebView2 needs a writable folder; the DAW's install folder usually isn't.
         return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                   .getChildFile ("StudioProTab")
+                   .getChildFile (StorageNames::dataFolder)
                    .getChildFile ("WebView2");
     }
 }
 
 //==============================================================================
-StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
+OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
       webView (juce::WebBrowserComponent::Options{}
@@ -82,7 +82,7 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                    .withEventListener ("openFile", [this] (const juce::var&) { openFile(); })
                    .withEventListener ("viewSettings", [this] (const juce::var& v)
                    {
-                       StudioProTabProcessor::ViewSettings settings;
+                       OverwoundProcessor::ViewSettings settings;
                        settings.startBar = (int) v.getProperty ("startBar", 1);
                        settings.trackIndex = (int) v.getProperty ("trackIndex", 0);
                        settings.zoom = (double) v.getProperty ("zoom", 1.0);
@@ -133,7 +133,7 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
     startTimerHz (30);
 }
 
-StudioProTabEditor::~StudioProTabEditor()
+OverwoundEditor::~OverwoundEditor()
 {
     stopTimer();
     pedal.reset();
@@ -141,24 +141,24 @@ StudioProTabEditor::~StudioProTabEditor()
     library.save (processor);
 }
 
-void StudioProTabEditor::paint (juce::Graphics& g)
+void OverwoundEditor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff141417));
 }
 
-void StudioProTabEditor::resized()
+void OverwoundEditor::resized()
 {
     webView.setBounds (getLocalBounds());
 }
 
 //==============================================================================
-void StudioProTabEditor::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg)
+void OverwoundEditor::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg)
 {
     if (msg.isNoteOn()) pedalEvent = msg.getNoteNumber();
     else if (msg.isController() && msg.getControllerValue() > 0) pedalEvent = 128 + msg.getControllerNumber();
 }
 
-void StudioProTabEditor::loadBank (juce::File file)
+void OverwoundEditor::loadBank (juce::File file)
 {
     if (pendingBank.valid()) return;
     nextBank = file.getFileName();
@@ -166,12 +166,12 @@ void StudioProTabEditor::loadBank (juce::File file)
     pendingBank = std::async (std::launch::async, [file] { return TabSynth::readBank (file); });
 }
 
-void StudioProTabEditor::openFlowMixer()
+void OverwoundEditor::openFlowMixer()
 {
     webView.emitEventIfBrowserIsVisible ("flow8Open", true);
 }
 
-void StudioProTabEditor::timerCallback()
+void OverwoundEditor::timerCallback()
 {
     if (! uiReady)
         return;
@@ -268,7 +268,7 @@ void StudioProTabEditor::timerCallback()
     webView.emitEventIfBrowserIsVisible ("transport", juce::var (obj));
 }
 
-void StudioProTabEditor::sendSession()
+void OverwoundEditor::sendSession()
 {
     queuedAnalysisId = 0;
     const auto s = processor.getSession();
@@ -314,7 +314,7 @@ void StudioProTabEditor::sendSession()
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
 }
 
-void StudioProTabEditor::sendLibrary (const juce::String& message)
+void OverwoundEditor::sendLibrary (const juce::String& message)
 {
     auto* obj = new juce::DynamicObject();
     obj->setProperty ("songs", juce::var (library.items()));
@@ -322,7 +322,7 @@ void StudioProTabEditor::sendLibrary (const juce::String& message)
     webView.emitEventIfBrowserIsVisible ("libraryResult", juce::var (obj));
 }
 
-void StudioProTabEditor::nextCandidate()
+void OverwoundEditor::nextCandidate()
 {
     candidateData.reset();
     while (! candidates.isEmpty())
@@ -348,7 +348,7 @@ void StudioProTabEditor::nextCandidate()
 
 // Only the currently attached backing can be read. Incoming paths are always
 // generated here, never supplied by a cloud record or by the browser.
-void StudioProTabEditor::handleCloud (const juce::var& v)
+void OverwoundEditor::handleCloud (const juce::var& v)
 {
     auto* obj = new juce::DynamicObject();
     juce::var reply (obj);
@@ -440,7 +440,7 @@ void StudioProTabEditor::handleCloud (const juce::var& v)
     player.getSynth().clear();
     library.current.clear();
     processor.setScore (std::move (score), juce::File::createLegalFileName (v.getProperty ("name", "Song.gp").toString()));
-    StudioProTabProcessor::ViewSettings settings;
+    OverwoundProcessor::ViewSettings settings;
     settings.mode = "practice";
     settings.inputGain = old.inputGain;
     settings.masterGain = old.masterGain;
@@ -454,7 +454,7 @@ void StudioProTabEditor::handleCloud (const juce::var& v)
     sendSession();
 }
 
-void StudioProTabEditor::handleLibrary (const juce::var& v)
+void OverwoundEditor::handleLibrary (const juce::var& v)
 {
     const auto cmd = v.getProperty ("cmd", "").toString();
     const auto id = v.getProperty ("id", "").toString();
@@ -520,7 +520,7 @@ void StudioProTabEditor::handleLibrary (const juce::var& v)
     sendLibrary();
 }
 
-void StudioProTabEditor::openFile()
+void OverwoundEditor::openFile()
 {
     chooser = std::make_unique<juce::FileChooser> ("Open a Guitar Pro file",
                                                    juce::File{},
@@ -565,7 +565,7 @@ void StudioProTabEditor::openFile()
                 juce::String error;
                 engine.setBackingTrack ({}, error);
                 const auto session = engine.getSession();
-                StudioProTabProcessor::ViewSettings settings;
+                OverwoundProcessor::ViewSettings settings;
                 settings.mode = "practice";
                 settings.zoom = session.zoom;
                 settings.staveProfile = session.staveProfile;
@@ -581,7 +581,7 @@ void StudioProTabEditor::openFile()
     });
 }
 
-void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
+void OverwoundEditor::handlePracticeCommand (const juce::var& v)
 {
     auto& player = processor.getPracticePlayer();
     const auto cmd = v.getProperty ("cmd", {}).toString();
@@ -708,7 +708,7 @@ void StudioProTabEditor::handlePracticeCommand (const juce::var& v)
                                               (double) v.getProperty ("rest", 0.0));
 }
 
-void StudioProTabEditor::openBackingTrack()
+void OverwoundEditor::openBackingTrack()
 {
     chooser = std::make_unique<juce::FileChooser> ("Open a backing track",
                                                    juce::File{},
@@ -729,13 +729,13 @@ void StudioProTabEditor::openBackingTrack()
         juce::String error;
 
         if (! safeThis->processor.setBackingTrack (file, error))
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "StudioProTab", error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Overwound", error);
 
         safeThis->sendSession();
     });
 }
 
-void StudioProTabEditor::saveMidi (const juce::String& suggestedName, const juce::String& base64Data)
+void OverwoundEditor::saveMidi (const juce::String& suggestedName, const juce::String& base64Data)
 {
     auto data = std::make_shared<juce::MemoryBlock>();
 
@@ -793,7 +793,7 @@ void StudioProTabEditor::saveMidi (const juce::String& suggestedName, const juce
 }
 
 //==============================================================================
-std::optional<juce::WebBrowserComponent::Resource> StudioProTabEditor::getResource (const juce::String& url)
+std::optional<juce::WebBrowserComponent::Resource> OverwoundEditor::getResource (const juce::String& url)
 {
     auto path = url.fromFirstOccurrenceOf ("/", false, false).upToFirstOccurrenceOf ("?", false, false);
 

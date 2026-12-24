@@ -87,7 +87,7 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DSPT_VERSION=${{ steps.version.outputs.version }}"
 
       - name: Build
-        run: cmake --build build --config Release --target StudioProTab_VST3 StudioProTabPractice
+        run: cmake --build build --config Release --target Overwound_VST3 OverwoundApp
 
       - name: Compiler cache statistics
         run: sccache --show-stats
@@ -95,14 +95,14 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $out = "dist/StudioProTab-windows-x64"
+          $out = "dist/Overwound-windows-x64"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
-          Copy-Item -Recurse "build/StudioProTab_artefacts/Release/VST3/StudioProTab.vst3" $out
-          Copy-Item "build/StudioProTabPractice_artefacts/Release/StudioProTab Practice.exe" $out
-          $actual = (Get-Item "$out/StudioProTab Practice.exe").VersionInfo.FileVersion
+          Copy-Item -Recurse "build/Overwound_artefacts/Release/VST3/Overwound.vst3" $out
+          Copy-Item "build/OverwoundApp_artefacts/Release/Overwound.exe" $out
+          $actual = (Get-Item "$out/Overwound.exe").VersionInfo.FileVersion
           if ($actual -ne "${{ steps.version.outputs.version }}") { throw "Unexpected Practice version $actual" }
           Copy-Item README.md $out
-          Compress-Archive -Path "$out/*" -DestinationPath "dist/StudioProTab-windows-x64.zip" -Force
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/Overwound-windows-x64.zip" -Force
 
       - name: Installer (Inno Setup)
         shell: pwsh
@@ -112,17 +112,42 @@ jobs:
             choco install innosetup -y --no-progress | Out-Null
           }
           & $iscc /Qp "/DAppVersion=${{ steps.version.outputs.version }}" `
-            "/DSourceDir=$PWD\dist\StudioProTab-windows-x64" "/DOutputDir=$PWD\dist" installer\StudioProTab.iss
+            "/DSourceDir=$PWD\dist\Overwound-windows-x64" "/DOutputDir=$PWD\dist" installer\Overwound.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # StudioProTab 1.11 and earlier only accept an update with this file name.
+          Copy-Item "dist\Overwound-Setup-${{ steps.version.outputs.version }}-x64.exe" "dist\StudioProTab-Setup-${{ steps.version.outputs.version }}-x64.exe"
           Get-ChildItem dist\*.exe
+
+      - name: Test upgrading from StudioProTab 1.11
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.11.0 --repo $env:GITHUB_REPOSITORY --pattern "StudioProTab-Setup-*.exe" --dir "$env:RUNNER_TEMP\old"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $programs = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+          $vst3 = "$env:CommonProgramFiles\VST3"
+          $old = "$env:ProgramFiles\StudioProTab\StudioProTab Practice.exe", "$vst3\StudioProTab.vst3", "$programs\StudioProTab"
+          $new = "$env:ProgramFiles\StudioProTab\Overwound.exe", "$vst3\Overwound.vst3\Contents\x86_64-win\Overwound.vst3", "$programs\Overwound\Overwound.lnk"
+          function Install($file) {
+            $setup = Start-Process $file -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS" -Wait -PassThru
+            if ($setup.ExitCode -ne 0) { throw "$file exited with $($setup.ExitCode)" }
+          }
+          Install (Get-Item "$env:RUNNER_TEMP\old\*.exe").FullName
+          $old | ForEach-Object { if (-not (Test-Path $_)) { throw "The old version did not install $_" } }
+          Install "$PWD\dist\StudioProTab-Setup-${{ steps.version.outputs.version }}-x64.exe"
+          $old | ForEach-Object { if (Test-Path $_) { throw "Left behind: $_" } }
+          $new | ForEach-Object { if (-not (Test-Path $_)) { throw "Missing: $_" } }
+          $entries = @(Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object { $_.DisplayName -match "StudioProTab|Overwound" })
+          if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne "Overwound") { throw "Installed apps: $($entries.DisplayName)" }
 
       - uses: actions/upload-artifact@v6
         with:
           compression-level: 0
-          name: StudioProTab-windows-x64
+          name: Overwound-windows-x64
           path: |
-            dist/StudioProTab-windows-x64.zip
-            dist/StudioProTab-Setup-*-x64.exe
+            dist/Overwound-windows-x64.zip
+            dist/*-Setup-*-x64.exe
 
   linux:
     needs: check-tag
@@ -165,25 +190,25 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPT_VERSION="$version"
 
       - name: Build
-        run: cmake --build build --target StudioProTab_VST3 StudioProTabPractice
+        run: cmake --build build --target Overwound_VST3 OverwoundApp
 
       - name: Compiler cache statistics
         run: sccache --show-stats
 
       - name: Package
         run: |
-          out=dist/StudioProTab-linux-x64
+          out=dist/Overwound-linux-x64
           mkdir -p "$out"
-          cp -r build/StudioProTab_artefacts/Release/VST3/StudioProTab.vst3 "$out/"
-          cp "build/StudioProTabPractice_artefacts/Release/StudioProTab Practice" "$out/"
+          cp -r build/Overwound_artefacts/Release/VST3/Overwound.vst3 "$out/"
+          cp "build/OverwoundApp_artefacts/Release/Overwound" "$out/"
           cp README.md "$out/"
-          tar -C dist -czf dist/StudioProTab-linux-x64.tar.gz StudioProTab-linux-x64
+          tar -C dist -czf dist/Overwound-linux-x64.tar.gz Overwound-linux-x64
 
       - uses: actions/upload-artifact@v6
         with:
           compression-level: 0
-          name: StudioProTab-linux-x64
-          path: dist/StudioProTab-linux-x64.tar.gz
+          name: Overwound-linux-x64
+          path: dist/Overwound-linux-x64.tar.gz
 
   release:
     name: Release
@@ -211,5 +236,5 @@ jobs:
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
-              --title "StudioProTab $TAG" --generate-notes
+              --title "Overwound $TAG" --generate-notes
           fi
