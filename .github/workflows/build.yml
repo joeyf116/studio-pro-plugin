@@ -4,7 +4,10 @@ on:
   push:
     branches: [main, standalone-app]
     tags: ['v*']
+    # The product page has its own workflow. Version tags always build.
+    paths-ignore: ['site/**', '.github/workflows/pages.yml', '**/*.md', 'LICENSE']
   pull_request:
+    paths-ignore: ['site/**', '.github/workflows/pages.yml', '**/*.md', 'LICENSE']
   workflow_dispatch:
   release:
     types: [published]
