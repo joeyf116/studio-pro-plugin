@@ -124,3 +124,11 @@ body.focused #focus { background: #22242a; }
 @media(min-width:1051px) {
   body.has-score #topbar .brand-name { display:none; }
 }
+#video-quick { display:grid; gap:6px; padding:9px 12px; border-top:1px solid var(--line); }
+#video-quick .row { justify-content:flex-start; gap:6px; flex-wrap:wrap; }
+#video-quick button { min-height:30px; font-size:12px; padding:4px 9px; }
+#video-volume { flex:1; min-width:0; }
+#video-route { margin-bottom:0; }
+#video-panel { max-height:calc(100vh - 16px); overflow-y:auto; }
+#video-panel .video-body { flex:none; min-height:202px; }
+#video-panel .video-foot { height:auto; min-height:38px; flex-wrap:wrap; padding-block:4px; }

@@ -1,3 +1,4 @@
+import { linkTime, parseYouTubeId } from './videoLink';
 // YouTube video that plays in step with the tab, in a floating, resizable
 // picture-in-picture panel.
 //
@@ -35,6 +36,11 @@ export interface VideoClock {
 }
 
 export interface VideoHost {
+  soundChanged(): void;
+  backingOffset(): number | null;
+  autoSync(): void;
+  restoreBacking(seconds: number): void;
+  cancelSync(): void;
   /** The user pressed play / pause or scrubbed in the video itself while it is synced. */
   userPlay(): void;
   userPause(): void;
@@ -69,26 +75,6 @@ function loadYouTubeApi(): Promise<any> {
   return apiPromise;
 }
 
-/** Video id from a YouTube link (watch, youtu.be, shorts, embed, live) or a bare id. */
-export function parseYouTubeId(text: string): string | null {
-  const t = text.trim();
-  if (/^[\w-]{11}$/.test(t)) return t;
-  try {
-    const u = new URL(t.includes('://') ? t : `https://${t}`);
-    const host = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
-    let id: string | null = null;
-    if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
-    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
-      id = u.searchParams.get('v');
-      const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/);
-      if (!id && m) id = m[1];
-    }
-    return id && /^[\w-]{11}$/.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
-
 const ERRORS: Record<number, string> = {
   2: 'That link doesn\u2019t point to a YouTube video.',
   5: 'This video can\u2019t be played in an embedded player.',
@@ -109,6 +95,12 @@ export class VideoSync {
   private tapBeats: number[] = [];
   private linked = true;
   private sound = false;
+  private volume = el<HTMLInputElement>('video-volume');
+  private result = el('video-result');
+  private undoPoints: SyncPoint[] | null = null;
+  private undoBacking: { before: number; after: number } | null = null;
+  private syncing = false;
+  private soundCommandAt = 0;
   private lastSeekAt = 0;
   private lastCommandAt = 0;
   private commandedPlaying = false;
@@ -141,7 +133,7 @@ export class VideoSync {
 
   constructor(private clock: VideoClock, private host: VideoHost) {
     try {
-      this.sound = localStorage.getItem('spt.videoSound') === '1';
+      this.volume.value = localStorage.getItem('spt.videoVolume') ?? '50';
       this.docked = localStorage.getItem('spt.videoDock') === '1';
     } catch { /* storage unavailable */ }
     this.wire();
@@ -152,7 +144,48 @@ export class VideoSync {
   // ---------------------------------------------------------------- public
   get open() { return !this.panel.hidden; }
 
+  get audible() { return this.sound && this.open && !!this.videoId && this.ready; }
+
+  private setSound(on: boolean) {
+    if (on && this.volume.value === '0') this.volume.value = '50';
+    this.sound = on;
+    this.soundCommandAt = performance.now();
+    if (this.ready) {
+      if (on) {
+        this.player.setVolume?.(Number(this.volume.value));
+        this.player.unMute();
+      } else this.player.mute();
+    }
+    this.render();
+    this.host.soundChanged();
+  }
+
+  private setOffset(seconds: number, previousBacking?: number) {
+    this.undoBacking = previousBacking === undefined ? null : { before: previousBacking, after: seconds };
+    this.undoPoints = this.points;
+    this.points = [{ s: 0, v: round3(seconds) }];
+    this.result.textContent = 'Bar 1 at ' + seconds.toFixed(2) + ' s. Play to check.';
+    this.linked = true;
+    this.closeSync();
+    this.pausedVideoTime = null;
+    this.lastSeekAt = 0;
+    this.render();
+    this.host.changed(this.videoId, this.points);
+  }
+
+  syncResult(message: string, offset?: number, previousBacking?: number) {
+    this.syncing = false;
+    this.result.textContent = message;
+    if (offset !== undefined) this.setOffset(offset, previousBacking);
+    else this.render();
+  }
+
   setOpen(open: boolean) {
+    if (!open) {
+      this.host.cancelSync();
+      this.setSound(false);
+      this.closeSync();
+    }
     this.panel.hidden = !open;
     this.toggleBtn.setAttribute('aria-pressed', String(open));
     this.applyDock();
@@ -168,27 +201,44 @@ export class VideoSync {
 
   /** A song was opened: its saved video (or none). */
   setSong(videoId: string, points: SyncPoint[]) {
+    this.undoPoints = null;
+    this.result.textContent = '';
+    this.linked = true;
+    this.syncing = false;
+    if (this.sound) this.setSound(false);
     const changed = videoId !== this.videoId;
+    if (changed) this.destroyPlayer();
     this.videoId = videoId;
     this.points = sortPoints(points);
     this.closeSync();
     this.render();
     if (!changed) return;
     this.error.hidden = true;
-    if (!videoId) {
-      this.destroyPlayer();
-      return;
-    }
+    if (!videoId) return;
     let reopen = true;
     try { reopen = localStorage.getItem('spt.videoOpen') !== '0'; } catch { /* storage unavailable */ }
     if (reopen) this.setOpen(true);
-    if (this.open) void this.ensurePlayer();
+    else if (this.open) void this.ensurePlayer();
   }
 
   /** Call every frame; does real work a few times a second. */
   tick(now: number) {
-    if (!this.ready || !this.open || now - this.lastTick < 200) return;
+    if (!this.ready || !this.open || !this.form.hidden || now - this.lastTick < 200) return;
     this.lastTick = now;
+    // The embed also has its own mute and volume controls.
+    if (now - this.soundCommandAt > 750 && this.player.isMuted && this.player.getVolume) {
+      const level = this.player.getVolume();
+      const audible = !this.player.isMuted() && level > 0;
+      if (audible && level !== Number(this.volume.value)) {
+        this.volume.value = String(level);
+        this.render();
+      }
+      if (audible !== this.sound) {
+        this.sound = audible;
+        this.render();
+        this.host.soundChanged();
+      }
+    }
     const score = this.clock.scoreSeconds();
     if (score === null) return;
     const want = this.videoAt(score);
@@ -247,7 +297,7 @@ export class VideoSync {
       this.showError((e as Error).message);
       return;
     }
-    if (this.player) return;
+    if (this.player || !this.open || !this.videoId || !this.form.hidden) return;
     const mount = document.createElement('div');
     this.holder.replaceChildren(mount);
     this.ready = false;
@@ -263,9 +313,12 @@ export class VideoSync {
         widget_referrer: location.origin,
       },
       events: {
-        onReady: () => {
+        onReady: (e: { target: unknown }) => {
+          if (e.target !== this.player) return;
           this.ready = true;
-          if (this.sound) this.player.unMute(); else this.player.mute();
+          this.player.mute();
+          this.soundCommandAt = performance.now();
+          this.render();
           this.probeRates();
           this.title.textContent = this.player.getVideoData?.().title || 'Video';
           this.pausedVideoTime = null;
@@ -279,6 +332,8 @@ export class VideoSync {
   private destroyPlayer() {
     try { this.player?.destroy(); } catch { /* already gone */ }
     this.player = null;
+    this.commandedPlaying = false;
+    this.pausedVideoTime = null;
     this.ready = false;
     this.holder.replaceChildren();
     this.title.textContent = 'Video';
@@ -342,6 +397,7 @@ export class VideoSync {
   }
 
   private showError(text: string) {
+    if (this.sound) this.setSound(false);
     this.error.textContent = text;
     this.error.hidden = false;
   }
@@ -349,11 +405,32 @@ export class VideoSync {
   // ------------------------------------------------------------------- UI
   private render() {
     const has = !!this.videoId;
+    const backing = this.host.backingOffset() !== null;
+    el('video-quick').hidden = !has || !!this.syncMode;
+    el('video-copy').hidden = !backing;
+    el('video-auto').textContent = this.syncing ? 'Matching…' : backing ? 'Auto-sync both' : 'Match current bar';
+    for (const id of ['video-auto','video-copy','video-undo','video-sync'])
+      el<HTMLButtonElement>(id).disabled = this.syncing;
+    el('video-undo').hidden = !this.undoPoints;
+    if (!this.result.textContent) this.result.textContent = backing
+      ? 'Same recording and intro? Auto-sync analyzes the backing file and sets both start times.'
+      : 'Select a bar, then match its first beat in the video.';
+    el('mix-video-open').textContent = has ? 'Show video' : 'Add video';
+    el('video-level').hidden = !has;
+    el('mix-video-sound').textContent = this.sound ? 'Sound on' : 'Muted';
+    el('mix-video-sound').setAttribute('aria-pressed', String(this.sound));
+    el<HTMLButtonElement>('mix-video-sound').disabled = !this.ready;
+    this.soundBtn.disabled = !this.ready;
+    el<HTMLButtonElement>('sync-set').disabled = !this.ready;
+    el('video-volume-label').textContent = this.volume.value + '%';
+    el('video-route').textContent = this.sound && backing
+      ? 'Backing silenced while YouTube sound is on. Video bypasses Auto-balance.'
+      : 'Video uses system audio and bypasses Auto-balance.';
     this.form.hidden = has;
     this.holder.hidden = !has;
     this.foot.hidden = !has;
     this.linkBtn.setAttribute('aria-pressed', String(this.linked));
-    this.linkBtn.querySelector('span')!.textContent = this.linked ? 'Synced' : 'Free';
+    this.linkBtn.querySelector('span')!.textContent = this.linked ? 'Linked' : 'Free';
     this.linkBtn.title = this.linked
       ? 'The video follows the tab. Click to move the video on its own, then click again to sync from there.'
       : 'Click to sync: what the video shows now lines up with the tab\u2019s cursor.';
@@ -362,7 +439,7 @@ export class VideoSync {
     this.dockBtn.title = this.docked ? 'Float the video over the tab' : 'Dock the video beside the tab';
     this.soundBtn.querySelector('span')!.textContent = this.sound ? 'Sound on' : 'Muted';
     const n = this.points.length;
-    this.syncInfo.textContent = n === 0 ? 'Not lined up' : n === 1 ? 'Lined up' : `${n} sync points`;
+    this.syncInfo.textContent = n === 0 ? 'No offset' : n === 1 ? (this.points[0].v - this.points[0].s).toFixed(2) + ' s' : `${n} sync points`;
     this.syncInfo.classList.toggle('warn', n === 0);
     this.syncBtn.setAttribute('aria-expanded', String(!!this.syncMode));
     this.syncBar.hidden = !this.syncMode;
@@ -403,6 +480,9 @@ export class VideoSync {
 
   /** Add a sync point (replacing any within 2 s of the same place in the score). */
   private addPoint(point: SyncPoint) {
+    this.undoPoints = this.points;
+    this.undoBacking = null;
+    this.result.textContent = 'Sync point saved.';
     const rounded = { s: round3(point.s), v: round3(point.v) };
     this.points = sortPoints([...this.points.filter((p) => Math.abs(p.s - rounded.s) > 2), rounded]);
     // Points must move forward in both timelines; drop ones the new point contradicts.
@@ -516,7 +596,14 @@ export class VideoSync {
     this.toggleBtn.addEventListener('click', () => this.setOpen(!this.open));
     el('video-close').addEventListener('click', () => this.setOpen(false));
     el('video-change').addEventListener('click', () => {
+      this.host.cancelSync();
+      this.closeSync();
       this.url.value = this.videoId ? `https://youtu.be/${this.videoId}` : '';
+      this.setSound(false);
+      if (this.ready) this.command(() => this.player.pauseVideo(), false);
+      this.holder.hidden = true;
+      this.foot.hidden = true;
+      el('video-quick').hidden = true;
       this.form.hidden = false;
       this.url.focus();
       this.url.select();
@@ -530,14 +617,31 @@ export class VideoSync {
       }
       const isNew = id !== this.videoId;
       this.error.hidden = true;
+      this.host.cancelSync();
+      this.setSound(false);
+      this.linked = true;
+      this.closeSync();
+      this.result.textContent = '';
+      if (isNew) {
+        this.destroyPlayer();
+        this.points = [];
+        this.undoPoints = null;
+      }
       this.videoId = id;
-      if (isNew) this.points = [];
-      this.render();
-      this.host.changed(this.videoId, this.points);
+      const timestamp = linkTime(this.url.value);
+      if (timestamp !== null) this.setOffset(timestamp);
+      else {
+        this.render();
+        this.host.changed(this.videoId, this.points);
+      }
       void this.ensurePlayer();
     });
     el('video-remove').addEventListener('click', () => {
+      this.host.cancelSync();
+      this.setSound(false);
+      this.undoPoints = null;
       this.videoId = '';
+      this.result.textContent = '';
       this.points = [];
       this.closeSync();
       this.destroyPlayer();
@@ -545,16 +649,23 @@ export class VideoSync {
       this.host.changed('', []);
     });
     this.linkBtn.addEventListener('click', () => {
-      this.closeSync();
+      if (!this.linked && this.ready) {
+        const seconds = this.clock.scoreSeconds();
+        if (seconds !== null) this.addPoint({ s: seconds, v: this.player.getCurrentTime() });
+      }
+      if (this.syncMode) return this.closeSync();
       this.linked = !this.linked;
       this.pausedVideoTime = null;
       this.render();
     });
-    this.syncBtn.addEventListener('click', () => (this.syncMode ? this.closeSync() : this.openSync('tap')));
+    this.syncBtn.addEventListener('click', () => (this.syncMode ? this.closeSync() : this.openSync('match')));
     for (const b of this.syncBar.querySelectorAll<HTMLButtonElement>('[data-sync-mode]'))
       b.addEventListener('click', () => this.openSync(b.dataset.syncMode as 'tap' | 'match'));
     el('sync-close').addEventListener('click', () => this.closeSync());
     el('sync-clear').addEventListener('click', () => {
+      this.undoPoints = this.points;
+      this.undoBacking = null;
+      this.result.textContent = 'Sync cleared.';
       this.points = [];
       this.render();
       this.host.changed(this.videoId, this.points);
@@ -576,12 +687,40 @@ export class VideoSync {
     window.addEventListener('blur', () => {
       if (this.syncMode === 'tap') setTimeout(() => this.tapBtn.focus(), 0);
     });
-    this.soundBtn.addEventListener('click', () => {
-      this.sound = !this.sound;
-      try { localStorage.setItem('spt.videoSound', this.sound ? '1' : '0'); } catch { /* storage unavailable */ }
-      if (this.ready) { if (this.sound) this.player.unMute(); else this.player.mute(); }
+    el('mix-video-open').onclick = () => this.setOpen(true);
+    this.soundBtn.onclick = el('mix-video-sound').onclick = () => this.setSound(!this.sound);
+    this.volume.oninput = () => {
+      this.soundCommandAt = performance.now();
+      if (this.ready) this.player.setVolume?.(Number(this.volume.value));
+      if (this.volume.value === '0' && this.sound) this.setSound(false);
       this.render();
-    });
+    };
+    this.volume.onchange = () => {
+      try { localStorage.setItem('spt.videoVolume', this.volume.value); } catch {}
+    };
+    el('video-auto').onclick = () => {
+      if (this.host.backingOffset() === null) return this.openSync('match');
+      this.syncing = true;
+      this.result.textContent = 'Matching the backing recording to the score…';
+      this.render();
+      this.host.autoSync();
+    };
+    el('video-copy').onclick = () => {
+      const offset = this.host.backingOffset();
+      if (offset !== null) this.setOffset(offset);
+    };
+    el('video-undo').onclick = () => {
+      if (!this.undoPoints) return;
+      this.points = this.undoPoints;
+      this.undoPoints = null;
+      this.pausedVideoTime = null;
+      const both = this.undoBacking && this.host.backingOffset() === this.undoBacking.after;
+      if (both && this.undoBacking) this.host.restoreBacking(this.undoBacking.before);
+      this.undoBacking = null;
+      this.result.textContent = both ? 'Both start times restored.' : 'Previous video timing restored.';
+      this.render();
+      this.host.changed(this.videoId, this.points);
+    };
 
     this.dockBtn.addEventListener('click', () => this.setDocked(!this.docked));
 

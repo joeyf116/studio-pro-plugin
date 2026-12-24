@@ -395,6 +395,11 @@ const video = new VideoSync(
     rate: () => (view.mode === 'practice' ? view.speed : 1),
   },
   {
+    soundChanged: () => sendMix(),
+    backingOffset: () => bridge.inPlugin && document.body.classList.contains('has-backing') ? view.audioOffset : null,
+    autoSync: () => startSync(true),
+    restoreBacking: applyOffset,
+    cancelSync: () => { if (videoMatching) resetSync(); },
     userPlay: () => { if (view.mode === 'practice' && !transport.pPlaying) practicePlay(); },
     userPause: () => { if (view.mode === 'practice' && transport.pPlaying) togglePlay(); },
     userSeek: (seconds) => { if (view.mode === 'practice') seekToTick(tickAtMs(Math.max(0, seconds) * 1000)); },
@@ -552,7 +557,7 @@ function clearScore() {
 function saveView() {
   const loopSettings = savedLoop = JSON.stringify({ bounds:preciseLoop, lead:lead.value, rest:rest.value });
   bridge.saveViewSettings({ ...view, loopSettings });
-  if (mixMode.value !== "custom") sendMix();
+  if (mixMode.value !== "custom" || video.audible) sendMix();
 }
 
 function syncControls() {
@@ -600,7 +605,7 @@ function dbText(gain: number) {
 function showMix() {
   const rows: [HTMLInputElement, HTMLOutputElement, HTMLButtonElement | null, number, boolean][] = [
     [ui.mixInput, ui.mixInputVal, ui.muteInput, view.inputGain, view.inputMute],
-    [ui.pVolume, ui.pVolumeVal, ui.muteBacking, view.volume, mixMode.value === 'custom' ? view.backingMute : mixMode.value !== 'recording'],
+    [ui.pVolume, ui.pVolumeVal, ui.muteBacking, view.volume, video.audible || (mixMode.value === 'custom' ? view.backingMute : mixMode.value !== 'recording')],
     [ui.mixMaster, ui.mixMasterVal, null, view.masterGain, false],
     [ui.mixSynth, ui.mixSynthVal, ui.muteSynth, view.synthGain, mixMode.value === 'custom' ? view.synthMute : mixMode.value === 'recording'],
   ];
@@ -617,9 +622,11 @@ function sendMix() {
   const mode = mixMode.value;
   const recording = mode === 'recording';
   for (const control of [ui.muteSynth,ui.muteBacking]) control.disabled=mode!=='custom';
+  ui.muteBacking.disabled ||= video.audible;
+  ui.pVolume.disabled = video.audible;
   showMix();
   const custom = mode === 'custom';
-  bridge.practice({ cmd: 'volume', volume: (custom ? !view.backingMute : recording) ? view.volume : 0 });
+  bridge.practice({ cmd: 'volume', volume: !video.audible && (custom ? !view.backingMute : recording) ? view.volume : 0 });
   bridge.practice({ cmd: 'synthVolume', volume: (custom ? view.synthMute : recording) ? 0 : view.synthGain });
 }
 
@@ -1932,12 +1939,15 @@ ui.pSpeed.addEventListener('input', () => {
   bridge.practice({ cmd: 'speed', speed: view.speed });
 });
 ui.pSpeed.addEventListener('change', () => saveView());
+let videoMatching = false;
 let syncId = 0;
 let pendingSync: number | undefined;
 let syncTimeout = 0;
 let previousOffset = 0;
 
 function resetSync(message = '') {
+  if (videoMatching) video.syncResult(message || 'Sync cancelled.');
+  videoMatching = false;
   pendingSync = undefined;
   window.clearTimeout(syncTimeout);
   ui.syncBacking.disabled = false;
@@ -1958,6 +1968,14 @@ function finishSync(offset?: number) {
     resetSync('No clear match. Set bar 1 manually or move it closer and retry.');
     return;
   }
+  if (videoMatching) {
+    videoMatching = false;
+    resetSync();
+    const previous = view.audioOffset;
+    applyOffset(offset);
+    video.syncResult('', offset, previous);
+    return;
+  }
   if (Math.abs(offset - view.audioOffset) < 0.005) {
     resetSync('Already aligned.');
     return;
@@ -1968,7 +1986,13 @@ function finishSync(offset?: number) {
   ui.undoSync.hidden = false;
 }
 
-ui.syncBacking.addEventListener('click', () => {
+ui.syncBacking.addEventListener('click', () => startSync(false));
+function startSync(forVideo: boolean) {
+  if (pendingSync !== undefined) {
+    if (forVideo) video.syncResult('Backing sync is running. Try again when it finishes.');
+    return;
+  }
+  videoMatching = forVideo;
   if (!tickLookup || !bridge.inPlugin) return resetSync('Load a score and recording in Practice first.');
   pendingSync = ++syncId;
   ui.undoSync.hidden = true;
@@ -1977,7 +2001,7 @@ ui.syncBacking.addEventListener('click', () => {
   ui.backingResult.textContent = '';
   syncTimeout = window.setTimeout(() => resetSync('Matching timed out. Try again.'), 30000);
   bridge.practice({ cmd: 'syncBacking', id: pendingSync, centre: view.audioOffset });
-});
+}
 ui.undoSync.addEventListener('click', () => {
   applyOffset(previousOffset);
   resetSync('Previous offset restored.');

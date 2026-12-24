@@ -231,6 +231,16 @@
             <div class="row"><label for="voice">Part sound</label><select id="voice"><option value="-1">From score</option></select></div>
             <details><summary>Sound bank</summary><p class="small muted">Use a trusted General MIDI SF2 up to 256 MB. Applies until restart.</p><p class="small" id="bank-name">Built-in Sonivox</p><button id="bank-open">Load SF2…</button> <button id="bank-reset" hidden>Reset</button></details>
           </section>
+          <section class="score-only" id="mix-video">
+            <div class="row"><h2>YouTube</h2><button id="mix-video-open" type="button">Add video</button></div>
+            <div id="video-level" hidden>
+              <div class="row"><button id="mix-video-sound" type="button" aria-pressed="false">Muted</button>
+                <input type="range" id="video-volume" min="0" max="100" value="50" aria-label="YouTube volume">
+                <output id="video-volume-label" for="video-volume">50%</output>
+              </div>
+              <p id="video-route" class="small muted"></p>
+            </div>
+          </section>
           <div id="mix-tracks" class="practice-only"></div>
         <section aria-labelledby="sec-mix">
           <h2 id="sec-mix">Levels</h2>
@@ -410,9 +420,17 @@
             <input id="video-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link" />
             <button class="primary" type="submit">Load</button>
           </div>
-          <p class="muted small">It follows play, pause, speed and loops. Then press <b>Line up&hellip;</b> and tap along on the beat.</p>
+          <p class="muted small">Starts muted. A timestamp in the link sets the start of bar 1. For the same recording, use Auto-sync with your backing track.</p>
         </form>
         <p id="video-error" class="video-error" role="alert" hidden></p>
+      </div>
+      <div id="video-quick" hidden>
+        <div class="row">
+          <button type="button" id="video-auto" class="primary">Auto-sync</button>
+          <button type="button" id="video-copy" title="Use the current backing track offset for this video">Copy offset</button>
+          <button type="button" id="video-undo" hidden>Undo</button>
+        </div>
+        <div class="small muted" id="video-result" role="status"></div>
       </div>
       <div id="video-syncbar" class="video-syncbar" hidden>
         <div class="sync-head">
@@ -450,7 +468,7 @@
       <footer id="video-foot" class="video-foot">
         <button id="video-link" class="icon-btn toggle labeled small" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#i-link" /></svg><span>Synced</span></button>
         <span id="video-sync-info" class="sync-info"></span>
-        <button id="video-sync" class="small-btn" type="button" aria-expanded="false" aria-controls="video-syncbar" title="Line the video up with the tab: tap along on the beat, or match a bar">Line up&hellip;</button>
+        <button id="video-sync" class="small-btn" type="button" aria-expanded="false" aria-controls="video-syncbar" title="Line the video up with the tab: tap along on the beat, or match a bar">Fine-tune</button>
         <button id="video-sound" class="icon-btn toggle small labeled" type="button" aria-pressed="false" title="The video's own sound plays through Windows' default output, not the audio interface"><svg aria-hidden="true"><use href="#i-sound" /></svg><span>Muted</span></button>
         <button id="video-remove" class="icon-btn small" type="button" title="Remove the video from this song"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Remove the video</span></button>
       </footer>
