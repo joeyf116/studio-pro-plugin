@@ -92,6 +92,16 @@ add_dependencies(StudioProTabAssets StudioProTabUI)
 # Shared core: processor, practice player and the WebView tab UI. An INTERFACE
 # library, so each target compiles these sources with its own JUCE modules.
 # ---------------------------------------------------------------------------
+# Two independent binaries may link concurrently on the four-worker CI runner.
+# Keep full LTO, but give GCC two partitions at a time per link.
+set(SPT_LTO_TARGET juce::juce_recommended_lto_flags)
+if(DEFINED ENV{GITHUB_ACTIONS} AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_library(StudioProTabLTO INTERFACE)
+    target_compile_options(StudioProTabLTO INTERFACE $<$<CONFIG:Release>:-flto>)
+    target_link_options(StudioProTabLTO INTERFACE $<$<CONFIG:Release>:-flto=2>)
+    set(SPT_LTO_TARGET StudioProTabLTO)
+endif()
+
 add_library(StudioProTabCore INTERFACE)
 
 target_sources(StudioProTabCore INTERFACE
@@ -100,7 +110,12 @@ target_sources(StudioProTabCore INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/core/PracticePlayer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/TabSynth.cpp")
 
-target_include_directories(StudioProTabCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/core" "${tinysoundfont_SOURCE_DIR}")
+target_include_directories(StudioProTabCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/core")
+# Third-party header diagnostics should not drown out warnings in our audio code.
+target_include_directories(StudioProTabCore SYSTEM INTERFACE
+    "${tinysoundfont_SOURCE_DIR}"
+    "$<TARGET_PROPERTY:signalsmith-stretch,INTERFACE_INCLUDE_DIRECTORIES>"
+    "$<TARGET_PROPERTY:signalsmith-linear,INTERFACE_INCLUDE_DIRECTORIES>")
 
 target_compile_definitions(StudioProTabCore INTERFACE
     JUCE_USE_CURL=0
@@ -143,7 +158,7 @@ target_link_libraries(StudioProTab
         StudioProTabCore
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
+        ${SPT_LTO_TARGET}
         juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
@@ -180,5 +195,5 @@ target_link_libraries(StudioProTabPractice
         juce::juce_audio_processors
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
+        ${SPT_LTO_TARGET}
         juce::juce_recommended_warning_flags)

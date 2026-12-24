@@ -79,7 +79,9 @@ void AppEngine::restoreSettings()
     const auto error = deviceManager.initialise (32, 2, savedDevice.get(), true);
 
     if (error.isNotEmpty())
+    {
         DBG ("Audio device: " << error);
+    }
 
     // First run: prefer ASIO (low latency with the FLOW 8 driver) when available.
     if (savedDevice == nullptr)
