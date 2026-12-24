@@ -63,6 +63,7 @@ export class Trainer {
         <button type="submit">Save</button>
       </form>
       <div class="passages"></div>
+      <button type="button" data-publish-practice hidden>Publish tab and practices…</button>
       <div class="training-warning" role="status"></div>`;
     this.quick.onchange = () => {
       const id = this.quick.value;
@@ -158,6 +159,17 @@ export class Trainer {
   private last = '';
   private active?: Section;
 
+  importPassages(passages:Section[],tracks:number) {
+    if(!passages.length)return;
+    for(const s of passages){
+      if(s.to>this.controls.barCount() || (s.track??0)>=tracks)continue;
+      if(this.sections.some(p=>p.name===s.name && p.from===s.from && p.to===s.to && p.track===s.track && p.speed===s.speed && JSON.stringify(p.plan)===JSON.stringify(s.plan) && JSON.stringify(p.bounds??null)===JSON.stringify(s.bounds??null))) continue;
+      this.sections.push({...s,id:crypto.randomUUID()});
+    }
+    this.renderSections();
+    this.save();
+  }
+
   recall(id: string) {
     const s = this.sections.find(section => section.id === id);
     if (!s) return;
@@ -178,7 +190,11 @@ export class Trainer {
     this.save();
   }
 
+  publish?:()=>void;
   private renderSections() {
+    const publish=this.find('[data-publish-practice]') as HTMLButtonElement;
+    publish.hidden=!this.publish||!this.sections.length;
+    publish.onclick=()=>this.publish?.();
     this.quick.parentElement!.hidden = !this.sections.length;
     this.quick.replaceChildren(new Option('Open a passage…', ''), ...this.sections.map(s =>
       new Option(s.name + ' · ' + range(s.from, s.to), s.id)));

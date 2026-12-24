@@ -71,6 +71,10 @@ StudioProTabEditor::StudioProTabEditor (StudioProTabProcessor& p)
                    {
                        webView.emitEventIfBrowserIsVisible ("flow8Result", flowMixer.handle (v));
                    })
+                   .withEventListener ("cloudFile", [this] (const juce::var& v)
+                   {
+                       if (processor.isRunningInApp()) handleCloud (v);
+                   })
                    .withEventListener ("library", [this] (const juce::var& v)
                    {
                        if (processor.isRunningInApp()) handleLibrary (v);
@@ -340,6 +344,114 @@ void StudioProTabEditor::nextCandidate()
     }
     sendLibrary ("Imported " + juce::String (imported) + " songs. Skipped " + juce::String (skipped)
                  + " existing or unreadable files.");
+}
+
+// Only the currently attached backing can be read. Incoming paths are always
+// generated here, never supplied by a cloud record or by the browser.
+void StudioProTabEditor::handleCloud (const juce::var& v)
+{
+    auto* obj = new juce::DynamicObject();
+    juce::var reply (obj);
+    obj->setProperty ("request", v.getProperty ("request", 0));
+    auto finish = [&] (const juce::String& error = {})
+    {
+        obj->setProperty ("error", error);
+        webView.emitEventIfBrowserIsVisible ("cloudResult", reply);
+    };
+    const auto cmd = v.getProperty ("cmd", "").toString();
+    const auto offset = (int) v.getProperty ("offset", 0);
+    constexpr int chunk = 512 * 1024;
+    constexpr int limit = 200 * 1024 * 1024;
+    if (cmd == "read")
+    {
+        const auto s = processor.getSession();
+        if (library.current != v.getProperty ("song", "").toString()
+            || ! juce::File::isAbsolutePath (s.backingTrackPath))
+            return finish ("Song changed. Please retry.");
+        const juce::File file (s.backingTrackPath);
+        auto stream = file.createInputStream();
+        if (! stream || offset < 0 || ! stream->setPosition (offset))
+            return finish ("Cannot read the backing track.");
+        const auto size = stream->getTotalLength();
+        if (size > limit) return finish ("Backing exceeds 200 MB. Use a compressed copy.");
+        juce::MemoryBlock bytes;
+        if (size <= offset || stream->readIntoMemoryBlock (bytes, chunk) <= 0)
+            return finish ("Backing track is missing or incomplete.");
+        obj->setProperty ("data", juce::Base64::toBase64 (bytes.getData(), bytes.getSize()));
+        obj->setProperty ("size", size);
+        return finish();
+    }
+    if (cmd == "begin")
+    {
+        incomingAudio.reset();
+        audioBytes = 0;
+        const auto ext = v.getProperty ("ext", "").toString();
+        if (ext.isNotEmpty())
+        {
+            if (! juce::StringArray { "wav","mp3","aif","aiff","flac","ogg" }.contains (ext))
+                return finish ("Unsupported backing format.");
+            const auto folder = getWebViewDataFolder().getParentDirectory().getChildFile ("CloudAudio");
+            if (folder.createDirectory().failed()) return finish ("Cannot create audio folder.");
+            incomingAudio = std::make_unique<juce::TemporaryFile> (folder.getChildFile (juce::Uuid().toString() + "." + ext));
+        }
+        return finish();
+    }
+    if (cmd == "abort") { incomingAudio.reset(); return finish(); }
+    const auto data = v.getProperty ("data", "").toString();
+    juce::MemoryOutputStream bytes;
+    if (data.isEmpty() || data.length() > (cmd == "append" ? 700000 : 22500000)
+        || ! juce::Base64::convertFromBase64 (bytes, data))
+        return finish ("Invalid song data.");
+    if (cmd == "append")
+    {
+        if (! incomingAudio || offset != audioBytes || audioBytes + (juce::int64) bytes.getDataSize() > limit
+            || ! incomingAudio->getFile().appendData (bytes.getData(), bytes.getDataSize()))
+            return finish ("Cannot save the backing track.");
+        audioBytes += (juce::int64) bytes.getDataSize();
+        return finish();
+    }
+    if (cmd != "open" || audioBytes != (int) v.getProperty ("size", 0)
+        || (audioBytes > 0) != (incomingAudio != nullptr)) return finish ("Incomplete download.");
+    auto score = bytes.getMemoryBlock();
+    const auto id = SongLibrary::key (score);
+    if (library.contains (id) && ! (bool) v.getProperty ("replace", false))
+    {
+        obj->setProperty ("duplicate", true);
+        return finish();
+    }
+    if (! library.save (processor)) return finish ("Save the current song before switching.");
+    juce::File audio;
+    if (incomingAudio)
+    {
+        audio = incomingAudio->getTargetFile();
+        if (! incomingAudio->overwriteTargetFileWithTemporary()) return finish ("Cannot save audio.");
+        incomingAudio.reset();
+    }
+    juce::String error;
+    const auto old = processor.getSession();
+    if (! processor.setBackingTrack (audio, error))
+    {
+        if (audio.existsAsFile()) audio.deleteFile();
+        return finish (error.isEmpty() ? "Cannot decode audio." : error);
+    }
+    auto& player = processor.getPracticePlayer();
+    player.stop();
+    player.seek (0);
+    player.getSynth().clear();
+    library.current.clear();
+    processor.setScore (std::move (score), juce::File::createLegalFileName (v.getProperty ("name", "Song.gp").toString()));
+    StudioProTabProcessor::ViewSettings settings;
+    settings.mode = "practice";
+    settings.inputGain = old.inputGain;
+    settings.masterGain = old.masterGain;
+    settings.inputMute = old.inputMute;
+    settings.zoom = old.zoom;
+    settings.audioOffset = juce::jlimit (-86400.0, 86400.0, (double) v.getProperty ("audioOffset", 0));
+    settings.youtubeId = v.getProperty ("youtube", "").toString();
+    settings.videoSync = v.getProperty ("points", "").toString();
+    processor.setViewSettings (settings);
+    finish();
+    sendSession();
 }
 
 void StudioProTabEditor::handleLibrary (const juce::var& v)

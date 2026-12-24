@@ -9,7 +9,8 @@
     "build": "npm run copy-fonts && tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@coderline/alphatab": "1.9.0"
+    "@coderline/alphatab": "1.9.0",
+    "@supabase/supabase-js": "^2.121.0"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

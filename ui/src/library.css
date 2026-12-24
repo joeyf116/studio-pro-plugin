@@ -1,20 +1,36 @@
 #song-library {
-  color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-  width: min(680px, 94vw); max-height: 92vh; padding: 18px; box-shadow: 0 22px 65px #0005;
+  color:var(--text); background:var(--panel); border:none;
+  width:100vw; height:100dvh; max-width:none; max-height:none;
+  padding:clamp(12px,3vw,40px) max(16px,calc((100vw - 1220px)/2));
 }
-#song-library[open] { display: flex; flex-direction: column; gap: 10px; }
-#song-library::backdrop { background: #080a0d88; }
-#song-library :is(.library-tools, footer, form) { display: flex; justify-content: space-between; gap: 8px; }
-#song-library input { border: 1px solid var(--control-line); border-radius: 7px; background: var(--panel-2); min-width: 0; flex: 1; padding: 7px 10px; color: var(--text); }
-#song-library footer { flex-wrap: wrap; }
-#song-library select { max-width: 38%; }
-#song-library .library-list { overflow-y: auto; min-height: 70px; }
-#song-library .library-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(84px, 22%); align-items: center; gap: 6px; border-bottom: 1px solid var(--line); padding: 6px 0; }
-#song-library .library-row form { grid-column: 2 / -1; }
-#song-library .library-song { text-align: left; display: grid; gap: 4px; justify-content: stretch; padding: 9px; }
-#song-library .library-song span, #song-library p { color: var(--muted); font-size: 12px; margin: 0; }
-#song-library .library-song > *, #song-library .library-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-#song-library .library-tag { display: block; }
-#song-library .library-star { font-size: 18px; padding: 0; }
-#song-library .library-star[aria-pressed=true] { color: var(--accent-text); }
-#song-library :is(.library-song, .library-star):not(:hover) { background: transparent; border-color: transparent; }
+#song-library[open] {display:flex;flex-direction:column;gap:12px}
+#song-library :is(.dialog-head,.library-tools,.library-nav,footer,form,.facets div) {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap
+}
+#song-library :is(h2,[data-continue],[data-backup]) {margin-right:auto}
+#song-library [data-continue] {color:var(--accent-text);overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#song-library input {border:1px solid var(--control-line);border-radius:7px;background:var(--panel-2);min-width:0;flex:1 1 160px;padding:9px 12px;color:var(--text)}
+#song-library select {max-width:40%}
+#song-library .facets summary {cursor:pointer;font-size:13px;color:var(--muted)}
+#song-library .facets div {padding-top:8px}
+#song-library .browser-grid {display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,31%,380px);gap:16px;flex:1;min-height:200px}
+#song-library .library-list,#song-library aside {overflow:auto;min-height:0;overscroll-behavior:contain}
+#song-library aside {display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--line);background:var(--panel-2);border-radius:12px;overflow-wrap:anywhere}
+#song-library aside > * {flex-shrink:0}
+#song-library aside strong:first-of-type {font-size:21px}
+#song-library .library-row {display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:4px}
+#song-library .library-row[aria-current=true] {background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 3px 0 var(--accent)}
+#song-library .library-row > span {text-align:center;color:var(--accent-text)}
+#song-library .library-song {text-align:left;display:grid;gap:4px;justify-content:stretch;padding:9px;height:auto}
+#song-library span,#song-library p {color:var(--muted);font-size:13px;margin:0;line-height:1.4}
+#song-library .library-song > *,#song-library .library-tag {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#song-library .library-tag {display:block}
+#song-library .library-star {font-size:18px;padding:0}
+#song-library .library-star[aria-pressed=true] {color:var(--accent-text)}
+#song-library :is(.library-song,.library-star):not(:hover) {background:transparent;border-color:transparent}
+@media(max-width:680px){
+  #song-library .browser-grid {grid-template-columns:1fr;grid-template-rows:minmax(125px,1fr) auto;min-height:320px}
+  #song-library aside {max-height:180px;padding:12px;gap:6px}
+  #song-library aside .primary {order:-1}
+  #song-library .library-tools input {flex-basis:100%}
+}

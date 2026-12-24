@@ -1,0 +1,23 @@
+#cloud-library,.cloud-confirm {
+  background:var(--panel);color:var(--text);border:1px solid var(--line);
+  border-radius:14px;width:min(690px,94vw);max-height:92vh;padding:18px;
+  box-shadow:0 24px 60px #0004;
+}
+#cloud-library[open] {display:flex;flex-direction:column;gap:12px}
+#cloud-library::backdrop,.cloud-confirm::backdrop {background:#10151ce0}
+#cloud-library header {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px
+}
+#cloud-library h2 {margin:0 auto 0 0;overflow-wrap:anywhere}
+#cloud-library section {overflow:auto;display:flex;flex-direction:column;gap:12px}
+#cloud-library section > * {flex-shrink:0}
+#cloud-library :is(p,small,span){font-size:12px;color:var(--muted);margin:0;line-height:1.5}
+#cloud-library .account {margin:10px auto;width:min(100%,390px);display:grid;gap:12px}
+#cloud-library h3 {margin:0;font-size:19px;overflow-wrap:anywhere}
+#cloud-library input:not([type=checkbox]),#cloud-library select {
+  padding:8px;min-width:0;background:var(--panel-2);color:var(--text);border:1px solid var(--control-line);border-radius:6px
+}
+#cloud-library label {font-size:13px}
+#cloud-library label input:not([type=checkbox]),#cloud-library label select {width:100%;margin-top:5px}
+.cloud-confirm {width:min(410px,90vw)}
+.cloud-confirm button {margin-right:8px}

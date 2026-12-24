@@ -267,3 +267,18 @@ The score opens with Tools collapsed unless you saved an open sidebar. New sessi
 Open **Tools → Mixer → Levels**. Play the loudest section of the song, click **Auto-balance** and keep strumming at performance volume for seven seconds. The first five seconds measure the live guitar, synthesized tab mix and backing track independently. The final two check their combined output before limiting. Auto-balance only reduces levels. It leaves the linked output sample limiter enabled to catch later peaks. **Undo** restores the previous levels and limiter setting.
 
 These adjustments affect the app mix. Individual Guitar Pro instruments share a synth output. Auto-balance does not change hardware gain, direct monitoring, or downstream DAW effects. If the guitar input is already distorted, check interface gain and amp output before repeating. The limiter controls sample peaks and cannot guarantee true-peak protection or repair recorded distortion.
+
+## Tab browser in StudioProTab Practice
+
+Open **Library** (Ctrl+L) and use Ctrl+K to search titles, artists, tunings, contributors or passage names. Arrow keys select a result. Enter or a double-click opens it. **Continue practicing** returns to your latest local song and its last saved passage when available. Star local songs or assign a collection in the details pane. Local practice, folder import and backups work offline.
+
+1. Choose **Sign in** or **New here? Create account**. Enter the emailed verification code when registering. The app keeps your session in memory until sign-out or exit.
+2. Open a score, set up any backing track and video timing, and save named passages in Practice. Use **Publish current tab** in Library or **Publish tab and practices** in Practice. Review the included passages, select media and choose **Publish for everyone**. Only publish material you have permission to distribute.
+3. Every signed-in player can browse the **Community** collection and download any publication. Use **Refresh** for new entries. No invitations are needed. Passages include bar ranges, speed and training plans. Opening a duplicate prompts before replacing the local session and media.
+4. Each publication is a snapshot. Local changes stay on your device until you publish again. In **My uploads**, use **Remove publication** to stop future downloads. Copies already downloaded remain on those devices.
+
+The private Supabase bucket holds scores up to 16 MiB and backing tracks up to 200 MiB per song in 4 MiB parts. YouTube is stored as an ID and timing points. Local file paths, mix levels, private notes, passwords and practice history are excluded from shared song data. The free project has aggregate storage and bandwidth quotas.
+
+### Deployment
+
+The desktop client uses a publishable key only. Keep admin credentials out of the app. The database schema and storage policies are in supabase/migrations. For a separate deployment, set the project URL and publishable key in ui/src/cloudStore.ts, enable verified email/password sign-in, configure SMTP and apply both email templates from supabase/templates. The templates must include the numeric Token variable for the desktop flow.

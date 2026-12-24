@@ -41,6 +41,9 @@ private:
     Flow8::Remote flowMixer;
     int flowPoll = 0;
     SongLibrary library;
+    void handleCloud (const juce::var&);
+    std::unique_ptr<juce::TemporaryFile> incomingAudio;
+    juce::int64 audioBytes = 0;
     void handleLibrary (const juce::var&);
     void sendLibrary (const juce::String& message = {});
     void sendSession();

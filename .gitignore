@@ -6,3 +6,4 @@ out/
 ui/node_modules/
 ui/dist/
 ui/public/font/
+supabase/.temp/

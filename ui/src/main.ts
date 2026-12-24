@@ -1,3 +1,4 @@
+import { CloudLibrary } from './cloud';
 import { setupBalance } from './balance';
 import { Trainer } from './trainer';
 import { Rhythm } from './rhythm';
@@ -207,6 +208,7 @@ api.scoreLoaded.on((s) => {
   guarded('tab sound', () => loadSynth(midi));
   ui.exportMidi.disabled = false;
   ui.empty.hidden = true;
+  trainer.importPassages(cloud.consume(localSession?.data),s.tracks.length);
   library.resume(songKey);
   library.loaded(s.title, s.artist, s.tracks[view.trackIndex]?.name ?? '', document.getElementById('info-tuning')!.textContent ?? '');
 });
@@ -312,6 +314,31 @@ const fretboard = new Fretboard();
 const bridge = createBridge();
 setupFlow8();
 const library = new SongLibrary(bridge);
+let localSession: Session | undefined;
+const cloud = new CloudLibrary(() => {
+  const s=localSession;
+  if(!s?.libraryId || !s.data || !score)return null;
+  const instruments=new Set(score.tracks.map(track=>{
+    if(track.isPercussion)return 'Drums';
+    const program=track.playbackInfo.program;
+    if(program>=32 && program<=39)return 'Bass';
+    if(program>=24 && program<=31)return 'Guitar';
+    if(program<=7)return 'Piano';
+    return 'Other';
+  }));
+  const staff=score.tracks[view.trackIndex]?.staves[0];
+  return {
+    localId:s.libraryId, data:s.data, score_name:s.name.slice(-200), title:score.title.trim()||s.name,
+    artist:score.artist, instruments:[...instruments].join(', '), capo:staff?.capo||0,
+    tuning:el('info-tuning').hidden?'':el('info-tuning').textContent||'', youtube:view.youtubeId, points:videoSyncPoints(),
+    audio_ext:s.hasBackingTrack?s.backingTrack?.split('.').pop()?.toLowerCase()||'':'',
+    audio_offset:view.audioOffset
+  };
+},bytes=>{
+  const imported=alphaTab.importer.ScoreLoader.loadScoreFromBytes(bytes,new alphaTab.Settings());
+  return !!imported.tracks.length && !!imported.masterBars.length;
+});
+library.attach(cloud);
 bridge.onCandidate?.(({ id, data }) => {
   try {
     const imported = alphaTab.importer.ScoreLoader.loadScoreFromBytes(base64ToBytes(data), new alphaTab.Settings());
@@ -447,7 +474,10 @@ bridge.onTransport((t) => {
 
 bridge.onSession((s: Session) => {
   balance.reset();
+  localSession=s;
+  cloud.close();
   library.session(s);
+  trainer.publish=s.app && s.libraryId ? ()=>{trainer.save();cloud.open(true);} : undefined;
   resetBounds();
   songKey = s.libraryId || s.name;
   voices = read('voices.'+songKey, {});
