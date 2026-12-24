@@ -185,6 +185,7 @@ export class SongLibrary {
       <div class="browser-grid"><div class="library-list"></div><aside></aside></div>
       <p role="status" class="muted"></p>
       <footer>
+        <button type="button" data-transcribe>Transcribe audio…</button>
         <button type="button" data-folder title="Import scores and link matching audio files in this folder">Import folder…</button>
         <button type="button" data-backup title="Copy scores, session settings and playlists to a folder. Includes trainer history and notes. External audio is excluded.">Back up…</button>
         <button type="button" class="primary" data-add>Open score…</button>

@@ -261,6 +261,8 @@ node site/tools/screenshots.mjs                    # retakes the screenshots fro
 
 ## Licenses
 
+* Spotify Basic Pitch and TensorFlow.js are Apache 2.0. The transcriber bundles the model and includes license text in **About local transcription**.
+
 Overwound is licensed under the [GNU AGPLv3](LICENSE). It includes:
 
 * JUCE, used under AGPLv3.
@@ -289,6 +291,19 @@ The score opens with Tools collapsed unless you saved an open sidebar. New sessi
 Open **Tools → Mixer → Levels**. Play the loudest section of the song, click **Auto-balance** and keep strumming at performance volume for seven seconds. The first five seconds measure the live guitar, synthesized tab mix and backing track independently. The final two check their combined output before limiting. Auto-balance only reduces levels. It leaves the linked output sample limiter enabled to catch later peaks. **Undo** restores the previous levels and limiter setting.
 
 These adjustments affect the app mix. Individual Guitar Pro instruments share a synth output. Auto-balance does not change hardware gain, direct monitoring, or downstream DAW effects. If the guitar input is already distorted, check interface gain and amp output before repeating. The limiter controls sample peaks and cannot guarantee true-peak protection or repair recorded distortion.
+
+## Local transcription preview
+
+In the standalone app choose **Transcribe audio** on the empty screen or in **Library**. Choose a local recording, or use the backing already attached to the current tab. No account, remote model download or upload is required. The app uses Spotify Basic Pitch with local WebAssembly acceleration and a CPU fallback. It works best with a single clean guitar.
+
+1. Drag across the waveform or enter start and end times in seconds. **Listen** checks the selection. Start at a downbeat, ideally with a short 10–30 second passage.
+2. Choose **Transcribe selection**. You can cancel analysis. The estimated tempo may be half or double the actual pulse. Set a different BPM, tuning or part and choose **Rebuild tab** before editing. For band recordings choose **Full mix · lead guitar** and rebuild. It favors clear melody notes over bass and quieter accompaniment. Switch back to **Single-note lead** for quiet or low-register solos. Disable **Filter overtones** to recover weak octave notes that might have been filtered.
+3. Review the suggested strings and frets. **Needs review** flags uncertain timing, weak detections and wide stretches. Position 1 is the beginning of each bar, position 5 is beat two and a length of 4 is one quarter note. String 1 is the highest. **Hear** plays a short excerpt of the recording. Notes can be added, changed, deleted and undone.
+4. **Save Guitar Pro** exports a GP7-format .gp file. **Practice with recording** opens a local library session with a WAV copy of the selected excerpt aligned to bar one. The recording is separate from the .gp file. Publish only if you want to share the tab and have permission.
+
+This preview supports constant-tempo 4/4 passages of 1–360 seconds and files up to 200 MB. Audio decoding depends on the local WebView codecs and available memory. The whole file is decoded before selection. There is no stem separation, automatic tuning detection, technique recognition or YouTube audio extraction. Treat the fingering and rhythm as suggestions. Draft edits are held in memory until you export or open a practice copy.
+
+The optional offline smoke test in ui/tests/transcribe.browser.cjs runs from ui after npm run build with playwright-core available and Edge installed. Set PLAYWRIGHT_CHANNEL to select a different Chromium channel. It blocks nonlocal requests, transcribes synthetic plucked notes, then reopens the downloaded file to check pitches and tempo.
 
 ## Tab browser in the app
 

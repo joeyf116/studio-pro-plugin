@@ -117,8 +117,14 @@ OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
                    })
                    .withEventListener ("saveMidi", [this] (const juce::var& v)
                    {
-                       saveMidi (v.getProperty ("name", "song.mid").toString(),
-                                 v.getProperty ("data", {}).toString());
+                       exportFile (v.getProperty ("name", "song.mid").toString(),
+                                   v.getProperty ("data", {}).toString(), false);
+                   })
+                   .withEventListener ("saveGuitarPro", [this] (const juce::var& v)
+                   {
+                       if (processor.isRunningInApp())
+                           exportFile (v.getProperty ("name", "draft.gp").toString(),
+                                       v.getProperty ("data", {}).toString(), true);
                    }))
 {
     lastSessionGeneration = processor.getSessionGeneration();
@@ -735,7 +741,7 @@ void OverwoundEditor::openBackingTrack()
     });
 }
 
-void OverwoundEditor::saveMidi (const juce::String& suggestedName, const juce::String& base64Data)
+void OverwoundEditor::exportFile (const juce::String& suggestedName, const juce::String& base64Data, bool guitarPro)
 {
     auto data = std::make_shared<juce::MemoryBlock>();
 
@@ -752,28 +758,29 @@ void OverwoundEditor::saveMidi (const juce::String& suggestedName, const juce::S
     const auto start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                            .getChildFile (juce::File::createLegalFileName (suggestedName));
 
-    chooser = std::make_unique<juce::FileChooser> ("Export MIDI", start, "*.mid");
+    const juce::String title = guitarPro ? "Export Guitar Pro" : "Export MIDI";
+    chooser = std::make_unique<juce::FileChooser> (title, start, guitarPro ? "*.gp" : "*.mid");
 
     const auto chooserFlags = juce::FileBrowserComponent::saveMode
                      | juce::FileBrowserComponent::canSelectFiles
                      | juce::FileBrowserComponent::warnAboutOverwriting;
 
-    chooser->launchAsync (chooserFlags, [data, safeThis = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
+    chooser->launchAsync (chooserFlags, [data, guitarPro, title, safeThis = juce::Component::SafePointer (this)] (const juce::FileChooser& fc)
     {
         auto file = fc.getResult();
 
         if (safeThis == nullptr || file == juce::File{})
             return;
 
-        const bool addExtension = ! file.hasFileExtension ("mid;midi");
+        const bool addExtension = ! file.hasFileExtension (guitarPro ? "gp" : "mid;midi");
         if (addExtension)
-            file = file.withFileExtension ("mid");
+            file = file.withFileExtension (guitarPro ? "gp" : "mid");
 
-        auto write = [file, data] (int confirmed)
+        auto write = [file, data, title] (int confirmed)
         {
             if (confirmed == 1 && ! file.replaceWithData (data->getData(), data->getSize()))
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
-                                                        "Export MIDI", "Could not write " + file.getFullPathName());
+                                                        title, "Could not write " + file.getFullPathName());
         };
 
         // The chooser only confirmed the original path.
@@ -781,7 +788,7 @@ void OverwoundEditor::saveMidi (const juce::String& suggestedName, const juce::S
         {
             const auto options = juce::MessageBoxOptions()
                                      .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                     .withTitle ("Export MIDI")
+                                     .withTitle (title)
                                      .withMessage ("Replace " + file.getFullPathName() + "?")
                                      .withButton ("Replace", 1)
                                      .withButton ("Cancel", 0);

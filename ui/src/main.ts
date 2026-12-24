@@ -314,6 +314,17 @@ const fretboard = new Fretboard();
 const bridge = createBridge();
 setupFlow8();
 const library = new SongLibrary(bridge);
+const transcribeStart=el<HTMLButtonElement>('transcribe-start');
+transcribeStart.hidden=!devAppMode;
+transcribeStart.onclick=document.querySelector<HTMLButtonElement>('[data-transcribe]')!.onclick=async()=>{
+  practiceStop();
+  try{
+    const module=await import('./transcribe');
+    module.transcribe(localSession);
+  }catch{
+    window.alert('Could not load the local transcriber. Restart Overwound and try again.');
+  }
+};
 let localSession: Session | undefined;
 const cloud = new CloudLibrary(() => {
   const s=localSession;
@@ -477,6 +488,7 @@ bridge.onSession((s: Session) => {
   localSession=s;
   cloud.close();
   library.session(s);
+  transcribeStart.hidden=!s.app&&!devAppMode;
   trainer.publish=s.app && s.libraryId ? ()=>{trainer.save();cloud.open(true);} : undefined;
   resetBounds();
   songKey = s.libraryId || s.name;

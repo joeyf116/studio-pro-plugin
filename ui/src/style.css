@@ -453,7 +453,7 @@ kbd {
 #empty .empty-logo { width: 72px; height: 72px; margin-bottom: 8px; }
 #empty .empty-title { margin: 0; font-size: 18px; font-weight: 600; }
 #empty p { margin: 0; max-width: 520px; }
-#empty button { margin: 12px 0; }
+#empty .empty-actions { margin: 12px 0; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }

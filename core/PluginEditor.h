@@ -48,7 +48,7 @@ private:
     void sendLibrary (const juce::String& message = {});
     void sendSession();
     void openFile();
-    void saveMidi (const juce::String& suggestedName, const juce::String& base64Data);
+    void exportFile (const juce::String& suggestedName, const juce::String& base64Data, bool guitarPro);
     void handlePracticeCommand (const juce::var&);
     void openBackingTrack();
 
