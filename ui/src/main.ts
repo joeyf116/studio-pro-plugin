@@ -1,3 +1,4 @@
+import {setupTakes} from './takes';
 import { CloudLibrary } from './cloud';
 import { setupBalance } from './balance';
 import { Trainer } from './trainer';
@@ -455,6 +456,20 @@ const latency=el<HTMLInputElement>('latency');
 latency.value=read('latency','0');
 latency.onchange=()=>{if(latency.validity.valid)store('latency',latency.value);};
 monitor.ontoggle=()=>bridge.practice({cmd:'monitor',enabled:monitor.open});
+const takes=setupTakes({
+  section:()=>{
+    const loop=loopActive()?practiceLoopTicks():null;
+    return {
+      start:loop?Math.max(0,practiceSecondsAt(loop.start)):currentPracticePos(),
+      loop:loop?(view.loopFromBar===view.loopToBar?'Bar '+view.loopFromBar:'Bars '+view.loopFromBar+'–'+view.loopToBar):'',
+      playback:!!score||document.body.classList.contains('has-backing'),
+      wraps:transport.pLoopCount??0,
+      playing:!!transport.pPlaying
+    };
+  },
+  play:(seconds)=>{setPracticePos(seconds);practicePlay();},
+  stop:practiceStop
+});
 const balance = setupBalance(
   () => ({ inputGain: view.inputGain, synthGain: view.synthGain, masterGain: view.masterGain, volume: view.volume }),
   gains => {
@@ -465,6 +480,7 @@ const balance = setupBalance(
   }
 );
 bridge.onTransport((t) => {
+  takes.frame(t);
   balance.frame(t);
   transport = { ...t, receivedAt: performance.now() };
   if (monitor.open && t.pitchHz!==undefined) {
@@ -1159,6 +1175,7 @@ window.addEventListener('keydown', (e) => {
     case '=': case '+': stepSpeed(0.05); break;
     case 'l': case 'L': toggleLoop(); break;
     case 'Escape':
+      if (takes.stopActive()) break;
       if (pendingA !== null) cancelMark();
       else if (document.body.classList.contains('focused')) setFocus(false);
       else if (compactSidebar.matches && !document.body.classList.contains('sidebar-hidden')) setSidebar(false, false);

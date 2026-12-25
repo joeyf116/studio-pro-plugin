@@ -1,7 +1,7 @@
 // Local JUCE file transfers, shared by downloads and offline drafts.
 export const chunk=512*1024;
 
-type Reply={request:number;error?:string; data:string;size:number;duplicate?:boolean};
+type Reply={cancelled?:boolean;request:number;error?:string; data:string;size:number;duplicate?:boolean};
 let serial=0;
 const pending=new Map<number,(reply:Reply)=>void>();
 window.__JUCE__?.backend.addEventListener('cloudResult',(r:Reply)=>pending.get(r.request)?.(r));
@@ -12,7 +12,7 @@ export function native(cmd:string,args:Record<string,unknown>={}) {
     const timeout=window.setTimeout(()=>{
       pending.delete(request);
       reject(Error('File transfer timed out. Check your local library.'));
-    },60000);
+    },cmd==='takeBegin'?600000:60000);
     pending.set(request,r=>{
       pending.delete(request);
       clearTimeout(timeout);

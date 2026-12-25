@@ -87,6 +87,7 @@ void OverwoundProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     }
     else limiterGain = 1;
     storeMax (outputPeak, peakOf());
+    takeAudio.push (buffer);
 
     auto* hostPlayHead = getPlayHead();
 

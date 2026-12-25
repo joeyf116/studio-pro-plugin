@@ -292,6 +292,17 @@ Open **Tools → Mixer → Levels**. Play the loudest section of the song, click
 
 These adjustments affect the app mix. Individual Guitar Pro instruments share a synth output. Auto-balance does not change hardware gain, direct monitoring, or downstream DAW effects. If the guitar input is already distorted, check interface gain and amp output before repeating. The limiter controls sample peaks and cannot guarantee true-peak protection or repair recorded distortion.
 
+## Record a playthrough
+
+In the standalone app, mark a loop or place the playhead at the start of a section. Choose **Record** beside Play. **Record a take** on the empty screen works without a tab.
+
+1. Allow camera access, check your framing and play a few notes to check the meter. The recorder requests 1080p at 30 fps when supported.
+2. **Overwound mix** captures the stereo master after the limiter, including monitored input, tab, clicks and backing. It excludes other apps and the YouTube player. If you hear the guitar directly from a mixer, choose **Mixer or microphone** and select a stereo return such as FLOW 8 Main containing both guitar and playback. Check that the mixer routes playback to that return. Only one audio source is recorded. There is no extra monitoring path.
+3. Select **Record**. The optional three-second countdown gives you time to get ready. The camera records while you read the score. **One loop** ends the take on the first wrap. Turn it off for multiple passes. Press the red timer or Escape to end manually.
+4. Play the take at normal speed, 75% or 50%, enable Repeat or choose **Try again**. Close the review to return to the score. **Review** reopens the most recent take. Save before quitting or replacing it.
+
+Video stays on this device. The app holds one take in memory for up to six minutes of recording or about 400 MiB, whichever comes first. Saving uses MP4 where the webview supports it, otherwise WebM. Camera and encoder availability depend on the embedded browser and OS permissions. Close OBS if another application is using the camera. The recording is camera-only with the selected sound source. It does not capture the screen.
+
 ## Local transcription preview
 
 In the standalone app choose **Transcribe audio** on the empty screen or in **Library**. Choose a local recording, or use the backing already attached to the current tab. No account, remote model download or upload is required. The app uses Spotify Basic Pitch with local WebAssembly acceleration and a CPU fallback. It works best with a single clean guitar.

@@ -318,6 +318,7 @@
             <p class="muted">Open a Guitar Pro 3–8 or MusicXML score.</p>
             <div class="empty-actions">
               <button id="empty-open" class="primary large" type="button">Open score&hellip;</button>
+              <button id="take-home" type="button">Record a take</button>
               <button id="transcribe-start" type="button" hidden>Transcribe audio…</button>
             </div>
 
@@ -360,6 +361,7 @@
             <button id="p-stop" class="icon-btn bordered" type="button" title="Stop and go back to where you pressed Play">
               <svg aria-hidden="true"><use href="#i-stop" /></svg><span class="sr-only">Stop</span>
             </button>
+            <button id="take" type="button" title="Record a playthrough" aria-label="Record a playthrough"><i></i><span>Record</span></button>
             <div class="speed" role="group" aria-label="Speed">
               <button id="speed-down" class="icon-btn small" type="button" aria-keyshortcuts="-" title="Slower (-)">&minus;</button>
               <input id="p-speed" type="range" min="25" max="150" step="5" value="100" aria-label="Speed" aria-valuetext="100%" />

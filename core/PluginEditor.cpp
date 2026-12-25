@@ -71,6 +71,10 @@ OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
                    {
                        webView.emitEventIfBrowserIsVisible ("flow8Result", flowMixer.handle (v));
                    })
+                   .withEventListener ("takeAudio", [this] (const juce::var& on)
+                   {
+                       if (processor.isRunningInApp()) processor.takeAudio.setEnabled ((bool) on);
+                   })
                    .withEventListener ("cloudFile", [this] (const juce::var& v)
                    {
                        if (processor.isRunningInApp()) handleCloud (v);
@@ -142,6 +146,7 @@ OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
 OverwoundEditor::~OverwoundEditor()
 {
     stopTimer();
+    processor.takeAudio.setEnabled (false);
     pedal.reset();
     processor.monitor.enabled = false;
     library.save (processor);
@@ -181,6 +186,9 @@ void OverwoundEditor::timerCallback()
 {
     if (! uiReady)
         return;
+
+    if (const auto audio = processor.takeAudio.drain (processor.getSampleRate()); ! audio.isVoid())
+        webView.emitEventIfBrowserIsVisible ("takeAudioData", audio);
 
     if (flowMixer.connected() && ++flowPoll >= 60)
     {
@@ -352,6 +360,63 @@ void OverwoundEditor::nextCandidate()
                  + " existing or unreadable files.");
 }
 
+// Stage encoded video alongside a user-selected target. Never accept paths from JS.
+void OverwoundEditor::handleTakeFile (const juce::var& v)
+{
+    const auto reply = [safe = juce::Component::SafePointer (this), request = v.getProperty ("request", 0)]
+                       (const juce::String& error = {}, bool cancelled = false)
+    {
+        if (safe == nullptr) return;
+        auto* obj = new juce::DynamicObject();
+        obj->setProperty ("request", request);
+        obj->setProperty ("error", error);
+        obj->setProperty ("cancelled", cancelled);
+        safe->webView.emitEventIfBrowserIsVisible ("cloudResult", juce::var (obj));
+    };
+    const auto cmd = v.getProperty ("cmd", "").toString();
+    if (cmd == "takeBegin")
+    {
+        takeFile.reset();
+        const juce::String ext = v.getProperty ("ext", "").toString() == "mp4" ? ".mp4" : ".webm";
+        const auto name = "Playthrough " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ext;
+        takeChooser = std::make_unique<juce::FileChooser> ("Save playthrough",
+            juce::File::getSpecialLocation (juce::File::userMoviesDirectory).getChildFile (name), "*" + ext);
+        takeChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                  | juce::FileBrowserComponent::warnAboutOverwriting,
+            [safe = juce::Component::SafePointer (this), ext, reply] (const juce::FileChooser& fc)
+            {
+                if (safe == nullptr) return;
+                auto target = fc.getResult();
+                if (target == juce::File{}) return reply ({}, true);
+                if (! target.hasFileExtension (ext))
+                {
+                    target = target.withFileExtension (ext);
+                    if (target.exists()) return reply ("Choose a different filename or include " + ext + ".");
+                }
+                safe->takeFile = std::make_unique<juce::TemporaryFile> (target);
+                reply();
+            });
+        return;
+    }
+    if (cmd == "takeAbort") { takeFile.reset(); return reply(); }
+    if (! takeFile) return reply ("Choose a video destination first.");
+    const auto size = takeFile->getFile().getSize();
+    if (cmd == "takeFinish")
+    {
+        if (size <= 0 || size != (juce::int64) v.getProperty ("size", 0) || ! takeFile->overwriteTargetFileWithTemporary())
+            return reply ("Could not finish saving the video. Check disk space and try again.");
+        takeFile.reset();
+        return reply();
+    }
+    const auto data = v.getProperty ("data", "").toString();
+    juce::MemoryOutputStream bytes;
+    if (cmd != "takeChunk" || size != (juce::int64) v.getProperty ("offset", -1) || size > 512 * 1024 * 1024
+        || data.isEmpty() || data.length() > 700000 || ! juce::Base64::convertFromBase64 (bytes, data)
+        || ! takeFile->getFile().appendData (bytes.getData(), bytes.getDataSize()))
+        return reply ("Cannot write this video. Check disk space and try again.");
+    reply();
+}
+
 // Only the currently attached backing can be read. Incoming paths are always
 // generated here, never supplied by a cloud record or by the browser.
 void OverwoundEditor::handleCloud (const juce::var& v)
@@ -368,6 +433,7 @@ void OverwoundEditor::handleCloud (const juce::var& v)
     const auto offset = (int) v.getProperty ("offset", 0);
     constexpr int chunk = 512 * 1024;
     constexpr int limit = 200 * 1024 * 1024;
+    if (cmd.startsWith ("take")) return handleTakeFile (v);
     if (cmd == "read")
     {
         const auto s = processor.getSession();

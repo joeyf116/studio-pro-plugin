@@ -43,6 +43,9 @@ private:
     SongLibrary library;
     void handleCloud (const juce::var&);
     std::unique_ptr<juce::TemporaryFile> incomingAudio;
+    std::unique_ptr<juce::TemporaryFile> takeFile;
+    std::unique_ptr<juce::FileChooser> takeChooser;
+    void handleTakeFile (const juce::var&);
     juce::int64 audioBytes = 0;
     void handleLibrary (const juce::var&);
     void sendLibrary (const juce::String& message = {});

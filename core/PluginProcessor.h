@@ -1,5 +1,6 @@
 #pragma once
 #include "InputMonitor.h"
+#include "TakeAudio.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PracticePlayer.h"
@@ -13,6 +14,7 @@
 class OverwoundProcessor final : public juce::AudioProcessor
 {
 public:
+    TakeAudio takeAudio;
     OverwoundProcessor();
     ~OverwoundProcessor() override = default;
 
