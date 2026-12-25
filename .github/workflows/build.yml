@@ -176,6 +176,11 @@ jobs:
           g++ -std=c++20 -O2 tests/InputMonitorTest.cpp -o "$RUNNER_TEMP/input-monitor-test"
           "$RUNNER_TEMP/input-monitor-test"
 
+      - name: Test amp cue transitions
+        run: |
+          g++ -std=c++20 -O2 tests/AmpScheduleTest.cpp -o "$RUNNER_TEMP/amp-schedule-test"
+          "$RUNNER_TEMP/amp-schedule-test"
+
       - name: Test backing track alignment
         run: |
           g++ -std=c++20 -O2 tests/BackingSyncTest.cpp -o "$RUNNER_TEMP/backing-sync-test"

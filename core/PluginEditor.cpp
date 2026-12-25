@@ -71,6 +71,11 @@ OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
                    {
                        webView.emitEventIfBrowserIsVisible ("flow8Result", flowMixer.handle (v));
                    })
+                   .withEventListener ("ampWindow", [this] (const juce::var& change)
+                   {
+                       if (processor.openAmpWindow) processor.openAmpWindow ((bool) change);
+                   })
+                   .withEventListener ("ampCues", [this] (const juce::var& v) { sendAmpCues (v); })
                    .withEventListener ("takeAudio", [this] (const juce::var& on)
                    {
                        if (processor.isRunningInApp()) processor.takeAudio.setEnabled ((bool) on);
@@ -282,6 +287,12 @@ void OverwoundEditor::timerCallback()
     webView.emitEventIfBrowserIsVisible ("transport", juce::var (obj));
 }
 
+void OverwoundEditor::sendAmpCues (const juce::var& request)
+{
+    if (processor.ampCues && uiReady)
+        webView.emitEventIfBrowserIsVisible ("ampCuesResult", processor.ampCues (library.current, request));
+}
+
 void OverwoundEditor::sendSession()
 {
     queuedAnalysisId = 0;
@@ -326,6 +337,7 @@ void OverwoundEditor::sendSession()
     obj->setProperty ("app", processor.isRunningInApp());
 
     webView.emitEventIfBrowserIsVisible ("session", juce::var (obj));
+    sendAmpCues();
 }
 
 void OverwoundEditor::sendLibrary (const juce::String& message)

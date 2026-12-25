@@ -130,3 +130,33 @@ body.focused #focus { background: #292624; }
 #video-panel { max-height:calc(100vh - 16px); overflow-y:auto; }
 #video-panel .video-body { flex:none; min-height:202px; }
 #video-panel .video-foot { height:auto; min-height:38px; flex-wrap:wrap; padding-block:4px; }
+
+/* Keep direct bar entry next to the loop toggle, including in focus mode. */
+#quick-loop, #quick-loop label { display:flex; align-items:center; gap:4px; }
+#quick-loop { gap:7px; color:var(--muted); font-size:12px; }
+#quick-loop input { width:46px; padding:4px 2px; text-align:center; font-variant-numeric:tabular-nums; appearance:textfield; }
+#quick-loop input::-webkit-inner-spin-button { appearance:none; }
+#quick-loop.editing input { border-color:var(--accent-edge); }
+body.practice #loop-info:not(.exact-loop) { position:absolute; width:1px; min-width:0; height:1px; overflow:hidden; clip-path:inset(50%); }
+body.practice #loop-info.exact-loop { min-width:0; font-size:12px; }
+@container (max-width: 760px) {
+  body.practice.has-score #timeline { grid-template-areas:"pos strip strip" "nav transport transport" "status loop loop"; grid-template-columns:auto 1fr auto; }
+  body.practice #timeline .loop-controls { justify-self:end; }
+  body.practice #status { max-width:100px; }
+}
+@container (max-width: 500px) {
+  body.practice.has-score #timeline { grid-template-areas:"pos strip strip" "transport transport transport" "loop loop loop" "status status status"; }
+  body.practice #timeline .loop-controls { justify-self:center; }
+  body.practice #status { max-width:none; }
+}
+#amp-cues summary { cursor:pointer; font-weight:600; }
+#amp-cues [data-state] { color:var(--accent-text); overflow-wrap:anywhere; }
+#amp-cues fieldset { border:none; padding:0; margin:0; min-width:0; display:grid; gap:8px; }
+#amp-cues :is(select,input) { width:100%; min-width:0; }
+#amp-cues #tone-bar { width:62px; }
+#amp-cues [data-list] { margin:10px 0; display:grid; gap:4px; }
+#amp-cues [data-list] div { display:flex; gap:4px; }
+#amp-cues [data-list] button:first-child { flex:1; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+#amp-cues .sounding button:first-child, #amp-cues [data-arm][aria-pressed=true] { color:var(--accent-ink); background:var(--accent); }
+#amp-cues [data-arm] { width:100%; }
+#amp-cues p { margin:9px 0; overflow-wrap:anywhere; }

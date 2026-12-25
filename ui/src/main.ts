@@ -1,3 +1,4 @@
+import {setupAmpCues} from './ampCues';
 import {setupTakes} from './takes';
 import { CloudLibrary } from './cloud';
 import { setupBalance } from './balance';
@@ -203,6 +204,9 @@ api.scoreLoaded.on((s) => {
   }
   guarded('loop editor', setupRanges);
   guarded('metronome', () => rhythm.setScore(tickLookup, msAtTick));
+  guarded('amp presets',()=>ampCues.load((tickLookup?.masterBars??[]).map(m=>({
+    bar:m.masterBar.index+1,seconds:msAtTick(m.start)/1000
+  })),s.masterBars.length));
   guarded('trainer', () => trainer.load(songKey));
   guarded('track list', buildTrackList);
   guarded('timeline', buildStrip);
@@ -456,6 +460,10 @@ const latency=el<HTMLInputElement>('latency');
 latency.value=read('latency','0');
 latency.onchange=()=>{if(latency.validity.valid)store('latency',latency.value);};
 monitor.ontoggle=()=>bridge.practice({cmd:'monitor',enabled:monitor.open});
+const ampCues=setupAmpCues(()=>currentBarIndex()+1,bar=>{
+  const target=tickLookup?.masterBars.find(m=>m.masterBar.index===bar-1);
+  if(target)seekToTick(target.start);
+});
 const takes=setupTakes({
   section:()=>{
     const loop=loopActive()?practiceLoopTicks():null;
@@ -483,6 +491,7 @@ bridge.onTransport((t) => {
   takes.frame(t);
   balance.frame(t);
   transport = { ...t, receivedAt: performance.now() };
+  ampCues.follow();
   if (monitor.open && t.pitchHz!==undefined) {
     const note = 69 + 12*Math.log2(t.pitchHz/440);
     const cents = Math.round(100*(note-Math.round(note)));
@@ -502,6 +511,7 @@ bridge.onTransport((t) => {
 bridge.onSession((s: Session) => {
   balance.reset();
   localSession=s;
+  ampCues.session(s.app?s.libraryId||'':'');
   cloud.close();
   library.session(s);
   transcribeStart.hidden=!s.app&&!devAppMode;
@@ -1297,6 +1307,28 @@ let pendingA: number | null = null;
 let previousLoop: { from: number; to: number; enabled: boolean; bounds: typeof preciseLoop } | null = null;
 let preciseLoop: { start: number; end: number } | null = null;
 
+const quickLoop=el<HTMLFormElement>('quick-loop');
+const quickFrom=el<HTMLInputElement>('quick-from');
+const quickTo=el<HTMLInputElement>('quick-to');
+let editingRange=false;
+quickLoop.oninput=()=>{
+  editingRange=true;
+  quickTo.setCustomValidity('');
+  quickLoop.classList.add('editing');
+  ui.loopToggle.title='Apply loop range (Enter)';
+};
+quickLoop.onsubmit=e=>{
+  e.preventDefault();
+  quickTo.setCustomValidity(quickTo.valueAsNumber<quickFrom.valueAsNumber?'End bar must be at or after the start.':'');
+  if(quickLoop.reportValidity()){useBars(quickFrom.valueAsNumber,quickTo.valueAsNumber);quickFrom.blur();quickTo.blur();}
+};
+for(const field of [quickFrom,quickTo]){
+  field.onfocus=()=>field.select();
+  field.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();showBounds();field.blur();}
+  };
+}
+
 const fromField = el<HTMLInputElement>('bar-from');
 const toField = el<HTMLInputElement>('bar-to');
 const loopSection = el<HTMLSelectElement>('loop-section');
@@ -1306,7 +1338,7 @@ let savedLoop = '';
 
 function setupRanges() {
   const bars = score?.masterBars ?? [];
-  fromField.max = toField.max = String(bars.length);
+  quickFrom.max = quickTo.max = fromField.max = toField.max = String(bars.length);
   const markers = sections(bars);
   loopSection.hidden = !markers.length;
   loopSection.replaceChildren(new Option('Loop a section…', ''), ...markers.map(r =>
@@ -1353,6 +1385,13 @@ for (const [button, dir] of [[backRange,-1],[nextRange,1]] as const) {
 lead.onchange = rest.onchange = () => { saveView(); syncPracticeLoop(); };
 
 function showBounds() {
+  editingRange=false;
+  quickLoop.classList.remove('editing');
+  quickTo.setCustomValidity('');
+  quickFrom.value=view.loopFromBar?String(view.loopFromBar):'';
+  quickTo.value=view.loopToBar?String(view.loopToBar):'';
+  ui.loopInfo.classList.toggle('exact-loop',!!preciseLoop);
+  ui.loopToggle.title='Loop on / off (L)';
   fromField.value = String(view.loopFromBar || 1);
   toField.value = String(view.loopToBar || 1);
   loopSection.selectedIndex = 0;
@@ -1444,7 +1483,7 @@ function toggleLoop() {
 }
 
 ui.loopClear.addEventListener('click', () => setLoop(0, 0));
-ui.loopToggle.addEventListener('click', () => toggleLoop());
+ui.loopToggle.addEventListener('click', () => editingRange ? quickLoop.requestSubmit() : toggleLoop());
 
 /** The loop is marked and switched on. */
 function loopActive() {

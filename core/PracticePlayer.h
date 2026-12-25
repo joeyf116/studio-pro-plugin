@@ -71,6 +71,13 @@ public:
 
     State getState() const;
 
+    // Called by the amp immediately before process() consumes a pending seek.
+    double ampScoreTime() const noexcept
+    {
+        const auto target = pendingSeek.load();
+        return (target >= 0 ? target : position.load()) - scoreOffset.load();
+    }
+
     static constexpr double minSpeed = 0.25, maxSpeed = 1.5;
 
 private:

@@ -69,9 +69,17 @@ MainComponent::MainComponent (AppEngine& e)
     if (tabEditor != nullptr)
         addAndMakeVisible (*tabEditor);
 
+    engine.getTabProcessor().openAmpWindow = [this] (bool change)
+    {
+        if (change || ! engine.hasAmp()) chooseAmp();
+        else showAmpWindow();
+    };
+
     engine.onAmpChanged = [this]
     {
         closeAmpWindow();
+        if (auto* editor = dynamic_cast<OverwoundEditor*> (tabEditor.get()))
+            editor->sendAmpCues();
         menuItemsChanged();
     };
 
@@ -84,6 +92,7 @@ MainComponent::MainComponent (AppEngine& e)
 
 MainComponent::~MainComponent()
 {
+    engine.getTabProcessor().openAmpWindow = nullptr;
     engine.onAmpChanged = nullptr;
     closeAmpWindow();
     menuBar.setModel (nullptr);
@@ -162,7 +171,12 @@ void MainComponent::menuItemSelected (int itemId, int)
         case quit:            juce::JUCEApplication::getInstance()->systemRequestedQuit(); break;
         case chooseAmpPlugin: chooseAmp(); break;
         case showAmp:         showAmpWindow(); break;
-        case bypassAmp:       engine.setAmpBypassed (! engine.isAmpBypassed()); menuItemsChanged(); break;
+        case bypassAmp:
+            engine.setAmpBypassed (! engine.isAmpBypassed());
+            if (auto* editor = dynamic_cast<OverwoundEditor*> (tabEditor.get()))
+                editor->sendAmpCues();
+            menuItemsChanged();
+            break;
         case removeAmpPlugin: engine.removeAmp(); engine.saveSettings(); break;
         default: break;
     }

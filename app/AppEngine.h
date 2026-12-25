@@ -19,7 +19,7 @@
 
     All methods are called on the message thread.
 */
-class AppEngine final : private juce::ChangeListener
+class AppEngine final : private juce::ChangeListener, private juce::Timer
 {
 public:
     AppEngine();
@@ -53,6 +53,15 @@ public:
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void restoreSettings();
+    juce::var handleAmpCues (const juce::String&, const juce::var&);
+    juce::String armCues (const juce::var&);
+    void disarmCues();
+    void retire (juce::AudioProcessorGraph::Node::Ptr);
+    void timerCallback() override;
+    std::vector<juce::AudioProcessorGraph::Node::Ptr> retiring;
+    juce::String cueSong;
+    std::unique_ptr<juce::XmlElement> cues;
+    juce::AudioProcessorGraph::Node::Ptr rackNode;
     void rebuildConnections();
     static void chooseAmpLayout (juce::AudioPluginInstance&);
 

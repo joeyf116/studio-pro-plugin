@@ -187,6 +187,22 @@ First run:
 The app remembers the audio device, the amp plug-in and its settings, and the
 song, loops and speed between runs (`%APPDATA%\StudioProTab\StudioProTab Practice.settings`).
 
+### Automatic amp presets by bar
+
+In the standalone app, open a score and go to **Tools → Practice → Amp presets**. Use this with an installed, activated VST3 amp such as Archetype Nolly X or Archetype John Mayer X.
+
+1. Pause playback. Choose **Show amp** or **Choose amp** and select your starting preset in the plugin's own window. Set **At bar** to 1, name the tone and choose **Capture current amp**.
+2. Choose another preset, or use **Change amp** to load another VST3. Type the bar number or choose **Current**, give the tone a name and capture it. This saves a copy of the settings, including any edits to the preset.
+3. For a return to the first sound, choose the saved name from the dropdown, set its next bar and choose **Assign tone**. Up to six different tones can be reused throughout a song. Removing or replacing the last cue for a tone removes its saved copy.
+4. Choose **Enable switching** and allow the plugins to finish loading. Check levels before playing. Click any cue to jump to its bar. Changes follow the score through loops, tempo changes, repeats and seeks. A cue holds until another takes over. Changes happen at audio block boundaries with an 8 ms crossfade.
+5. **Turn off switching** to return to the editable amp. Changing or bypassing the live amp, switching songs or restarting also turns off switching. The cue list is saved locally per score. Enable it again when you return.
+
+Each tone uses a separate plugin instance. Loading can take several seconds. Reduce the number of tones if you hear dropouts. These snapshots require the original plugins and any external impulse responses. They stay on this computer when you share a tab. On Windows they are stored in `%APPDATA%\StudioProTab\AmpCues`.
+
+### Quick loop entry
+
+Enter **From** and **To** beside the bottom-right loop button. Press **Enter** or click the loop button to apply the range and go to its start. The end bar is included. Use the same number twice for one bar. Escape while editing restores the previous range. With no pending edits the loop button still toggles looping. The sidebar and timeline use the same range.
+
 ## Behringer FLOW 8 mixer
 
 Open **Audio → FLOW 8 mixer** in the standalone app or **Mixer → FLOW 8 mixer** in either build. The hardware mixer works without a score and is independent of the software playback mixer.

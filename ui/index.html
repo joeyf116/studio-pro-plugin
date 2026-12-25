@@ -213,6 +213,22 @@
             </div>
             </div>
           </section>
+          <section id="amp-cues" hidden>
+            <details>
+              <summary>Amp presets <span data-state></span></summary>
+              <p data-amp class="small muted"></p>
+              <fieldset>
+                <div class="row"><button data-open-amp>Show amp</button><button data-change-amp>Change amp…</button></div>
+                <div class="row"><label for="tone-bar">At bar</label><input id="tone-bar" type="number" min="1" required value="1"><button data-here>Current</button></div>
+                <select data-tone aria-label="Amp tone"></select>
+                <input data-name aria-label="Name this tone" placeholder="Name this tone, e.g. Clean" maxlength="48">
+                <button data-add>Capture current amp</button>
+              </fieldset>
+              <div data-list></div>
+              <button data-arm aria-pressed="false">Enable switching</button>
+              <p role="status" class="small"></p>
+            </details>
+          </section>
           <section aria-labelledby="sec-trainer">
             <h2 id="sec-trainer">Speed trainer</h2>
             <div id="trainer-slot"></div>
@@ -391,6 +407,11 @@
             <button id="loop-toggle" class="icon-btn toggle" type="button" aria-pressed="false" aria-keyshortcuts="L" title="Loop on / off (L)">
               <svg aria-hidden="true"><use href="#i-loop" /></svg><span class="sr-only">Loop</span>
             </button>
+            <form id="quick-loop" class="practice-only" title="Enter bar numbers and press Enter or click the loop button">
+              <label>From <input id="quick-from" type="number" min="1" required placeholder="–" aria-label="Loop from bar"></label>
+              <label>To <input id="quick-to" type="number" min="1" required placeholder="–" aria-label="Loop to bar"></label>
+              <button type="submit" hidden>Apply bars</button>
+            </form>
             <span id="loop-info" class="loop-info" aria-live="polite">No loop</span>
             <button id="loop-clear" class="icon-btn small" type="button" hidden aria-keyshortcuts="Escape" title="Clear the loop (Esc)">
               <svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Clear the loop</span>
