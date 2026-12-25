@@ -26,6 +26,8 @@ export function setupTakes(player:Player){
         <label>Sound<select data-audio></select></label>
       </div>
       <div class="signal"><meter min="0" max="1" low="0.05" high="0.92" optimum="0.6" aria-label="Audio level"></meter><span data-level>Check your level</span></div>
+      <div class="sync"><label>Audio delay <input type="number" data-delay min="0" max="500" value="0" required> ms</label>
+        <button data-flow>FLOW 8 · 120 ms</button></div>
       <p data-hint></p>
       <footer><label><input type="checkbox" checked data-once> One loop</label>
         <label><input type="checkbox" checked data-count> 3s countdown</label>
@@ -47,6 +49,10 @@ export function setupTakes(player:Player){
   const once=get<HTMLInputElement>('[data-once]'), countdown=get<HTMLInputElement>('[data-count]');
   const speed=get<HTMLSelectElement>('[data-speed]'), repeat=get<HTMLInputElement>('[data-repeat]');
   const retry=get('[data-retry]');
+  const delay=get<HTMLInputElement>('[data-delay]');
+  const preset=get('[data-flow]');
+  delay.oninput=()=>{if(delay.validity.valid)audio?.setDelay(delay.valueAsNumber);};
+  preset.onclick=()=>{delay.value='120';audio?.setDelay(120);};
   countdown.checked=localStorage.getItem('take.countdown')!=='off';
   const status=(s:string)=>{get('[role=status]').textContent=s;};
   const overlay=document.createElement('div');
@@ -57,6 +63,7 @@ export function setupTakes(player:Player){
   let recorder:MediaRecorder|undefined, blob:Blob|undefined, url='', saved=false;
   let generation=0, timer=0, started=false, finishing=false, saving=false, warning='', ready=false;
   let cameraId=localStorage.getItem('take.camera')||'';
+  let delayKey='';
   let audioId=localStorage.getItem('take.sound')||(appMix?'mix':'device');
 
   function badge(text:string,live=false){
@@ -132,7 +139,7 @@ export function setupTakes(player:Player){
     video.pause();video.removeAttribute('src');video.load();
     ready=false;start.disabled=true;level.value=0;warning='';
     get('[data-level]').textContent='Check your level';
-    camera.disabled=sound.disabled=true;
+    camera.disabled=sound.disabled=delay.disabled=preset.disabled=true;
     once.parentElement!.hidden=!section.loop;
     once.parentElement!.lastChild!.textContent=' One loop · '+section.loop;
     get('[data-hint]').textContent=audioId==='mix'
@@ -166,9 +173,15 @@ export function setupTakes(player:Player){
       audio=feed;
       const available=await navigator.mediaDevices.enumerateDevices();
       if(token!==generation)return;
-      if(audioId==='device')audioId=feed.stream.getAudioTracks()[0].getSettings().deviceId||'device';
+      if(audioId==='device')audioId=feed.device.getSettings().deviceId||'device';
       sources(available);
-      for(const track of [...cam.getTracks(),...feed.stream.getTracks()]){
+      const flow=/flow\s*8/i.test(feed.device.label)&&/main/i.test(feed.device.label);
+      delayKey='take.delay.'+(cam.getVideoTracks()[0].getSettings().deviceId||cameraId)+'.'+audioId;
+      delay.value=localStorage.getItem(delayKey)??(flow?'120':'0');
+      if(!delay.validity.valid)delay.value='0';
+      feed.setDelay(delay.valueAsNumber);
+      delay.disabled=preset.disabled=false;
+      for(const track of [...cam.getTracks(),feed.device]){
         track.onended=()=>{
           if(generation!==token)return;
           warning='Capture device disconnected. Check your connection.';
@@ -208,7 +221,7 @@ export function setupTakes(player:Player){
     if(section.playback)player.stop();
     home.disabled=button.disabled=true;
     // Allow the last queued stereo packet to reach the encoder.
-    setTimeout(()=>{if(recorder?.state==='recording')recorder.stop();},120);
+    setTimeout(()=>{if(recorder?.state==='recording')recorder.stop();},120+delay.valueAsNumber);
   }
   function record(){
     if(!cameraFeed||!audio)return;
@@ -247,8 +260,9 @@ export function setupTakes(player:Player){
     }
   }
   start.onclick=()=>{
-    if(!ready)return;
+    if(!ready||!delay.reportValidity())return;
     if(blob&&!saved&&!window.confirm('Replace your unsaved take with a new recording?'))return;
+    localStorage.setItem(delayKey,delay.value);
     localStorage.setItem('take.countdown',countdown.checked?'on':'off');
     localStorage.setItem('take.camera',cameraId);localStorage.setItem('take.sound',audioId);
     dialog.close();(section.playback?button:home).focus();

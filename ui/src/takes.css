@@ -21,6 +21,8 @@ body:not(.app) :is(#take,#take-home), body.has-backing #take-home {display:none}
 #playthrough .sources label {display:grid;gap:5px;min-width:0;font-weight:600}
 #playthrough select {min-width:0;max-width:100%}
 #playthrough .signal {margin:12px 0;color:var(--muted)}
+#playthrough .sync,#playthrough .sync label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#playthrough [data-delay] {width:72px}
 #playthrough meter {flex:1;min-width:80px}
 #playthrough p {color:var(--muted);line-height:1.45;margin:10px 0}
 #playthrough footer label {display:flex;align-items:center;gap:6px}

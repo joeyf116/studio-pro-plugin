@@ -19,7 +19,7 @@ export function cameraStream(id:string){
 
 export async function takeSound(id:string, level:(v:number)=>void, issue:(message:string)=>void){
   const ctx=new AudioContext({sampleRate:48000});
-  let stream:MediaStream|undefined, frame=0, timer=0;
+  let source:MediaStream|undefined, stream:MediaStream|undefined, frame=0, timer=0;
   let handler:typeof receive;
   const dispose=()=>{
     if(handler && receive===handler){
@@ -27,16 +27,18 @@ export async function takeSound(id:string, level:(v:number)=>void, issue:(messag
       backend?.emitEvent('takeAudio',false);
     }
     clearTimeout(timer);cancelAnimationFrame(frame);
-    stopStream(stream);
+    stopStream(source);stopStream(stream);
     void ctx.close();
   };
   try{
     await ctx.resume();
     const meter=ctx.createAnalyser();
     meter.fftSize=2048;
+    const destination=ctx.createMediaStreamDestination();
+    const delay=ctx.createDelay(0.5);
+    delay.connect(destination);
+    stream=destination.stream;
     if(id==='mix'&&backend){
-      const destination=ctx.createMediaStreamDestination();
-      stream=destination.stream;
       let next=0, firstPacket:()=>void;
       const connected=new Promise<void>((resolve,reject)=>{
         firstPacket=resolve;
@@ -58,7 +60,7 @@ export async function takeSound(id:string, level:(v:number)=>void, issue:(messag
         }
         const node=ctx.createBufferSource();
         node.buffer=buffer;
-        node.connect(destination);
+        node.connect(delay);
         node.connect(meter);
         if(overflow || next>ctx.currentTime+0.3){
           issue('App audio fell behind. Check this take for gaps.');
@@ -72,11 +74,13 @@ export async function takeSound(id:string, level:(v:number)=>void, issue:(messag
       backend.emitEvent('takeAudio',true);
       await connected;
     }else{
-      stream=await navigator.mediaDevices.getUserMedia({audio:{
+      source=await navigator.mediaDevices.getUserMedia({audio:{
         deviceId:id==='device'?undefined:{exact:id},channelCount:{ideal:2},sampleRate:{ideal:48000},
         echoCancellation:false,noiseSuppression:false,autoGainControl:false
       }});
-      ctx.createMediaStreamSource(stream).connect(meter);
+      const input=ctx.createMediaStreamSource(source);
+      input.connect(delay);
+      input.connect(meter);
     }
     // Never route the meter to the speakers. The app or mixer already monitors.
     const data=new Float32Array(meter.fftSize);
@@ -88,7 +92,11 @@ export async function takeSound(id:string, level:(v:number)=>void, issue:(messag
       frame=requestAnimationFrame(update);
     };
     update();
-    return {stream,dispose};
+    return {
+      stream,dispose,
+      device:(source??stream).getAudioTracks()[0],
+      setDelay:(ms:number)=>{delay.delayTime.value=ms/1000;}
+    };
   }catch(e){dispose();throw e;}
 }
 

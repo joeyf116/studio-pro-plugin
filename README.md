@@ -298,8 +298,9 @@ In the standalone app, mark a loop or place the playhead at the start of a secti
 
 1. Allow camera access, check your framing and play a few notes to check the meter. The recorder requests 1080p at 30 fps when supported.
 2. **Overwound mix** captures the stereo master after the limiter, including monitored input, tab, clicks and backing. It excludes other apps and the YouTube player. If you hear the guitar directly from a mixer, choose **Mixer or microphone** and select a stereo return such as FLOW 8 Main containing both guitar and playback. Check that the mixer routes playback to that return. Only one audio source is recorded. There is no extra monitoring path.
-3. Select **Record**. The optional three-second countdown gives you time to get ready. The camera records while you read the score. **One loop** ends the take on the first wrap. Turn it off for multiple passes. Press the red timer or Escape to end manually.
-4. Play the take at normal speed, 75% or 50%, enable Repeat or choose **Try again**. Close the review to return to the score. **Review** reopens the most recent take. Save before quitting or replacing it.
+3. If the guitar sounds ahead of the picture, increase **Audio delay**. It is saved for each camera and sound source. The FLOW 8 Main preset starts at 120 ms. Check timing with a visible pick attack.
+4. Select **Record**. The optional three-second countdown gives you time to get ready. The camera records while you read the score. **One loop** ends the take on the first wrap. Turn it off for multiple passes. Press the red timer or Escape to end manually.
+5. Play the take at normal speed, 75% or 50%, enable Repeat or choose **Try again**. Close the review to return to the score. **Review** reopens the most recent take. Save before quitting or replacing it.
 
 Video stays on this device. The app holds one take in memory for up to six minutes of recording or about 400 MiB, whichever comes first. Saving uses MP4 where the webview supports it, otherwise WebM. Camera and encoder availability depend on the embedded browser and OS permissions. Close OBS if another application is using the camera. The recording is camera-only with the selected sound source. It does not capture the screen.
 
