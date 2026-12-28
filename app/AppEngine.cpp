@@ -80,7 +80,7 @@ void AppEngine::restoreSettings()
 {
     const auto savedDevice = settings->getXmlValue ("audioDevice");
 
-    // Ask for plenty of inputs so any single input (e.g. the FLOW 8's 6R) can be
+    // Ask for plenty of inputs so any single input (e.g. a front instrument jack) can be
     // picked in Audio setup; JUCE opens only the channels that are switched on.
     const auto error = deviceManager.initialise (32, 2, savedDevice.get(), true);
 
@@ -89,7 +89,7 @@ void AppEngine::restoreSettings()
         DBG ("Audio device: " << error);
     }
 
-    // First run: prefer ASIO (low latency with the FLOW 8 driver) when available.
+    // First run: prefer ASIO (low latency with a native interface driver) when available.
     if (savedDevice == nullptr)
     {
         for (auto* type : deviceManager.getAvailableDeviceTypes())
@@ -366,9 +366,51 @@ void AppEngine::timerCallback()
     retiring.clear();
 }
 
+juce::AudioPluginInstance* AppEngine::ampForEditor() const noexcept
+{
+    if (editingTone.isNotEmpty() && rackNode != nullptr)
+        return dynamic_cast<juce::AudioPluginInstance*> (rackNode->getProcessor());
+    return getAmp();
+}
+
+// Audition a separate instance. The manual amp and the stored snapshot stay
+// untouched until the player explicitly saves the edited tone.
+juce::String AppEngine::editTone (const juce::String& id)
+{
+    auto* tone = cues->getChildByAttribute ("id", id);
+    if (! tone || ! tone->hasTagName ("Tone")) return "Choose a saved tone.";
+    auto* device = deviceManager.getCurrentAudioDevice();
+    if (! device || ! hasAmp() || isAmpBypassed()) return "Start audio and enable the amp first.";
+    auto* plugin = tone->getChildByName ("PLUGIN");
+    auto* state = tone->getChildByName ("State");
+    juce::PluginDescription desc;
+    juce::MemoryOutputStream bytes;
+    if (! plugin || ! state || ! desc.loadFromXml (*plugin) || desc.pluginFormatName != "VST3"
+        || ! juce::Base64::convertFromBase64 (bytes, state->getAllSubText().trim()) || ! bytes.getDataSize())
+        return "Cannot open this saved tone.";
+    juce::String error;
+    auto amp = formatManager.createPluginInstance (desc, device->getCurrentSampleRate(),
+                                                   device->getCurrentBufferSizeSamples(), error);
+    if (! amp) return error.isEmpty() ? "Cannot load " + desc.name : error;
+    chooseAmpLayout (*amp);
+    amp->setStateInformation (bytes.getData(), (int) bytes.getDataSize());
+    if (! amp->hasEditor()) return "This amp has no editor.";
+    disarmCues();
+    if (closeAmpEditor) closeAmpEditor();
+    rackNode = graph.addNode (std::move (amp));
+    if (! rackNode) return "Cannot connect the tone.";
+    editingTone = id;
+    ampNode->setBypassed (true);
+    rebuildConnections();
+    if (tab->openAmpWindow) tab->openAmpWindow (false);
+    return {};
+}
+
 void AppEngine::disarmCues()
 {
     if (rackNode == nullptr) return;
+    if (editingTone.isNotEmpty() && closeAmpEditor) closeAmpEditor();
+    editingTone.clear();
     auto old = rackNode;
     rackNode = nullptr;
     ampNode->setBypassed (false);
@@ -443,6 +485,7 @@ juce::var AppEngine::handleAmpCues (const juce::String& song, const juce::var& r
     if (! cues || song != cueSong)
     {
         disarmCues();
+        previousCues.reset();
         cueSong = song;
         cues = song.isNotEmpty() ? juce::XmlDocument::parse (file) : nullptr;
         if (! cues) cues = std::make_unique<juce::XmlElement> ("AmpCues");
@@ -455,12 +498,52 @@ juce::var AppEngine::handleAmpCues (const juce::String& song, const juce::var& r
         if (song.isEmpty() || request.getProperty ("song", "").toString() != song)
             return "The tab changed. Try again.";
         if (cmd == "off") { disarmCues(); return {}; }
-        if (rackNode != nullptr) return "Turn off amp cues before editing.";
-        if (tab->getPracticePlayer().getState().isPlaying) return "Pause before editing or loading tones.";
-        if (cmd == "arm") return armCues (request.getProperty ("grid", {}));
-        if (bar < 1 || bar > 100000) return "Check the bar number.";
-        auto next = std::make_unique<juce::XmlElement> (*cues);
+        if (tab->getPracticePlayer().getState().isPlaying) return "Pause to change presets.";
         auto id = request.getProperty ("tone", "").toString();
+        if (editingTone.isNotEmpty() && cmd != "save") return "Save or cancel your tone edit first.";
+        if (cmd == "edit") return editTone (id);
+        if (rackNode != nullptr && cmd != "save") return "Turn off switching to edit bars.";
+        if (cmd == "arm") return armCues (request.getProperty ("grid", {}));
+        auto commit = [this, &folder, &file] (std::unique_ptr<juce::XmlElement> updated) -> juce::String
+        {
+            if (folder.createDirectory().failed() || ! updated->writeTo (file)) return "Unable to save presets.";
+            previousCues = std::move (cues);
+            cues = std::move (updated);
+            return {};
+        };
+        if (cmd == "undo")
+        {
+            if (! previousCues) return "No changes to undo.";
+            auto error = commit (std::make_unique<juce::XmlElement> (*previousCues));
+            if (error.isEmpty()) previousCues.reset();
+            return error;
+        }
+        auto next = std::make_unique<juce::XmlElement> (*cues);
+        if (cmd == "save")
+        {
+            auto* tone = next->getChildByAttribute ("id", id);
+            const auto name = request.getProperty ("name", "").toString().trim().substring (0, 48);
+            if (! tone || id.isEmpty() || id != editingTone || ! ampForEditor()) return "Open the tone again.";
+            if (name.isEmpty()) return "Name this tone first.";
+            auto state = stateToXml (*ampForEditor(), "State");
+            if (state->getAllSubText().isEmpty()) return "Cannot read this amp.";
+            tone->setAttribute ("name", name);
+            tone->removeChildElement (tone->getChildByName ("State"), true);
+            tone->addChildElement (state.release());
+            auto error = commit (std::move (next));
+            if (error.isEmpty()) disarmCues();
+            return error;
+        }
+        if (bar < 1 || bar > 100000) return "Check the bar number.";
+        if (cmd == "move")
+        {
+            const int from = request.getProperty ("from", 0);
+            auto* cue = next->getChildByAttribute ("bar", juce::String (from));
+            if (! cue || from <= 1 || next->getChildByAttribute ("bar", juce::String (bar)))
+                return "Choose an unused start bar.";
+            cue->setAttribute ("bar", bar);
+            return commit (std::move (next));
+        }
         if (cmd == "capture")
         {
             auto* amp = getAmp();
@@ -496,14 +579,14 @@ juce::var AppEngine::handleAmpCues (const juce::String& song, const juce::var& r
             else next->removeChildElement (tone, true);
         }
         if (count > 6) return "Use up to six different tones. Reuse one at additional bars.";
-        if (folder.createDirectory().failed() || ! next->writeTo (file)) return "Unable to save local amp cues.";
-        cues = std::move (next);
-        return {};
+        return commit (std::move (next));
     };
     auto* result = new juce::DynamicObject();
     result->setProperty ("error", apply());
     result->setProperty ("song", song);
-    result->setProperty ("armed", rackNode != nullptr);
+    result->setProperty ("armed", rackNode != nullptr && editingTone.isEmpty());
+    result->setProperty ("editing", editingTone);
+    result->setProperty ("canUndo", previousCues != nullptr);
     result->setProperty ("amp", hasAmp() ? getAmp()->getName() : juce::String());
     result->setProperty ("bypassed", isAmpBypassed());
     juce::Array<juce::var> rows;

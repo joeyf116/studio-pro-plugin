@@ -14,7 +14,28 @@ namespace
         checkUpdates,
         automaticUpdates,
         flowMixer,
+        quantumGuitar,
+        universalControl,
+
     };
+
+    bool isQuantum (juce::AudioIODevice* device)
+    {
+        return device && device->getName().containsIgnoreCase ("Quantum ES");
+    }
+
+    juce::File controlApp()
+    {
+       #if JUCE_WINDOWS
+        for (auto vendor : { "Fender", "PreSonus" })
+        {
+            auto exe = juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory)
+                       .getChildFile (vendor).getChildFile ("Universal Control/Universal Control.exe");
+            if (exe.existsAsFile()) return exe;
+        }
+       #endif
+        return {};
+    }
 
     juce::File getDefaultVst3Folder()
     {
@@ -64,6 +85,8 @@ MainComponent::MainComponent (AppEngine& e)
     menuBar.setModel (this);
     addAndMakeVisible (menuBar);
 
+    engine.getTabProcessor().audioInterface = [this] (const auto& cmd) { return audioInterface (cmd); };
+    engine.getDeviceManager().addChangeListener (this);
     tabEditor.reset (engine.getTabProcessor().createEditorAndMakeActive());
 
     if (tabEditor != nullptr)
@@ -75,6 +98,7 @@ MainComponent::MainComponent (AppEngine& e)
         else showAmpWindow();
     };
 
+    engine.closeAmpEditor = [this] { closeAmpWindow(); };
     engine.onAmpChanged = [this]
     {
         closeAmpWindow();
@@ -93,6 +117,9 @@ MainComponent::MainComponent (AppEngine& e)
 MainComponent::~MainComponent()
 {
     engine.getTabProcessor().openAmpWindow = nullptr;
+    engine.getDeviceManager().removeChangeListener (this);
+    engine.getTabProcessor().audioInterface = nullptr;
+    engine.closeAmpEditor = nullptr;
     engine.onAmpChanged = nullptr;
     closeAmpWindow();
     menuBar.setModel (nullptr);
@@ -124,8 +151,16 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
 
     if (index == 0)
     {
+        auto* device = engine.getDeviceManager().getCurrentAudioDevice();
+        if (device) menu.addSectionHeader (device->getName());
         menu.addItem (audioSetup, "Audio setup...");
-        menu.addItem (flowMixer, "FLOW 8 mixer...");
+        if (isQuantum (device))
+        {
+            if (device->getTypeName() == "ASIO")
+                menu.addItem (quantumGuitar, "Guitar input 1 to main 1 + 2");
+            if (controlApp().existsAsFile()) menu.addItem (universalControl, "Universal Control...");
+        }
+        else menu.addItem (flowMixer, "FLOW 8 mixer...");
         menu.addSeparator();
         menu.addItem (quit, "Quit");
     }
@@ -163,6 +198,15 @@ void MainComponent::menuItemSelected (int itemId, int)
        #else
         case checkUpdates: juce::URL ("https://github.com/joeyf116/studio-pro-plugin/releases/latest").launchInDefaultBrowser(); break;
        #endif
+        case quantumGuitar:
+        case universalControl:
+        {
+            auto result = audioInterface (itemId == quantumGuitar ? "input1" : "control");
+            if (result["error"].toString().isNotEmpty())
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                        "Audio setup", result["error"].toString());
+            break;
+        }
         case flowMixer:
             if (auto* editor = dynamic_cast<OverwoundEditor*> (tabEditor.get()))
                 editor->openFlowMixer();
@@ -183,10 +227,79 @@ void MainComponent::menuItemSelected (int itemId, int)
 }
 
 //==============================================================================
+void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    if (auto* editor = dynamic_cast<OverwoundEditor*> (tabEditor.get()))
+        editor->sendAudioInterface();
+    menuItemsChanged();
+}
+
+juce::var MainComponent::audioInterface (const juce::String& cmd)
+{
+    auto& deviceManager = engine.getDeviceManager();
+    auto* device = deviceManager.getCurrentAudioDevice();
+    auto control = controlApp();
+    juce::String error;
+    if (cmd == "setup") showAudioSetup();
+    if (cmd == "control" && isQuantum (device) && (! control.existsAsFile() || ! control.startAsProcess()))
+        error = "Open Universal Control from your applications.";
+    if (cmd == "input1" || cmd == "input2")
+    {
+        if (! isQuantum (device) || device->getTypeName() != "ASIO"
+            || device->getInputChannelNames().size() < 2 || device->getOutputChannelNames().size() < 2)
+            error = "Choose Quantum ES ASIO in Audio setup first.";
+        else if (engine.getTabProcessor().getPracticePlayer().getState().isPlaying)
+            error = "Pause before changing inputs.";
+        else
+        {
+            const auto original = deviceManager.getAudioDeviceSetup();
+            auto setup = original;
+            setup.useDefaultInputChannels = setup.useDefaultOutputChannels = false;
+            setup.inputChannels.clear();
+            setup.inputChannels.setBit (cmd == "input1" ? 0 : 1);
+            setup.outputChannels.clear();
+            setup.outputChannels.setRange (0, 2, true);
+            error = deviceManager.setAudioDeviceSetup (setup, true);
+            if (error.isNotEmpty()) deviceManager.setAudioDeviceSetup (original, true);
+            else engine.saveSettings();
+            device = deviceManager.getCurrentAudioDevice();
+        }
+    }
+    auto* info = new juce::DynamicObject();
+    info->setProperty ("error", error);
+    info->setProperty ("name", device ? device->getName() : "No audio device");
+    info->setProperty ("quantum", isQuantum (device));
+    if (! device) return juce::var (info);
+    if (isQuantum (device))
+    {
+        for (const auto& midi : juce::MidiInput::getAvailableDevices())
+            if (midi.name.containsIgnoreCase ("Quantum ES 2"))
+                info->setProperty ("model", "Quantum ES 2");
+        info->setProperty ("control", control.existsAsFile());
+        info->setProperty ("routing", device->getTypeName() == "ASIO");
+    }
+    auto describe = [] (const juce::StringArray& names, const juce::BigInteger& mask)
+    {
+        juce::StringArray labels;
+        for (int i = 0; i < names.size(); ++i)
+            if (mask[i]) labels.add (names[i]);
+        return labels.isEmpty() ? juce::String ("None") : labels.joinIntoString (" + ");
+    };
+    const auto inputs = device->getActiveInputChannels();
+    const auto outputs = device->getActiveOutputChannels();
+    info->setProperty ("input", describe (device->getInputChannelNames(), inputs));
+    info->setProperty ("output", describe (device->getOutputChannelNames(), outputs));
+    info->setProperty ("channel", inputs.countNumberOfSetBits() == 1 && outputs == juce::BigInteger (3)
+                                  ? inputs.findNextSetBit (0) + 1 : 0);
+    info->setProperty ("rate", device->getCurrentSampleRate());
+    info->setProperty ("buffer", device->getCurrentBufferSizeSamples());
+    return juce::var (info);
+}
+
 void MainComponent::showAudioSetup()
 {
     // Inputs listed one by one (not as stereo pairs), so a single guitar input
-    // such as the FLOW 8's 6R can be switched on by itself.
+    // such as the front instrument input can be switched on by itself.
     auto selector = std::make_unique<juce::AudioDeviceSelectorComponent> (engine.getDeviceManager(),
                                                                          1, 32,   // inputs
                                                                          2, 2,    // outputs
@@ -197,6 +310,8 @@ void MainComponent::showAudioSetup()
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned (selector.release());
     options.dialogTitle = "Audio setup";
+    if (auto* device = engine.getDeviceManager().getCurrentAudioDevice(); isQuantum (device))
+        options.dialogTitle = "Quantum ES | Guitar input 1 | Main outputs 1 + 2";
     options.componentToCentreAround = this;
     options.escapeKeyTriggersCloseButton = true;
     options.useNativeTitleBar = true;
@@ -254,7 +369,7 @@ void MainComponent::chooseAmp()
 
 void MainComponent::showAmpWindow()
 {
-    auto* amp = engine.getAmp();
+    auto* amp = engine.ampForEditor();
 
     if (amp == nullptr)
         return;

@@ -8,7 +8,7 @@
 
     Signal path (an AudioProcessorGraph driven by the audio device):
 
-        audio input (e.g. FLOW 8 input 6R over ASIO)
+        audio input (e.g. Quantum ES 2 instrument input 1 over ASIO)
             -> amp sim plugin (VST3, optional)
             -> OverwoundProcessor (adds the practice player's backing track)
             -> audio output
@@ -43,6 +43,8 @@ public:
 
     /** Called after the amp is loaded or removed (e.g. to close its window). */
     std::function<void()> onAmpChanged;
+    std::function<void()> closeAmpEditor;
+    juce::AudioPluginInstance* ampForEditor() const noexcept;
 
     //==========================================================================
     // Settings: audio device, amp plugin + its state, tab/practice session.
@@ -60,7 +62,9 @@ private:
     void timerCallback() override;
     std::vector<juce::AudioProcessorGraph::Node::Ptr> retiring;
     juce::String cueSong;
-    std::unique_ptr<juce::XmlElement> cues;
+    std::unique_ptr<juce::XmlElement> cues, previousCues;
+    juce::String editingTone;
+    juce::String editTone (const juce::String&);
     juce::AudioProcessorGraph::Node::Ptr rackNode;
     void rebuildConnections();
     static void chooseAmpLayout (juce::AudioPluginInstance&);

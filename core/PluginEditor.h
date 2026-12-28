@@ -24,6 +24,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void openFlowMixer();
+    void sendAudioInterface (const juce::String& command = {});
     void sendAmpCues (const juce::var& request = {});
 
 private:

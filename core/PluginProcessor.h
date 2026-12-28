@@ -15,6 +15,7 @@ class OverwoundProcessor final : public juce::AudioProcessor
 {
 public:
     TakeAudio takeAudio;
+    std::function<juce::var (const juce::String&)> audioInterface;
     std::function<void (bool)> openAmpWindow;
     // Standalone host only. Plugin state never crosses the WebView bridge.
     std::function<juce::var (const juce::String&, const juce::var&)> ampCues;

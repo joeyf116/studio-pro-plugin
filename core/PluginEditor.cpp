@@ -66,6 +66,11 @@ OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
                        uiReady = true;
                        webView.emitEventIfBrowserIsVisible ("bank", processor.getPracticePlayer().getSynth().bankName);
                        sendSession();
+                       sendAudioInterface();
+                   })
+                   .withEventListener ("audioInterface", [this] (const juce::var& v)
+                   {
+                       sendAudioInterface (v.toString());
                    })
                    .withEventListener ("flow8", [this] (const juce::var& v)
                    {
@@ -180,6 +185,12 @@ void OverwoundEditor::loadBank (juce::File file)
     nextBank = file.getFileName();
     webView.emitEventIfBrowserIsVisible ("bank", "Loading…");
     pendingBank = std::async (std::launch::async, [file] { return TabSynth::readBank (file); });
+}
+
+void OverwoundEditor::sendAudioInterface (const juce::String& command)
+{
+    if (processor.audioInterface && uiReady)
+        webView.emitEventIfBrowserIsVisible ("audioInterfaceResult", processor.audioInterface (command));
 }
 
 void OverwoundEditor::openFlowMixer()

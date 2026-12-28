@@ -27,7 +27,7 @@ export function setupTakes(player:Player){
       </div>
       <div class="signal"><meter min="0" max="1" low="0.05" high="0.92" optimum="0.6" aria-label="Audio level"></meter><span data-level>Check your level</span></div>
       <div class="sync"><label>Audio delay <input type="number" data-delay min="0" max="500" value="0" required> ms</label>
-        <button data-flow>FLOW 8 · 120 ms</button></div>
+        <button data-reset-delay>Reset delay</button></div>
       <p data-hint></p>
       <footer><label><input type="checkbox" checked data-once> One loop</label>
         <label><input type="checkbox" checked data-count> 3s countdown</label>
@@ -50,9 +50,9 @@ export function setupTakes(player:Player){
   const speed=get<HTMLSelectElement>('[data-speed]'), repeat=get<HTMLInputElement>('[data-repeat]');
   const retry=get('[data-retry]');
   const delay=get<HTMLInputElement>('[data-delay]');
-  const preset=get('[data-flow]');
+  const preset=get('[data-reset-delay]');
   delay.oninput=()=>{if(delay.validity.valid)audio?.setDelay(delay.valueAsNumber);};
-  preset.onclick=()=>{delay.value='120';audio?.setDelay(120);};
+  preset.onclick=()=>{delay.value=delay.defaultValue;audio?.setDelay(delay.valueAsNumber);};
   countdown.checked=localStorage.getItem('take.countdown')!=='off';
   const status=(s:string)=>{get('[role=status]').textContent=s;};
   const overlay=document.createElement('div');
@@ -143,8 +143,8 @@ export function setupTakes(player:Player){
     once.parentElement!.hidden=!section.loop;
     once.parentElement!.lastChild!.textContent=' One loop · '+section.loop;
     get('[data-hint]').textContent=audioId==='mix'
-      ?'Includes guitar monitored in Overwound, tab and backing. For direct monitoring, choose your mixer’s main input. YouTube audio is separate.'
-      :'Select a stereo input such as FLOW 8 Main that already contains guitar and playback. Check the meter before recording.';
+      ?'Includes guitar monitored in Overwound, tab and backing. For direct monitoring, select a loopback mix that includes your guitar. YouTube audio is separate.'
+      :'Choose a stereo mix that contains both guitar and playback. For Quantum ES, check loopback routing in Universal Control. Check the meter before recording.';
     status('Opening camera…');
     try{
       if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)
@@ -177,7 +177,9 @@ export function setupTakes(player:Player){
       sources(available);
       const flow=/flow\s*8/i.test(feed.device.label)&&/main/i.test(feed.device.label);
       delayKey='take.delay.'+(cam.getVideoTracks()[0].getSettings().deviceId||cameraId)+'.'+audioId;
-      delay.value=localStorage.getItem(delayKey)??(flow?'120':'0');
+      delay.defaultValue=flow?'120':'0';
+      preset.textContent=flow?'FLOW 8 · 120 ms':'Reset delay';
+      delay.value=localStorage.getItem(delayKey)??delay.defaultValue;
       if(!delay.validity.valid)delay.value='0';
       feed.setDelay(delay.valueAsNumber);
       delay.disabled=preset.disabled=false;

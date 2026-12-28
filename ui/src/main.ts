@@ -11,6 +11,7 @@ import { VideoSync, type SyncPoint } from './video';
 import * as alphaTab from '@coderline/alphatab';
 import './style.css';
 import { sections, shiftRange } from './passages';
+import { setupInterface } from './audioInterface';
 import { setupFlow8 } from './flow8';
 import { setupStudio, read, store } from './studio';
 import { updatePanels, setFocus, openJump, enableJump } from './workspace';
@@ -318,6 +319,7 @@ function showError(text: string) {
 const fretboard = new Fretboard();
 const bridge = createBridge();
 setupFlow8();
+setupInterface();
 const library = new SongLibrary(bridge);
 const transcribeStart=el<HTMLButtonElement>('transcribe-start');
 transcribeStart.hidden=!devAppMode;
@@ -463,7 +465,7 @@ monitor.ontoggle=()=>bridge.practice({cmd:'monitor',enabled:monitor.open});
 const ampCues=setupAmpCues(()=>currentBarIndex()+1,bar=>{
   const target=tickLookup?.masterBars.find(m=>m.masterBar.index===bar-1);
   if(target)seekToTick(target.start);
-});
+},()=>!!transport.pPlaying);
 const takes=setupTakes({
   section:()=>{
     const loop=loopActive()?practiceLoopTicks():null;

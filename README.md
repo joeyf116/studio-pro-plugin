@@ -152,7 +152,7 @@ player without a DAW, and plays your guitar live through a VST3 amp sim such as
 Neural DSP Archetype: Nolly.
 
 ```
-audio input (e.g. FLOW 8 input 6R, ASIO) -> amp sim (VST3) -> practice player + tab -> outputs
+audio input (e.g. Quantum ES 2 instrument input 1, ASIO) -> amp sim (VST3) -> practice player + tab -> outputs
 ```
 
 ### Song library
@@ -178,8 +178,7 @@ ASIO is switched on; JUCE ships the ASIO headers, so no extra SDK download is ne
 
 First run:
 
-1. **Audio > Audio setup...**: pick **ASIO** and the FLOW 8 driver, switch on only
-   the guitar input (6R), choose the output pair, and set a small buffer (128 samples at 48 kHz is a good start).
+1. Open **Audio → Audio setup** and select your native interface driver. For a PreSonus Quantum ES 2 on Windows, choose **ASIO → Quantum ES ASIO**. Plug the guitar into the front instrument jack. In **Mixer**, select **1 · Guitar** to use input 1 with main outputs 1 and 2. This preserves the sample rate and block size.
 2. **Amp > Choose amp plug-in...**: pick the amp's `.vst3` in
    `C:\Program Files\Common Files\VST3`. Its window opens; **Amp > Show amp** brings it back.
 3. Open a Guitar Pro file and a backing track in the tab UI. The app always uses the built-in practice player (Play/Stop, Speed %, loops).
@@ -189,13 +188,15 @@ song, loops and speed between runs (`%APPDATA%\StudioProTab\StudioProTab Practic
 
 ### Automatic amp presets by bar
 
-In the standalone app, open a score and go to **Tools → Practice → Amp presets**. Use this with an installed, activated VST3 amp such as Archetype Nolly X or Archetype John Mayer X.
+Open **Amp presets** next to the playback speed in the standalone app, or use **Tools → Practice → Amp presets**. You need an installed, activated VST3 amp such as Archetype Nolly X or Archetype John Mayer X.
 
-1. Pause playback. Choose **Show amp** or **Choose amp** and select your starting preset in the plugin's own window. Set **At bar** to 1, name the tone and choose **Capture current amp**.
-2. Choose another preset, or use **Change amp** to load another VST3. Type the bar number or choose **Current**, give the tone a name and capture it. This saves a copy of the settings, including any edits to the preset.
-3. For a return to the first sound, choose the saved name from the dropdown, set its next bar and choose **Assign tone**. Up to six different tones can be reused throughout a song. Removing or replacing the last cue for a tone removes its saved copy.
-4. Choose **Enable switching** and allow the plugins to finish loading. Check levels before playing. Click any cue to jump to its bar. Changes follow the score through loops, tempo changes, repeats and seeks. A cue holds until another takes over. Changes happen at audio block boundaries with an 8 ms crossfade.
-5. **Turn off switching** to return to the editable amp. Changing or bypassing the live amp, switching songs or restarting also turns off switching. The cue list is saved locally per score. Enable it again when you return.
+1. Pause playback. Open the amp, select your sound in the plugin, name it and save it at bar 1.
+2. Select **Add change**. Enter the start bar or use the current bar. Choose a saved tone or **New from amp…** to capture another sound. Each tone lasts until the next change. You can reuse up to six distinct tones throughout the song.
+3. Select **Enable switching**. The name next to speed shows the active tone. Use the power button there to turn switching on or off in one click. Changes follow loops, repeats, tempo changes and jumps, with an 8 ms crossfade at audio block boundaries.
+4. Click the tone name to see the schedule. Select a range to jump there. With switching off, type a different start bar or pick a tone in its dropdown. Changes save immediately. Replacing or removing the last use of a tone removes its saved copy.
+5. Select **Edit** on a row to open a working copy in the amp. This turns switching off. **Save tone** changes the sound and name wherever that tone appears in this song. **Cancel** discards the edits. Both return you to the manual amp. Use **Undo** to reverse the last saved change before leaving the song.
+
+Switching turns off when you change songs, change or bypass the amp, or restart the app. Use the power button to enable it again.
 
 Each tone uses a separate plugin instance. Loading can take several seconds. Reduce the number of tones if you hear dropouts. These snapshots require the original plugins and any external impulse responses. They stay on this computer when you share a tab. On Windows they are stored in `%APPDATA%\StudioProTab\AmpCues`.
 
@@ -203,9 +204,15 @@ Each tone uses a separate plugin instance. Loading can take several seconds. Red
 
 Enter **From** and **To** beside the bottom-right loop button. Press **Enter** or click the loop button to apply the range and go to its start. The end bar is included. Use the same number twice for one bar. Escape while editing restores the previous range. With no pending edits the loop button still toggles looping. The sidebar and timeline use the same range.
 
+## PreSonus Quantum ES 2
+
+In the standalone app, **Mixer** shows the active driver, sample rate, buffer size and channel names. With Quantum ES ASIO selected, pause and choose **1 · Guitar** or **2 · Mic / line**. Each selects a single mono input and routes playback to the first stereo output pair. Use **Audio setup** for other routes, sample rate and buffer size.
+
+Open **Universal Control** from the mixer or Audio menu on Windows to adjust hardware gain and monitoring. When monitoring through an amp plugin, turn down the dry input in the hardware monitor mix if you hear both signals. The Guitar fader in Overwound adjusts playback level after the amp. For webcam recording with the amp, choose **Overwound mix**. Check a loopback source before using it for direct monitoring.
+
 ## Behringer FLOW 8 mixer
 
-Open **Audio → FLOW 8 mixer** in the standalone app or **Mixer → FLOW 8 mixer** in either build. The hardware mixer works without a score and is independent of the software playback mixer.
+When using the FLOW driver, open **Mixer → FLOW 8 mixer**. The standalone Audio menu also offers FLOW 8 when the active interface is outside the Quantum ES family. The hardware mixer works without a score and is independent of the software playback mixer.
 
 ### Guitar setup
 
@@ -289,7 +296,7 @@ Overwound is licensed under the [GNU AGPLv3](LICENSE). It includes:
 ## Practicing a Guitar Pro passage
 
 1. In **Score**, pick the part you play. Check its tuning (lowest string number last) and capo. Search is available for scores with five or more tracks.
-2. In **Mixer**, set the level for each tab part. Use **M** to mute or **S** to solo. Editing a preset returns to your custom mix. **Clear mute / solo** preserves fader levels. The separate **FLOW 8 mixer** controls hardware.
+2. In **Mixer**, set the level for each tab part. Use **M** to mute or **S** to solo. Editing a preset returns to your custom mix. **Clear mute / solo** preserves fader levels. Hardware options depend on your interface.
 3. In **Practice**, choose a marked section or enter the first and last bar and press **Loop**. Move to the previous or next passage to practice the same number of bars. Use A/B for a phrase that starts or ends inside a bar. Exact points, lead-in and rest are saved with the session.
 
 ### Returning to a drill
@@ -313,7 +320,7 @@ These adjustments affect the app mix. Individual Guitar Pro instruments share a 
 In the standalone app, mark a loop or place the playhead at the start of a section. Choose **Record** beside Play. **Record a take** on the empty screen works without a tab.
 
 1. Allow camera access, check your framing and play a few notes to check the meter. The recorder requests 1080p at 30 fps when supported.
-2. **Overwound mix** captures the stereo master after the limiter, including monitored input, tab, clicks and backing. It excludes other apps and the YouTube player. If you hear the guitar directly from a mixer, choose **Mixer or microphone** and select a stereo return such as FLOW 8 Main containing both guitar and playback. Check that the mixer routes playback to that return. Only one audio source is recorded. There is no extra monitoring path.
+2. **Overwound mix** captures the stereo master after the limiter, including monitored input, tab, clicks and backing. It excludes other apps and the YouTube player. If you hear the guitar directly from a mixer, choose **Mixer or microphone** and select a stereo return containing both guitar and playback. Check that the mixer routes playback to that return. Only one audio source is recorded. There is no extra monitoring path.
 3. If the guitar sounds ahead of the picture, increase **Audio delay**. It is saved for each camera and sound source. The FLOW 8 Main preset starts at 120 ms. Check timing with a visible pick attack.
 4. Select **Record**. The optional three-second countdown gives you time to get ready. The camera records while you read the score. **One loop** ends the take on the first wrap. Turn it off for multiple passes. Press the red timer or Escape to end manually.
 5. Play the take at normal speed, 75% or 50%, enable Repeat or choose **Try again**. Close the review to return to the score. **Review** reopens the most recent take. Save before quitting or replacing it.

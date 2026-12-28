@@ -213,21 +213,8 @@
             </div>
             </div>
           </section>
-          <section id="amp-cues" hidden>
-            <details>
-              <summary>Amp presets <span data-state></span></summary>
-              <p data-amp class="small muted"></p>
-              <fieldset>
-                <div class="row"><button data-open-amp>Show amp</button><button data-change-amp>Change amp…</button></div>
-                <div class="row"><label for="tone-bar">At bar</label><input id="tone-bar" type="number" min="1" required value="1"><button data-here>Current</button></div>
-                <select data-tone aria-label="Amp tone"></select>
-                <input data-name aria-label="Name this tone" placeholder="Name this tone, e.g. Clean" maxlength="48">
-                <button data-add>Capture current amp</button>
-              </fieldset>
-              <div data-list></div>
-              <button data-arm aria-pressed="false">Enable switching</button>
-              <p role="status" class="small"></p>
-            </details>
+          <section id="amp-shortcut" hidden>
+            <button aria-haspopup="dialog" aria-controls="amp-cues">Amp presets <span data-state></span></button>
           </section>
           <section aria-labelledby="sec-trainer">
             <h2 id="sec-trainer">Speed trainer</h2>
@@ -235,7 +222,20 @@
           </section>
         </div>
         <div id="mixer-panel" hidden>
-          <section><button type="button" id="flow8-open" aria-haspopup="dialog">FLOW 8 mixer…</button></section>
+          <section id="interface-panel" hidden>
+            <h2>Audio interface</h2>
+            <strong data-device></strong>
+            <div class="small muted" data-format></div>
+            <div data-route>
+              <button data-command="input1" aria-pressed="false">1 · Guitar</button>
+              <button data-command="input2" aria-pressed="false">2 · Mic / line</button>
+            </div>
+            <div class="small" data-channels></div>
+            <div class="row"><button data-command="setup">Audio setup…</button><button data-command="control">Universal Control</button></div>
+            <p class="small muted" data-guide></p>
+            <div class="small" role="status" hidden></div>
+          </section>
+          <section id="flow8-section"><button type="button" id="flow8-open" aria-haspopup="dialog">FLOW 8 mixer…</button></section>
           <section class="practice-only score-only">
             <h2>Play along</h2>
             <select id="mix-mode" aria-label="Mix preset"><option value="custom">Custom mix</option><option value="learn">Learn my part</option><option value="minus">Play my part</option><option value="band">Full band</option><option value="recording">Backing track</option></select>
@@ -388,6 +388,12 @@
                 <option>90%</option><option selected>100%</option><option>125%</option><option>150%</option>
               </select>
             </div>
+            <div id="amp-control" hidden>
+              <button id="amp-power" hidden type="button" aria-pressed="false" aria-label="Enable preset switching">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M12 3v9 M6.5 6.5a8 8 0 1 0 11 0"/></svg>
+              </button>
+              <button id="amp-now" type="button" aria-haspopup="dialog" aria-controls="amp-cues"><span>Amp presets</span></button>
+            </div>
           </div>
           <div class="pos">
             <span id="pos-time" class="time">0:00</span><span class="muted"> / </span><span id="pos-total" class="muted">0:00</span>
@@ -497,6 +503,45 @@
       <div id="video-resize" class="video-resize" title="Drag to resize" aria-hidden="true"></div>
     </section>
 
+    <dialog id="amp-cues" aria-labelledby="amp-title">
+      <header class="dialog-head">
+        <h2 id="amp-title">Amp presets</h2>
+        <button data-close aria-label="Close amp presets">×</button>
+      </header>
+      <div data-toolbar>
+        <div><strong data-heading></strong><div class="small muted" data-info></div></div>
+        <button data-arm aria-pressed="false">Enable switching</button>
+      </div>
+      <p class="amp-pause small">Pause playback to edit presets.</p>
+      <div data-schedule>
+        <div data-list></div>
+        <div class="amp-actions" data-actions>
+          <button data-new>+ Add change</button>
+          <button data-undo>Undo</button>
+        </div>
+        <form data-form>
+          <fieldset>
+            <div class="amp-fields">
+              <label>Start bar<input id="tone-bar" type="number" min="1" required value="1"></label>
+              <button type="button" data-here>Use current</button>
+              <label>Tone<select data-tone aria-label="Amp tone"></select></label>
+            </div>
+            <div data-capture>
+              <div class="amp-actions"><button type="button" data-open-amp></button><button type="button" data-change-amp>Change amp…</button></div>
+              <p data-amp class="small muted"></p>
+              <input data-name aria-label="Name this tone" placeholder="Tone name, e.g. Clean" maxlength="48">
+            </div>
+            <div class="amp-actions"><button type="submit" data-add class="primary"></button><button type="button" data-cancel>Cancel</button></div>
+          </fieldset>
+        </form>
+      </div>
+      <form data-editor hidden>
+        <p data-impact></p>
+        <label>Tone name<input data-rename required maxlength="48"></label>
+        <div class="amp-actions"><button type="submit" class="primary">Save tone</button><button type="button" data-reopen>Show amp</button><button type="button" data-discard>Cancel</button></div>
+      </form>
+      <p role="status" class="small"></p>
+    </dialog>
     <dialog id="jump" aria-labelledby="jump-title">
       <div class="dialog-head">
         <h2 id="jump-title">Go to</h2>
