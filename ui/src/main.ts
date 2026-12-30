@@ -1,3 +1,4 @@
+import {setupLooper} from './looper';
 import {setupAmpCues} from './ampCues';
 import {setupTakes} from './takes';
 import { CloudLibrary } from './cloud';
@@ -436,7 +437,7 @@ const video = new VideoSync(
       if (view.mode === 'practice') return currentPracticePos() - view.audioOffset;
       return transport.valid ? msAtTick(currentTick()) / 1000 : null;
     },
-    playing: () => (view.mode === 'practice' ? !!transport.pPlaying : transport.playing),
+    playing: () => (view.mode === 'practice' ? !!transport.pPlaying && !(looper.active && (transport.deck?.free || transport.deck?.intro)) : transport.playing),
     rate: () => (view.mode === 'practice' ? view.speed : 1),
   },
   {
@@ -466,6 +467,23 @@ const ampCues=setupAmpCues(()=>currentBarIndex()+1,bar=>{
   const target=tickLookup?.masterBars.find(m=>m.masterBar.index===bar-1);
   if(target)seekToTick(target.start);
 },()=>!!transport.pPlaying);
+const looper=setupLooper(bridge,()=>{
+  if(!tickLookup || !view.loopFromBar || !score)return null;
+  const all=tickLookup.masterBars;
+  const first=all.findIndex(b=>b.masterBar.index+1===view.loopFromBar);
+  const last=all.findIndex((b,i)=>i>=first&&b.masterBar.index+1===view.loopToBar);
+  if(first<0||last<first)return null;
+  const begin=Math.max(0,first-4);
+  const bars=all.slice(begin,last+1).map(b=>{
+    const {timeSignatureNumerator:num,timeSignatureDenominator:den}=b.masterBar;
+    const step=960*4*(den===8&&num>=6&&num%3===0?3:1)/den;
+    const beats:number[]=[];
+    for(let i=b.start;i<b.end&&beats.length<128;i+=step)beats.push(practiceSecondsAt(i));
+    return {start:practiceSecondsAt(b.start),end:practiceSecondsAt(b.end),beats};
+  });
+  return {bars,first:first-begin,last:last-begin,speed:view.speed,
+    label:'Bars '+view.loopFromBar+'–'+view.loopToBar+' · '+Math.round(view.speed*100)+'%'};
+},(from,to,speed)=>{setSpeed(speed);useBars(from,to);},()=>view.inputMute||view.inputGain===0);
 const takes=setupTakes({
   section:()=>{
     const loop=loopActive()?practiceLoopTicks():null;
@@ -490,6 +508,7 @@ const balance = setupBalance(
   }
 );
 bridge.onTransport((t) => {
+  looper.frame(t.deck);
   takes.frame(t);
   balance.frame(t);
   transport = { ...t, receivedAt: performance.now() };
@@ -505,7 +524,7 @@ bridge.onTransport((t) => {
     const delta=Math.round(1000*(at-rhythm.nearest(at))/speed);
     el('attack-check').textContent=Number.isFinite(delta) ? Math.abs(delta)<10?'On beat':Math.abs(delta)+' ms '+(delta<0?'early':'late') : '';
   }
-  trainer.tick(t);
+  if(!looper.active)trainer.tick(t);
   rhythm.update(t.pCount ?? 0);
   if (t.analysisId !== undefined && t.analysisId === pendingSync) finishSync(t.suggestedOffset);
 });
@@ -513,6 +532,7 @@ bridge.onTransport((t) => {
 bridge.onSession((s: Session) => {
   balance.reset();
   localSession=s;
+  looper.session(!!s.app,s.libraryId||'');
   ampCues.session(s.app?s.libraryId||'':'');
   cloud.close();
   library.session(s);
@@ -1739,7 +1759,8 @@ function practiceSecondsAt(tick: number) {
 
 function currentPracticePos(): number {
   const pos = transport.pPos ?? 0;
-  if (!transport.pPlaying || transport.pCount || transport.pResting) return pos;
+  if (!transport.pPlaying || transport.pCount || transport.pResting ||
+      (looper.active && (transport.deck?.intro || transport.deck?.free))) return pos;
   const elapsed = Math.min(performance.now() - transport.receivedAt, MAX_EXTRAPOLATION_MS);
   return pos + (elapsed / 1000) * (transport.pSpeed ?? 1);
 }
@@ -2232,6 +2253,7 @@ function update() {
     : `Studio Pro ${transport.bpm.toFixed(1)} bpm${transport.playing ? '' : ' (stopped)'}`;
   const join = (a: string, b: string) => (a && b ? `${a} \u00b7 ${b}` : a || b);
 
+  if (looper.active && transport.deck?.free) { hideCursor(); setStatus('Free loop'); return; }
   if (!score || !tickLookup) {
     hideCursor();
     setStatus(hostInfo);
@@ -2264,7 +2286,7 @@ function update() {
   if (!lastBar || tick >= lastBar.end) {
     hideCursor();
     // A silent practice clock has no natural end; stop it after the last bar.
-    if (practiceMode && transport.pPlaying && !(transport.pDuration ?? 0)) bridge.practice({ cmd: 'stop' });
+    if (practiceMode && transport.pPlaying && !looper.active && !(transport.pDuration ?? 0)) bridge.practice({ cmd: 'stop' });
     setStatus(join('End of song', hostInfo));
     return;
   }

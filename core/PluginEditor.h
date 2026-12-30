@@ -4,6 +4,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 #include "SongLibrary.h"
+#include "LoopDeck.h"
 #include "Flow8Midi.h"
 
 //==============================================================================
@@ -43,6 +44,7 @@ private:
     Flow8::Remote flowMixer;
     int flowPoll = 0;
     SongLibrary library;
+    LoopDeck deck;
     void handleCloud (const juce::var&);
     std::unique_ptr<juce::TemporaryFile> incomingAudio;
     std::unique_ptr<juce::TemporaryFile> takeFile;

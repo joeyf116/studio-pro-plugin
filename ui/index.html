@@ -356,6 +356,7 @@
           <div id="stage-info"><strong id="stage-title"></strong><span id="stage-bpm"></span><strong id="stage-progress"></strong><button id="stage-click" aria-pressed="false">Click</button></div>
           <nav id="stage-sections" aria-label="Song sections"></nav>
         </section>
+        <section id="loop-deck" hidden aria-label="Guitar looper"></section>
         <footer id="timeline" aria-label="Song position">
           <div class="nav" role="group" aria-label="Move">
             <button id="go-start" class="icon-btn" type="button" aria-keyshortcuts="Home" title="Go to the start, or the loop start (Home)">
@@ -410,6 +411,7 @@
             <div id="strip-head" class="strip-head" aria-hidden="true"></div>
           </div>
           <div class="loop-controls">
+            <button id="looper" hidden aria-controls="loop-deck" aria-expanded="false">Looper</button>
             <button id="loop-toggle" class="icon-btn toggle" type="button" aria-pressed="false" aria-keyshortcuts="L" title="Loop on / off (L)">
               <svg aria-hidden="true"><use href="#i-loop" /></svg><span class="sr-only">Loop</span>
             </button>

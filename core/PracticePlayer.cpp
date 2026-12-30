@@ -1,5 +1,6 @@
 #include "PracticePlayer.h"
 #include "BackingSync.h"
+#include <thread>
 
 namespace
 {
@@ -21,6 +22,7 @@ void PracticePlayer::prepare (double sampleRate, int maximumBlockSize)
     const juce::SpinLock::ScopedLockType sl (trackLock);
 
     hostSampleRate = sampleRate > 0 ? sampleRate : 44100.0;
+    deviceRate = hostSampleRate;
     maxBlockSize = juce::jmax (1, maximumBlockSize);
 
     for (auto& v : outputScratch)
@@ -162,8 +164,61 @@ int PracticePlayer::renderCountIn (juce::AudioBuffer<float>& buffer, double scor
     return start;
 }
 
+void PracticePlayer::attachLoop (LoopRun* next)
+{
+    // Only the message thread waits for a block in flight. The audio thread
+    // never takes ownership, allocates a clip, or waits for the editor.
+    run.store (nullptr);
+    while (readers.load() != 0) std::this_thread::yield();
+    stop();
+    if (next)
+    {
+        pendingSeek = -1;
+        needsSeek = true;
+        if (!next->freeMode)
+            position = next->start + (next->preRoll ? (double) next->clock * next->speed / next->rate : 0);
+        run.store (next);
+    }
+}
+
+void PracticePlayer::processLoop (LoopRun& loop, juce::AudioBuffer<float>& buffer)
+{
+    if (std::abs (hostSampleRate-loop.rate) > .1) loop.finished = true;
+    if (loop.finished.load()) { playing = false; return; }
+    playing = true;
+    int offset = 0;
+    while (offset < buffer.getNumSamples() && !loop.finished.load())
+    {
+        const bool before = loop.clock < 0;
+        const int frame = before ? (int) loop.clock : (int) (loop.clock % loop.length);
+        const int frames = std::min (buffer.getNumSamples()-offset, before ? -frame : loop.length-frame);
+        const bool draining = loop.stopAfter && loop.target >= 0 && loop.clock >= loop.punch+loop.length;
+        const bool count = before || (loop.target >= 0 && loop.punch > loop.clock
+                                      && loop.punch-loop.clock <= loop.countFrames);
+        auto* left = buffer.getWritePointer (0, offset);
+        auto* right = buffer.getWritePointer (buffer.getNumChannels()-1, offset);
+        loop.process (left, right, frames, clickGain.load());
+        if (!loop.freeMode && (!before || loop.preRoll) && !draining)
+        {
+            juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), offset, frames);
+            if (frame == 0) needsSeek = true;
+            processSong (part, loop.start + frame*loop.speed/loop.rate, loop.speed, !count);
+        }
+        offset += frames;
+        if (!loop.freeMode)
+            position = loop.start + (loop.clock < 0 && loop.preRoll ? (double) loop.clock : loop.cursor.load())
+                                  *loop.speed/loop.rate;
+    }
+    playing = !loop.finished.load();
+}
+
 void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
 {
+    ++readers;
+    auto* active = run.load();
+    if (active) processLoop (*active, buffer);
+    --readers;
+    if (active) return;
     const auto seekTo = pendingSeek.exchange (-1.0);
     if (seekTo >= 0.0)
     {
@@ -230,7 +285,7 @@ void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
     position = pos;
 }
 
-void PracticePlayer::processSong (juce::AudioBuffer<float>& buffer, double pos, double currentSpeed)
+void PracticePlayer::processSong (juce::AudioBuffer<float>& buffer, double pos, double currentSpeed, bool clicks)
 {
     const auto numSamples = buffer.getNumSamples();
     const juce::SpinLock::ScopedTryLockType sl (trackLock);
@@ -288,7 +343,7 @@ void PracticePlayer::processSong (juce::AudioBuffer<float>& buffer, double pos, 
     const auto next = pos + numSamples * currentSpeed / hostSampleRate;
     const auto offset = scoreOffset.load();
     synth.render (buffer, pos - offset, next - offset);
-    renderClicks (buffer, pos - offset, currentSpeed / hostSampleRate);
+    if (clicks) renderClicks (buffer, pos - offset, currentSpeed / hostSampleRate);
 
     // Without a backing track, stop a moment after the last note of the tab.
     if (synth.hasSong() && next - offset > synth.getLength() + 2.0

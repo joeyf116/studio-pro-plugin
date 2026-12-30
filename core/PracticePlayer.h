@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <signalsmith-stretch/signalsmith-stretch.h>
 #include "TabSynth.h"
+#include "LoopRun.h"
 #include <future>
 #include <optional>
 
@@ -22,6 +23,8 @@ class PracticePlayer
 {
 public:
     PracticePlayer();
+    void attachLoop (LoopRun*);
+    double loopRate() const { return deviceRate.load(); }
 
     //==========================================================================
     // Audio thread
@@ -81,13 +84,17 @@ public:
     static constexpr double minSpeed = 0.25, maxSpeed = 1.5;
 
 private:
+    std::atomic<LoopRun*> run { nullptr };
+    std::atomic<int> readers { 0 };
+    std::atomic<double> deviceRate { 0 };
+    void processLoop (LoopRun&, juce::AudioBuffer<float>&);
     struct Track
     {
         juce::AudioBuffer<float> audio;
         double sampleRate = 44100.0;
     };
 
-    void processSong (juce::AudioBuffer<float>&, double pos, double currentSpeed);
+    void processSong (juce::AudioBuffer<float>&, double pos, double currentSpeed, bool clicks = true);
     void mixClick (juce::AudioBuffer<float>&, int start, int end);
     void renderClicks (juce::AudioBuffer<float>&, double scoreTime, double step);
     int renderCountIn (juce::AudioBuffer<float>&, double scoreTime, double step);

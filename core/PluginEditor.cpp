@@ -156,6 +156,7 @@ OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
 OverwoundEditor::~OverwoundEditor()
 {
     stopTimer();
+    deck.close (processor.getPracticePlayer());
     processor.takeAudio.setEnabled (false);
     pedal.reset();
     processor.monitor.enabled = false;
@@ -245,6 +246,7 @@ void OverwoundEditor::timerCallback()
     obj->setProperty ("loopStart", t.loopStartPpq);
     obj->setProperty ("loopEnd", t.loopEndPpq);
 
+    if (auto state = deck.status (processor.getPracticePlayer()); !state.isVoid()) obj->setProperty ("deck", state);
     const auto p = processor.getPracticePlayer().getState();
     if (processor.monitor.enabled)
     {
@@ -312,6 +314,7 @@ void OverwoundEditor::sendSession()
     auto* obj = new juce::DynamicObject();
     if (processor.isRunningInApp())
     {
+        deck.stop (processor.getPracticePlayer());
         library.attach (processor, SongLibrary::key (s.scoreData));
         obj->setProperty ("libraryId", library.current);
         obj->setProperty ("resumePosition", processor.getPracticePlayer().getState().position);
@@ -596,6 +599,7 @@ void OverwoundEditor::handleLibrary (const juce::var& v)
     }
     if (cmd == "open")
     {
+        deck.stop (processor.getPracticePlayer());
         if (! library.restore (processor, id))
             sendLibrary ("Could not read the saved score. Open the original file to recover it.");
         return;
@@ -681,6 +685,13 @@ void OverwoundEditor::handlePracticeCommand (const juce::var& v)
     auto& player = processor.getPracticePlayer();
     const auto cmd = v.getProperty ("cmd", {}).toString();
 
+    if (cmd == "looper" && processor.isRunningInApp())
+    {
+        deck.command (player, library.current, v, processor.loopLatency ? processor.loopLatency() : 0);
+        return;
+    }
+    if (deck.active() && (cmd == "play" || cmd == "seek" || cmd == "stop" || cmd == "speed"))
+        deck.stop (player);
     if (cmd == "monitor") processor.monitor.enabled = (bool) v.getProperty ("enabled", false);
     else if (cmd == "limit") processor.limitPeaks = (bool) v.getProperty ("enabled", false);
     else if (cmd == "programs")

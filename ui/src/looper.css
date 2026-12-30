@@ -1,0 +1,37 @@
+#lp-cue {position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:12;pointer-events:none;
+  background:var(--panel);color:var(--accent-text);border:2px solid var(--accent-edge);border-radius:14px;
+  padding:4px 18px;font-size:32px;font-variant-numeric:tabular-nums;box-shadow:0 5px 20px #0003}
+#loop-deck {
+  flex:none; max-height:38vh; overflow:auto; scrollbar-width:thin;
+  padding:10px 14px; background:var(--panel); border-top:1px solid var(--line);
+  font-size:13px; font-variant-numeric:tabular-nums;
+}
+#looper { font-weight:600; min-width:62px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#looper[aria-expanded=true],#loop-deck [aria-pressed=true] {
+  color:var(--accent-text); border-color:var(--accent-edge); background:color-mix(in srgb,var(--accent) 16%,var(--panel));
+}
+.lp-row,#loop-deck label,#loop-deck [data-free]:not([hidden]) {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lp-row+.lp-row,#loop-deck [data-list]:not(:empty),.lp-foot {margin-top:8px}
+#loop-deck label,.lp-foot {font-size:12px;color:var(--muted)}
+#loop-deck button,#loop-deck select,#loop-deck input {min-height:28px;font-size:13px}
+#loop-deck [data-close] {margin-left:auto;font-size:19px}
+#loop-deck input[type=number] {width:62px}
+#loop-deck input[type=range] {width:82px;accent-color:var(--accent)}
+#loop-deck progress {flex:1;min-width:52px;height:8px;accent-color:var(--accent)}
+#loop-deck [data-state] {font-size:15px;color:var(--accent-text)}
+#loop-deck [data-state].lp-hot,#looper.lp-hot {color:var(--text);border:1px solid #ed765d;border-radius:7px;padding:4px 9px;background:color-mix(in srgb,#ed765d 18%,var(--panel))}
+#loop-deck [data-list] {max-height:16vh;overflow:auto;scrollbar-width:thin}
+.lp-layer {border-top:1px solid var(--line);padding-top:5px}
+.lp-layer input[maxlength] {width:110px}
+.lp-layer canvas {flex:1;min-width:52px;max-width:100%;height:30px;opacity:.72}
+.lp-foot span {flex:1;min-width:128px;overflow-wrap:anywhere}
+#loop-deck dialog {background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:18px}
+#loop-deck dialog::backdrop {background:#0007}
+@container (max-width:1180px) {
+ body.practice.has-score #timeline:has(#looper:not([hidden])) {grid-template-columns:auto 1fr auto;grid-template-areas:"pos strip strip" "nav transport transport" "status loop loop"}
+}
+@container (max-width:700px) {
+ body.practice.has-score #timeline:has(#looper:not([hidden])) {grid-template-areas:"pos strip strip" "transport transport transport" "loop loop loop" "status status status"}
+ #timeline .loop-controls {flex-wrap:wrap;justify-content:center}
+ .lp-layer canvas {display:none}
+}

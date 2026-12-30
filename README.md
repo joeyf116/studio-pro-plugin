@@ -204,6 +204,18 @@ Each tone uses a separate plugin instance. Loading can take several seconds. Red
 
 Enter **From** and **To** beside the bottom-right loop button. Press **Enter** or click the loop button to apply the range and go to its start. The end bar is included. Use the same number twice for one bar. Escape while editing restores the previous range. With no pending edits the loop button still toggles looping. The sidebar and timeline use the same range.
 
+### Hands-free guitar looper (standalone app)
+
+Choose the first and last bars in the timeline and press Enter. Open **Looper**, set a count-in of 0–4 bars, and click **Record loop**. Playing starts at the selected bar and capture ends automatically after the last bar. The default is two bars of clicks followed by one recorded pass and looping playback. Enable **Song pre-roll** to hear the preceding bars on the first pass, when available. The looper uses whole bars and ignores the practice trainer's rest and lead-in.
+
+Click **Overdub** while the loop plays. The count runs over the final bars, with no break in playback. Arming late waits for the next complete count. A short loop can repeat to cover a longer count. **After pass** can also stop automatically or alternate recording and preparation passes until there are eight layers. With the count off, continuous recording takes consecutive passes. Stop cancels an unfinished pass. **Play loop** restarts saved layers. The main Play button is for ordinary practice.
+
+Only the guitar after the amp and Guitar fader goes into a take. Use headphones or speakers with direct instrument input, avoiding a system loopback input. Backing, tab, click and prior layers stay out of the recording. The app uses reported device and plug-in latency, and Auto-Balance checks the summed output including the layers. The webcam recorder remains separate.
+
+Stop to replace a layer, or undo and redo the last recording or clear. Each layer has a name, waveform, level, pan, mute and solo. **Free loop** has a separate workspace for 4/4 loops at a chosen BPM and length, independent of any score or backing. Loops support up to 4,320,000 frames per layer (90 seconds at 48 kHz).
+
+One working loop per song plus one free loop saves locally in the app data Loops folder. Reopen Looper and select **Restore timing** if the range, speed or free tempo changed. Keep the same audio sample rate and backing alignment. **Export WAV** writes a stereo 24-bit mix to Music/Overwound/Loops. The WAV button on a layer exports that take before its level and pan. Export before clearing or moving to a new range. These recordings are local and are not part of shared tabs or library backups.
+
 ## PreSonus Quantum ES 2
 
 In the standalone app, **Mixer** shows the active driver, sample rate, buffer size and channel names. With Quantum ES ASIO selected, pause and choose **1 · Guitar** or **2 · Mic / line**. Each selects a single mono input and routes playback to the first stereo output pair. Use **Audio setup** for other routes, sample rate and buffer size.

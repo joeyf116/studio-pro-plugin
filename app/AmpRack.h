@@ -30,6 +30,7 @@ public:
             empty.clear();
             amp->processBlock (silence, empty);
         }
+        setLatencySamples (std::max (getLatencySamples(), amp->getLatencySamples()));
         voices.emplace_back (std::move (amp));
         preparedRate = rate;
         preparedBlock = block;

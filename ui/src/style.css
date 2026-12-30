@@ -584,7 +584,7 @@ body.practice #timeline {
 
 /* The mixer already provides track selection, mute and solo on wide screens. */
 body:not(.sidebar-hidden) #part-controls { display: none; }
-body:not(.has-score) :is(.score-only, #file-name, #open, #host-transport, #timeline .nav, #timeline .pos, #strip, .loop-controls) {
+body:not(.has-score) :is(.score-only, #file-name, #open, #host-transport, #timeline .nav, #timeline .pos, #strip, .loop-controls > :not(#looper)) {
   display: none !important;
 }
 body:not(.has-score):not(.has-backing) #practice-transport { display: none; }

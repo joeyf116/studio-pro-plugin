@@ -3,6 +3,7 @@
 // picker and a simulated 120 bpm transport (Space = play/stop) for testing.
 
 export interface Transport {
+  deck?: import('./looper').DeckState;
   ppq: number;
   bpm: number;
   num: number;
@@ -36,6 +37,7 @@ export interface Transport {
 }
 
 export type PracticeCommand =
+  | {cmd:'looper'; op:string; free:boolean; [key:string]:unknown}
   | { cmd: 'beatGrid'; beats: number[] }
   | { cmd: 'rhythm'; enabled: boolean; gain: number; bars: number }
   | { cmd: 'play' }

@@ -50,6 +50,13 @@ AppEngine::AppEngine()
     auto tabProcessor = std::make_unique<OverwoundProcessor>();
     tab = tabProcessor.get();
     tab->setRunningInApp (true);
+    tab->loopLatency = [this]
+    {
+        auto* device = deviceManager.getCurrentAudioDevice();
+        auto amp = rackNode != nullptr ? rackNode : ampNode;
+        const int latency = amp && !amp->isBypassed() ? amp->getProcessor()->getLatencySamples() : 0;
+        return latency + (device ? device->getInputLatencyInSamples() + device->getOutputLatencyInSamples() : 0);
+    };
     tab->ampCues = [this] (const auto& song, const auto& v) { return handleAmpCues (song, v); };
     tabNode = graph.addNode (std::move (tabProcessor));
 

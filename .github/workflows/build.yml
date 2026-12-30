@@ -171,6 +171,11 @@ jobs:
           sudo apt-get install -y ninja-build libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev
 
+      - name: Test hands-free looper timing
+        run: |
+          g++ -std=c++20 -O2 -Wall -Wextra tests/LoopRunTest.cpp -o "$RUNNER_TEMP/loop-test"
+          "$RUNNER_TEMP/loop-test"
+
       - name: Test live input analysis
         run: |
           g++ -std=c++20 -O2 tests/InputMonitorTest.cpp -o "$RUNNER_TEMP/input-monitor-test"
