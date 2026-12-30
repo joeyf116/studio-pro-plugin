@@ -467,11 +467,11 @@ const ampCues=setupAmpCues(()=>currentBarIndex()+1,bar=>{
   const target=tickLookup?.masterBars.find(m=>m.masterBar.index===bar-1);
   if(target)seekToTick(target.start);
 },()=>!!transport.pPlaying);
-const looper=setupLooper(bridge,()=>{
-  if(!tickLookup || !view.loopFromBar || !score)return null;
+const looper=setupLooper(bridge,(from,to,speed)=>{
+  if(!tickLookup || !from || !score)return null;
   const all=tickLookup.masterBars;
-  const first=all.findIndex(b=>b.masterBar.index+1===view.loopFromBar);
-  const last=all.findIndex((b,i)=>i>=first&&b.masterBar.index+1===view.loopToBar);
+  const first=all.findIndex(b=>b.masterBar.index+1===from);
+  const last=all.findIndex((b,i)=>i>=first&&b.masterBar.index+1===to);
   if(first<0||last<first)return null;
   const begin=Math.max(0,first-4);
   const bars=all.slice(begin,last+1).map(b=>{
@@ -481,9 +481,14 @@ const looper=setupLooper(bridge,()=>{
     for(let i=b.start;i<b.end&&beats.length<128;i+=step)beats.push(practiceSecondsAt(i));
     return {start:practiceSecondsAt(b.start),end:practiceSecondsAt(b.end),beats};
   });
-  return {bars,first:first-begin,last:last-begin,speed:view.speed,
-    label:'Bars '+view.loopFromBar+'–'+view.loopToBar+' · '+Math.round(view.speed*100)+'%'};
-},(from,to,speed)=>{setSpeed(speed);useBars(from,to);},()=>view.inputMute||view.inputGain===0);
+  return {bars,first:first-begin,last:last-begin,speed,
+    label:'Bars '+from+'–'+to+' · '+Math.round(speed*100)+'%'};
+},(from,to,speed)=>{setSpeed(speed);useBars(from,to);},()=>view.inputMute||view.inputGain===0,()=>{
+  const total=score?.masterBars.length??0;
+  const from=view.loopFromBar||Math.max(1,currentBarIndex()+1);
+  return {from,to:view.loopToBar||Math.min(total,from+3),total,speed:view.speed,
+    title:score?.title||fileName};
+});
 const takes=setupTakes({
   section:()=>{
     const loop=loopActive()?practiceLoopTicks():null;
@@ -508,7 +513,7 @@ const balance = setupBalance(
   }
 );
 bridge.onTransport((t) => {
-  looper.frame(t.deck);
+  looper.frame(t.deck,t.iLvl);
   takes.frame(t);
   balance.frame(t);
   transport = { ...t, receivedAt: performance.now() };
@@ -1176,6 +1181,11 @@ function isTyping(t: EventTarget | null) {
 
 window.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || e.isComposing || e.defaultPrevented) return;
+  if(e.ctrlKey && e.shiftKey && e.key.toLowerCase()==='l' && localSession?.app){
+    e.preventDefault();
+    if(!e.repeat)el('looper-home').click();
+    return;
+  }
   if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) {
     e.preventDefault();
     if (!e.repeat) bridge.openFile();

@@ -229,7 +229,7 @@ export class SongLibrary {
     this.pick('[data-order]').onchange=()=>this.render();
     window.addEventListener('keydown',e=>{
       if(this.button.hidden||e.isComposing||document.querySelector('dialog[open]:not(#song-library)'))return;
-      if(e.ctrlKey && ['k','l'].includes(e.key.toLowerCase())){
+      if(e.ctrlKey && !e.shiftKey && ['k','l'].includes(e.key.toLowerCase())){
         e.preventDefault();
         if(!dialog.open)this.button.click();
         if(!dashboard.hidden)toggle.click();

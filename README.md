@@ -206,7 +206,9 @@ Enter **From** and **To** beside the bottom-right loop button. Press **Enter** o
 
 ### Hands-free guitar looper (standalone app)
 
-Choose the first and last bars in the timeline and press Enter. Open **Looper**, set a count-in of 0–4 bars, and click **Record loop**. Playing starts at the selected bar and capture ends automatically after the last bar. The default is two bars of clicks followed by one recorded pass and looping playback. Enable **Song pre-roll** to hear the preceding bars on the first pass, when available. The looper uses whole bars and ignores the practice trainer's rest and lead-in.
+Open **Looper** beside **Library**, use the timeline's **Looper** button, or press **Ctrl+Shift+L**. The full-screen workspace shows the live guitar level, count-in, bar and beat position, and recorded layers. **Player** or **Esc** takes you back to the score while the pass continues.
+
+In **Tab loop**, choose the first and last bars and speed directly or use the selection carried over from the player. Set a count-in of 0–4 bars and click **Record loop** or press **R** outside an input field. The default is two bars of clicks followed by one recorded pass and looping playback. **Play preceding bars** uses the song for the first count-in when available. The looper uses whole bars and ignores the practice trainer's rest and lead-in.
 
 Click **Overdub** while the loop plays. The count runs over the final bars, with no break in playback. Arming late waits for the next complete count. A short loop can repeat to cover a longer count. **After pass** can also stop automatically or alternate recording and preparation passes until there are eight layers. With the count off, continuous recording takes consecutive passes. Stop cancels an unfinished pass. **Play loop** restarts saved layers. The main Play button is for ordinary practice.
 

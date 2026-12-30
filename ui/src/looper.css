@@ -2,36 +2,69 @@
   background:var(--panel);color:var(--accent-text);border:2px solid var(--accent-edge);border-radius:14px;
   padding:4px 18px;font-size:32px;font-variant-numeric:tabular-nums;box-shadow:0 5px 20px #0003}
 #loop-deck {
-  flex:none; max-height:38vh; overflow:auto; scrollbar-width:thin;
-  padding:10px 14px; background:var(--panel); border-top:1px solid var(--line);
-  font-size:13px; font-variant-numeric:tabular-nums;
+  width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;inset:0;padding:0;border:0;
+  background:var(--bg);color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;
+  --lp-color:var(--loop);--lp-pos:0%;overflow:auto;
 }
-#looper { font-weight:600; min-width:62px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#looper[aria-expanded=true],#loop-deck [aria-pressed=true] {
-  color:var(--accent-text); border-color:var(--accent-edge); background:color-mix(in srgb,var(--accent) 16%,var(--panel));
+#loop-deck.lp-hot {--lp-color:var(--accent-text)}
+#looper {font-weight:600;min-width:62px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#looper.lp-hot,#loop-deck [aria-pressed=true] {
+  color:var(--accent-text);border-color:var(--accent-edge);background:color-mix(in srgb,var(--accent) 16%,var(--panel));
 }
-.lp-row,#loop-deck label,#loop-deck [data-free]:not([hidden]) {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.lp-row+.lp-row,#loop-deck [data-list]:not(:empty),.lp-foot {margin-top:8px}
-#loop-deck label,.lp-foot {font-size:12px;color:var(--muted)}
-#loop-deck button,#loop-deck select,#loop-deck input {min-height:28px;font-size:13px}
-#loop-deck [data-close] {margin-left:auto;font-size:19px}
-#loop-deck input[type=number] {width:62px}
-#loop-deck input[type=range] {width:82px;accent-color:var(--accent)}
-#loop-deck progress {flex:1;min-width:52px;height:8px;accent-color:var(--accent)}
-#loop-deck [data-state] {font-size:15px;color:var(--accent-text)}
-#loop-deck [data-state].lp-hot,#looper.lp-hot {color:var(--text);border:1px solid #ed765d;border-radius:7px;padding:4px 9px;background:color-mix(in srgb,#ed765d 18%,var(--panel))}
-#loop-deck [data-list] {max-height:16vh;overflow:auto;scrollbar-width:thin}
-.lp-layer {border-top:1px solid var(--line);padding-top:5px}
-.lp-layer input[maxlength] {width:110px}
-.lp-layer canvas {flex:1;min-width:52px;max-width:100%;height:30px;opacity:.72}
+.lp-row,#loop-deck label {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#loop-deck label,#loop-deck [data-size],.lp-keys,.lp-foot,#loop-deck [data-empty] {font-size:13px;color:var(--muted)}
+#loop-deck h1,#loop-deck h2 {font-size:19px;margin:0}
+#loop-deck button,#loop-deck select,#loop-deck input:not([type=checkbox]) {min-height:34px;font-size:14px}
+.lp-head {padding:12px 3vw;border-bottom:1px solid var(--line);background:var(--panel);gap:18px}
+.lp-head [data-song] {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted)}
+.lp-head meter {width:110px;height:18px}
+.lp-body {max-width:1150px;margin:auto;padding:clamp(14px,4vh,42px) 20px}
+.lp-stage {display:grid;grid-template-columns:minmax(320px,36%) 1fr;border:1px solid var(--line);
+  border-radius:18px 18px 0 0;background:var(--panel);box-shadow:var(--shadow);overflow:hidden}
+.lp-setup,.lp-live {display:flex;flex-direction:column;justify-content:center;padding:clamp(16px,2.5vw,34px)}
+.lp-setup {background:var(--panel-2);gap:20px}
+.lp-setup>label {justify-content:space-between}
+.lp-setup select {flex:1;max-width:65%;min-width:0}
+#loop-deck .lp-setup label:has(input[type=checkbox]) {justify-content:flex-start}
+.lp-setup .lp-row label {flex:1;min-width:65px;gap:5px}
+.lp-setup input[type=number] {width:100%}
+.lp-live {align-items:center;gap:12px;text-align:center}
+.lp-live .lp-row {justify-content:center}
+#loop-deck .lp-live button {min-height:42px;padding:7px 18px;font-weight:650}
+.lp-dial {width:clamp(165px,29vh,285px);aspect-ratio:1;display:grid;place-content:center;gap:4px;
+  border-radius:50%;color:var(--lp-color);font-weight:600;
+  background:radial-gradient(closest-side,var(--panel) 91%,transparent 92%),
+    conic-gradient(var(--lp-color) var(--lp-pos),var(--line) 0)}
+.lp-dial b {font-size:clamp(30px,5vh,54px);color:var(--text);letter-spacing:-.04em}
+.lp-dial [data-state] {letter-spacing:.1em;text-transform:uppercase;font-size:12px}
+.lp-foot {padding:12px 18px;background:var(--panel-2);border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px}
 .lp-foot span {flex:1;min-width:128px;overflow-wrap:anywhere}
+.lp-tools {margin:24px 0 14px}
+.lp-tools h2 {margin-right:auto!important}
+#loop-deck [data-empty] {border:1px dashed var(--control-line);padding:28px;text-align:center;border-radius:12px}
+.lp-layer {border:1px solid var(--line);padding:12px;background:var(--panel);margin-bottom:8px;border-radius:12px}
+.lp-layer input[maxlength] {width:125px;background:var(--control);border:1px solid var(--line);border-radius:6px;padding:6px}
+.lp-layer input[type=range] {width:85px}
+.lp-wave {flex:1;min-width:120px;position:relative}
+.lp-wave canvas {width:100%;height:44px;display:block;opacity:.65}
+.lp-wave::after {content:"";position:absolute;top:0;bottom:0;left:var(--lp-pos);width:2px;background:var(--accent-edge)}
 #loop-deck dialog {background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:18px}
 #loop-deck dialog::backdrop {background:#0007}
+@media (max-width:970px) {
+  .lp-wave {flex-basis:calc(100% - 150px)}
+  .lp-layer {gap:6px}
+}
+@media (max-width:720px) {
+  .lp-stage {grid-template-columns:1fr}
+  .lp-setup {gap:10px}
+  .lp-live {grid-row:1}
+  .lp-head {gap:8px}
+  .lp-head meter {width:64px}
+}
 @container (max-width:1180px) {
  body.practice.has-score #timeline:has(#looper:not([hidden])) {grid-template-columns:auto 1fr auto;grid-template-areas:"pos strip strip" "nav transport transport" "status loop loop"}
 }
 @container (max-width:700px) {
  body.practice.has-score #timeline:has(#looper:not([hidden])) {grid-template-areas:"pos strip strip" "transport transport transport" "loop loop loop" "status status status"}
  #timeline .loop-controls {flex-wrap:wrap;justify-content:center}
- .lp-layer canvas {display:none}
 }
