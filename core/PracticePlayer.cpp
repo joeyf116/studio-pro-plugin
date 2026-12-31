@@ -296,44 +296,59 @@ void PracticePlayer::processSong (juce::AudioBuffer<float>& buffer, double pos, 
         const auto rate = currentSpeed * t.sampleRate / hostSampleRate;   // source samples per output sample
         const auto outCount = juce::jmin (numSamples, (int) outputScratch[0].size());
 
-        if (needsSeek)
+        // At native rate preserve the original transients and stereo phase.
+        // Round the absolute position so floating-point drift cannot repeat a sample.
+        const bool direct = juce::exactlyEqual (currentSpeed, 1.0)
+                         && juce::exactlyEqual (t.sampleRate, hostSampleRate) && outCount <= scratchSamples;
+        if (direct)
         {
-            const auto start = pos * t.sampleRate;
-            const auto seekLength = juce::jlimit (0, scratchSamples, stretch.outputSeekLength ((float) rate));
-            fillInput (t, start, seekLength);
-            float* in[2] = { inputScratch[0].data(), inputScratch[1].data() };
-            stretch.outputSeek (in, seekLength);
-            readPosition = start + seekLength;
-            inputCarry = 0.0;
-            needsSeek = false;
+            fillInput (t, std::round (pos * t.sampleRate), outCount);
+            needsSeek = true; // resynchronise when returning to stretched playback
+        }
+        else
+        {
+            if (needsSeek)
+            {
+                const auto start = pos * t.sampleRate;
+                const auto seekLength = juce::jlimit (0, scratchSamples, stretch.outputSeekLength ((float) rate));
+                fillInput (t, start, seekLength);
+                float* in[2] = { inputScratch[0].data(), inputScratch[1].data() };
+                stretch.outputSeek (in, seekLength);
+                readPosition = start + seekLength;
+                inputCarry = 0.0;
+                needsSeek = false;
+            }
+
+            const auto exactIn = outCount * rate + inputCarry;
+            const auto inCount = juce::jlimit (0, scratchSamples, (int) std::floor (exactIn));
+            inputCarry = exactIn - inCount;
+
+            fillInput (t, readPosition, inCount);
+            readPosition += inCount;
+
+            float* in[2]  = { inputScratch[0].data(),  inputScratch[1].data() };
+            float* out[2] = { outputScratch[0].data(), outputScratch[1].data() };
+            stretch.process (in, inCount, out, outCount);
         }
 
-        const auto exactIn = outCount * rate + inputCarry;
-        const auto inCount = juce::jlimit (0, scratchSamples, (int) std::floor (exactIn));
-        inputCarry = exactIn - inCount;
-
-        fillInput (t, readPosition, inCount);
-        readPosition += inCount;
-
-        float* in[2]  = { inputScratch[0].data(),  inputScratch[1].data() };
-        float* out[2] = { outputScratch[0].data(), outputScratch[1].data() };
-        stretch.process (in, inCount, out, outCount);
-
         const auto gain = volume.load();
+        float energy = 0;
 
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         {
-            const auto* source = outputScratch[(size_t) juce::jmin (ch, 1)].data();
+            const auto* source = (direct ? inputScratch : outputScratch)[(size_t) juce::jmin (ch, 1)].data();
             if (outCount > 0)
             {
                 const auto range = juce::FloatVectorOperations::findMinAndMax (source, outCount);
                 backingPeak.push (gain * juce::jmax (std::abs (range.getStart()), std::abs (range.getEnd())));
+                for (int i = 0; i < outCount; ++i) energy += source[i] * source[i];
             }
             if (! juce::exactlyEqual (currentVolume, gain) && gain > 0 && currentVolume > 0)
                 buffer.addFromWithRamp (ch, 0, source, outCount, currentVolume, gain);
             else
                 buffer.addFrom (ch, 0, source, outCount, gain);
         }
+        backingRms.add (energy * gain * gain / (float) juce::jmax (1, buffer.getNumChannels()), outCount);
         currentVolume = gain;
 
         if (pos >= duration.load() + 0.5 && ! synth.hasSong())

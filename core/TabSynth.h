@@ -20,6 +20,29 @@ private:
     std::atomic<float> value { 0.0f };
 };
 
+// Accumulate short RMS windows across small device callbacks. The UI polls
+// the strongest completed window, independently of the sample-peak meter.
+class SourceRms
+{
+public:
+    void add (float stereoMeanEnergy, int frames) noexcept
+    {
+        energy += stereoMeanEnergy;
+        count += frames;
+        if (count >= 1024)
+        {
+            power.push (energy / (float) count);
+            energy = 0;
+            count = 0;
+        }
+    }
+    float take() noexcept { return std::sqrt (power.take()); }
+private:
+    SourcePeak power;
+    float energy = 0;
+    int count = 0;
+};
+
 //==============================================================================
 /** Plays the tab itself: the MIDI that alphaTab generates from the Guitar Pro
     file, through a General MIDI sound bank (TinySoundFont + Sonivox), so a song
@@ -37,6 +60,7 @@ class TabSynth
 {
 public:
     SourcePeak tabPeak;
+    SourceRms tabRms;
     TabSynth();
     ~TabSynth();
 

@@ -536,6 +536,7 @@ bridge.onTransport((t) => {
 
 bridge.onSession((s: Session) => {
   balance.reset();
+  studio.session(!!s.app);
   localSession=s;
   looper.session(!!s.app,s.libraryId||'');
   ampCues.session(s.app?s.libraryId||'':'');

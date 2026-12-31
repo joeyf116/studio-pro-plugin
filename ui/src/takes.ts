@@ -143,7 +143,7 @@ export function setupTakes(player:Player){
     once.parentElement!.hidden=!section.loop;
     once.parentElement!.lastChild!.textContent=' One loop · '+section.loop;
     get('[data-hint]').textContent=audioId==='mix'
-      ?'Includes guitar monitored in Overwound, tab and backing. For direct monitoring, select a loopback mix that includes your guitar. YouTube audio is separate.'
+      ?'Records the same master mix you hear in Overwound, including the output limiter when enabled. For direct monitoring, choose a loopback input. YouTube audio is separate.'
       :'Choose a stereo mix that contains both guitar and playback. For Quantum ES, check loopback routing in Universal Control. Check the meter before recording.';
     status('Opening camera…');
     try{

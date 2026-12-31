@@ -12,6 +12,8 @@ void OverwoundProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     monitor.prepare (sampleRate);
     limiterGain = 1;
+    holdSamples = (int) (0.010 * sampleRate);
+    holdLeft = 0;
     releaseStep = (float) (1.0 - std::exp (-1.0 / (0.08 * sampleRate)));
     practice.prepare (sampleRate, samplesPerBlock);
 }
@@ -63,6 +65,13 @@ void OverwoundProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     buffer.applyGainRamp (0, numSamples, inputGainCurrent, inTarget);
     inputGainCurrent = inTarget;
     storeMax (inputPeak, peakOf());
+    float energy = 0;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+    {
+        const auto* samples = buffer.getReadPointer (ch);
+        for (int i = 0; i < numSamples; ++i) energy += samples[i] * samples[i];
+    }
+    guitarRms.add (energy / (float) juce::jmax (1, buffer.getNumChannels()), numSamples);
 
     // Built-in practice player (adds the slowed-down backing track, if playing).
     practice.process (buffer);
@@ -80,12 +89,20 @@ void OverwoundProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             float peak = 0;
             for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
                 peak = juce::jmax (peak, std::abs (out[ch][i]));
-            limiterGain += (1.0f - limiterGain) * releaseStep;
-            if (peak * limiterGain > 0.98f) limiterGain = 0.98f / peak;
+            // Leave ~1.5 dB for downstream conversion/encoding. Hold through
+            // adjacent waveform peaks instead of releasing between cycles.
+            constexpr float ceiling = 0.84f;
+            if (holdLeft > 0) --holdLeft;
+            else limiterGain += (1.0f - limiterGain) * releaseStep;
+            if (peak * limiterGain > ceiling)
+            {
+                limiterGain = ceiling / peak;
+                holdLeft = holdSamples;
+            }
             for (int ch = 0; ch < buffer.getNumChannels(); ++ch) out[ch][i] *= limiterGain;
         }
     }
-    else limiterGain = 1;
+    else { limiterGain = 1; holdLeft = 0; }
     storeMax (outputPeak, peakOf());
     takeAudio.push (buffer);
 
@@ -148,7 +165,8 @@ void OverwoundProcessor::setMix (float inputGain, float masterGain) noexcept
 OverwoundProcessor::Levels OverwoundProcessor::takePeakLevels() noexcept
 {
     return { inputPeak.exchange (0.0f), outputPeak.exchange (0.0f), rawPeak.take(),
-             practice.getSynth().tabPeak.take(), practice.backingPeak.take(), mixPeak.take() };
+             practice.getSynth().tabPeak.take(), practice.backingPeak.take(), mixPeak.take(),
+             guitarRms.take(), practice.getSynth().tabRms.take(), practice.backingRms.take() };
 }
 
 void OverwoundProcessor::applyMix (const Session& s)

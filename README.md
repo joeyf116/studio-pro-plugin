@@ -325,7 +325,11 @@ The score opens with Tools collapsed unless you saved an open sidebar. New sessi
 
 ### Auto-balance
 
-Open **Tools → Mixer → Levels**. Play the loudest section of the song, click **Auto-balance** and keep strumming at performance volume for seven seconds. The first five seconds measure the live guitar, synthesized tab mix and backing track independently. The final two check their combined output before limiting. Auto-balance only reduces levels. It leaves the linked output sample limiter enabled to catch later peaks. **Undo** restores the previous levels and limiter setting.
+Open **Tools → Mixer → Levels**. Start a representative loud section, click **Auto-balance** and keep playing with the backing for seven seconds. Include both low notes and sustained chords. The first five seconds measure the guitar, tab and backing separately. Short-window RMS estimates how loud each part stays while sample peaks protect against sharp attacks. The tab and backing share the accompaniment level. The final two seconds check the combined output before limiting. Keep playing during that check.
+
+The resulting faders stay fixed until you change them. Auto-balance only reduces levels and enables a stereo-linked sample limiter at approximately −1.5 dBFS. **Undo** restores the previous levels and limiter setting. The standalone app defaults to limiting when no preference is saved. To capture the same post-master signal in a playthrough, select **Overwound mix** under **Sound**. The recorder requests 256 kbps audio. The actual format and bitrate depend on the encoder.
+
+At 100% speed with matching file and device sample rates, backing playback reads directly from the decoded track. Speed changes and mismatched sample rates still use the stretch engine. Loop layers remain guitar-only so that overdubs never bake in the accompaniment or master limiter.
 
 These adjustments affect the app mix. Individual Guitar Pro instruments share a synth output. Auto-balance does not change hardware gain, direct monitoring, or downstream DAW effects. If the guitar input is already distorted, check interface gain and amp output before repeating. The limiter controls sample peaks and cannot guarantee true-peak protection or repair recorded distortion.
 

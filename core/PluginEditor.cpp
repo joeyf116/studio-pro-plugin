@@ -272,6 +272,9 @@ void OverwoundEditor::timerCallback()
     obj->setProperty ("tabLvl", levels.tab);
     obj->setProperty ("backingLvl", levels.backing);
     obj->setProperty ("mixLvl", levels.beforeLimiter);
+    obj->setProperty ("guitarRms", levels.guitarRms);
+    obj->setProperty ("tabRms", levels.tabRms);
+    obj->setProperty ("backingRms", levels.backingRms);
 
     if (backingAnalysis.valid() && webView.isShowing()
         && backingAnalysis.wait_for (std::chrono::seconds (0)) == std::future_status::ready)

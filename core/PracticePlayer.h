@@ -31,6 +31,7 @@ public:
     void prepare (double sampleRate, int maximumBlockSize);
     /** Adds the backing track (if any) to the buffer and advances the clock. */
     SourcePeak backingPeak;
+    SourceRms backingRms;
     void process (juce::AudioBuffer<float>& buffer);
 
     //==========================================================================

@@ -112,6 +112,11 @@ export function setupStudio(bridge: Bridge, actions: Record<string, () => void>)
   let sections: {tick:number; button:HTMLButtonElement}[]=[];
   let current=-2;
   return {
+    session(standalone:boolean) {
+      // Respect the user's saved switch. Only new standalone mixes default to protection.
+      limit.checked = read('limit', standalone);
+      bridge.practice({cmd:'limit', enabled:limit.checked});
+    },
     sections(bars: midi.MidiTickLookup['masterBars'], seek:(tick:number)=>void) {
       const nav=get('stage-sections');
       nav.replaceChildren(); sections=[]; current=-2;

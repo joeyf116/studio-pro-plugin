@@ -10,7 +10,31 @@ export function trim(gain: number, peak: number, ceiling: number) {
   return Math.floor(100 * gain * ceiling / peak) / 100;
 }
 
-export function balanceSources(gains: Gains, peaks: Peaks): Gains {
+// Ignore rests and short outliers. Require multiple active meter updates so a
+// stray pick or a click bleeding into the input can't set the mix.
+export function sustained(samples: number[]) {
+  const active = samples.filter(v => v >= 0.006 && Number.isFinite(v)).sort((a,b) => a-b);
+  return active.length >= 10 ? active[Math.floor((active.length-1)*0.7)] : 0;
+}
+
+export function balanceSources(gains: Gains, peaks: Peaks, rms: Peaks = silence()): Gains {
+  if (rms.guitar || rms.tab || rms.backing) {
+    // Allow transient-rich parts higher peaks than a compressed amp at the
+    // same sustained level. Keep tab + backing within one shared power budget.
+    const channel = (gain:number, peak:number, level:number, target:number) =>
+      trim(gain, Math.max(peak / 0.65, level / target), 1);
+    const band = Math.hypot(rms.tab, rms.backing);
+    const guitarTarget = band >= 0.04 ? Math.min(0.16, Math.max(0.08, band*1.12)) : 0.16;
+    const inputGain = channel(gains.inputGain, peaks.guitar, rms.guitar, guitarTarget);
+    const guitar = gains.inputGain ? rms.guitar * inputGain / gains.inputGain : 0;
+    const bandTarget = guitar >= 0.04 ? Math.min(0.15, Math.max(0.08, guitar*1.12)) : 0.15;
+    const share = (level:number) => band && level ? bandTarget * level / band : bandTarget;
+    return {
+      ...gains, inputGain,
+      synthGain: channel(gains.synthGain, peaks.tab, rms.tab, share(rms.tab)),
+      volume: channel(gains.volume, peaks.backing, rms.backing, share(rms.backing)),
+    };
+  }
   // Leave 6 dB of guitar headroom. Keep accompaniment below a clearly audible
   // guitar, with a floor on the target so a stray noise cannot mute the band.
   const guitar = Math.min(0.5, peaks.guitar);
@@ -33,6 +57,7 @@ export function setupBalance(read: () => Gains, apply: (g: Gains) => void) {
   const names = { inputGain: 'Guitar', synthGain: 'Tab', volume: 'Backing', masterGain: 'Master' };
   let before: Gains | undefined;
   let peaks = silence();
+  const levels = {guitar: [] as number[], tab: [] as number[], backing: [] as number[]};
   let raw = 0, mix = 0, started = 0;
   let checking = false;
   let timer: number | undefined;
@@ -68,6 +93,7 @@ export function setupBalance(read: () => Gains, apply: (g: Gains) => void) {
     setLimit(true);
     undo.hidden = true;
     peaks = silence();
+    for (const samples of Object.values(levels)) samples.length = 0;
     raw = mix = 0;
     checking = false;
     started = performance.now();
@@ -82,7 +108,9 @@ export function setupBalance(read: () => Gains, apply: (g: Gains) => void) {
           stop('No signal detected. Start playback or check your input and try again.');
           return;
         }
-        apply(balanceSources(before, peaks));
+        apply(balanceSources(before, peaks, {
+          guitar:sustained(levels.guitar), tab:sustained(levels.tab), backing:sustained(levels.backing)
+        }));
         checking = true;
         mix = 0;
         started = performance.now();
@@ -94,7 +122,8 @@ export function setupBalance(read: () => Gains, apply: (g: Gains) => void) {
           .filter(k => after[k] < before![k])
           .map(k => names[k] + ' ' + (after[k] ? (20 * Math.log10(after[k] / before![k])).toFixed(1) + ' dB' : 'muted'));
         stop((changes.join(' · ') || 'No trim needed') + '. Limiter on.'
-          + (raw >= 0.999 ? ' Check amp or interface gain and repeat.' : peaks.guitar < 0.001 ? ' No guitar heard.' : ''));
+          + (raw >= 0.999 ? ' Check amp output.' : peaks.guitar < 0.001 ? ' No guitar heard.' : '')
+          + (mix < 0.001 ? ' Silent output check. Repeat while playing.' : ''));
         undo.hidden = false;
         return;
       }
@@ -116,6 +145,9 @@ export function setupBalance(read: () => Gains, apply: (g: Gains) => void) {
     raw = Math.max(raw, t.rawLvl || 0);
     mix = Math.max(mix, t.mixLvl);
     if (checking) return;
+    levels.guitar.push(t.guitarRms ?? 0);
+    levels.tab.push(t.tabRms ?? 0);
+    levels.backing.push(t.backingRms ?? 0);
     peaks.guitar = Math.max(peaks.guitar, t.iLvl || 0);
     peaks.tab = Math.max(peaks.tab, t.tabLvl || 0);
     peaks.backing = Math.max(peaks.backing, t.backingLvl || 0);

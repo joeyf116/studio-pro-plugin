@@ -26,7 +26,8 @@ public:
             for (int ch = 0; ch < 2; ++ch)
             {
                 const auto v = buffer.getSample (juce::jmin (ch, buffer.getNumChannels() - 1), sample);
-                pcm[(size_t) index * 2 + (size_t) ch] = (juce::int16) (juce::jlimit (-1.0f, 1.0f, v) * 32767);
+                pcm[(size_t) index * 2 + (size_t) ch] = (juce::int16) juce::roundToInt (
+                    juce::jlimit (-32768.0f, 32767.0f, v * 32768.0f));
             }
             ++sample;
         });

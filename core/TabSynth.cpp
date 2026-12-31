@@ -382,6 +382,7 @@ void TabSynth::renderSamples (juce::AudioBuffer<float>& buffer, int start, int c
         currentGain = gain;
         if (gain > 0.0f && outChannels > 0)
         {
+            float energy = 0;
             for (int ch = 0; ch < outChannels; ++ch)
             {
                 auto* dest = buffer.getWritePointer (ch, start);
@@ -392,10 +393,12 @@ void TabSynth::renderSamples (juce::AudioBuffer<float>& buffer, int start, int c
                 {
                     const auto sample = (outChannels == 1 ? 0.5f * (src[i] + src[n + i]) : src[i]) * (initialGain + step * (float) i);
                     peak = juce::jmax (peak, std::abs (sample));
+                    energy += sample * sample;
                     dest[i] += sample;
                 }
                 tabPeak.push (peak);
             }
+            tabRms.add (energy / (float) outChannels, n);
         }
 
         start += n;

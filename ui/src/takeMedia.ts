@@ -64,7 +64,9 @@ export async function takeSound(id:string, level:(v:number)=>void, issue:(messag
         node.connect(meter);
         if(overflow || next>ctx.currentTime+0.3){
           issue('App audio fell behind. Check this take for gaps.');
-          next=0;
+          // Never overlap previously scheduled packets. Drop a stale backlog
+          // rather than summing two copies of the mix at the same instant.
+          if(next>ctx.currentTime+0.3)return;
         }
         if(next<ctx.currentTime)next=ctx.currentTime+0.045;
         node.start(next);
@@ -103,7 +105,7 @@ export async function takeSound(id:string, level:(v:number)=>void, issue:(messag
 export function recorderFor(stream:MediaStream){
   const mimeType=['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm']
     .find(type=>MediaRecorder.isTypeSupported(type));
-  return new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6000000,audioBitsPerSecond:192000});
+  return new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6000000,audioBitsPerSecond:256000});
 }
 
 export async function saveTake(blob:Blob, progress:(value:number)=>void){

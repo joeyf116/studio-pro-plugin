@@ -33,6 +33,9 @@ export interface Transport {
   tabLvl?: number;
   backingLvl?: number;
   mixLvl?: number;
+  guitarRms?: number;
+  tabRms?: number;
+  backingRms?: number;
   oLvl?: number;
 }
 
