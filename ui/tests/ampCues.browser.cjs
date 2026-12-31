@@ -125,11 +125,12 @@ try{
   await page.click('#amp-power')
   assert.equal(await page.getAttribute('#amp-power','aria-pressed'),'true')
   assert.equal(await panel.isVisible(),false)
-  for(const width of [1600,1440,1351,1280,1150,1111,1100,1061,981,940,850,760,681,640,531,480,400]){
+  for(const width of [1600,1440,1351,1280,1221,1220,1181,1150,1111,1110,1100,1061,981,940,850,760,701,700,681,640,531,480,400]){
     await page.setViewportSize({width,height:780})
     if(process.env.AMP_SHOT && width===1280)await page.screenshot({path:'../build/amp-footer.png'})
     const overflow=await page.locator('#timeline').evaluate(el=>el.scrollWidth-el.clientWidth)
     assert.equal(overflow,0,'timeline at '+width)
+    assert(await page.locator('#suites').evaluate(el=>el.scrollWidth<=el.clientWidth),'workspace navigation at '+width)
   }
   assert.deepEqual(errors,[])
   console.log('Cue capture, reuse, playback, seek, loop entry and layout passed')

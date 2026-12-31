@@ -166,24 +166,21 @@ body.practice #loop-info.exact-loop { min-width:0; font-size:12px; }
     gap:5px;
   }
 }
-@container (max-width:1110px) {
+@container (max-width:1220px) {
   #timeline:has(#amp-control:not([hidden])) #p-speed {display:none}
   #amp-control {width:141px}
 }
-@container (max-width:1000px) {
+@container (max-width:1110px) {
   body.practice.has-score #timeline:has(#amp-control:not([hidden])) {
     grid-template-areas:"pos strip strip" "nav transport transport" "status loop loop";
   }
 }
-@container (max-width:680px) {
-  body.practice.has-score #timeline:has(#amp-control:not([hidden])) {
-    grid-template-areas:"pos strip strip" "transport transport transport" "status loop loop";
-  }
-}
-@container (max-width:530px) {
+@container (max-width:700px) {
   body.practice.has-score #timeline:has(#amp-control:not([hidden])) {
     grid-template-areas:"pos strip strip" "transport transport transport" "loop loop loop" "status status status";
   }
+}
+@container (max-width:530px) {
   #timeline:has(#amp-control:not([hidden])) :is(#speed-down,#speed-up,#take span) {display:none}
   #amp-control {width:clamp(90px,33cqw,148px)}
 }
