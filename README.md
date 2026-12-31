@@ -204,9 +204,21 @@ Each tone uses a separate plugin instance. Loading can take several seconds. Red
 
 Enter **From** and **To** beside the bottom-right loop button. Press **Enter** or click the loop button to apply the range and go to its start. The end bar is included. Use the same number twice for one bar. Escape while editing restores the previous range. With no pending edits the loop button still toggles looping. The sidebar and timeline use the same range.
 
+### Practice workspaces (standalone app)
+
+The top bar switches between **Scores** (Alt+1), **Looper** (Alt+2) and **Metronome** (Alt+3). Scores keeps your tab, library, mixer and playback tools together. Press Esc to return to Scores from either practice workspace. Focus mode hides navigation while you read.
+
+### Metronome
+
+Open **Metronome** with or without a tab. Type a tempo from 30 to 300 BPM, use the slider or ± buttons, or tap **T** at least twice. Choose 1–12 beats per bar. Each beat is one BPM pulse. Choose a straight beat, eighths, triplets, sixteenths, quintuplets, sextuplets or swung eighths (2:1). For a compound 6/8 feel, try two beats per bar and triplets.
+
+Click a beat to cycle between accented, normal and muted. Choose Click, Woodblock, Hi-hat or Soft pulse. **Silent bars** adds one quiet bar after the selected number of audible bars. The visual pulse continues. Use **Start** or Space to play or stop. Settings are saved locally.
+
+Starting pauses normal score playback. Leaving stops the independent click. An active loop or playthrough must finish before you can start the metronome. For tempo changes written into a song, use **Scores → Tools → Practice → Timing → Score click**. The score and Looper keep their own click and count-in settings.
+
 ### Hands-free guitar looper (standalone app)
 
-Open **Looper** beside **Library**, use the timeline's **Looper** button, or press **Ctrl+Shift+L**. The full-screen workspace shows the live guitar level, count-in, bar and beat position, and recorded layers. **Player** or **Esc** takes you back to the score while the pass continues.
+Open **Looper** in the workspace bar, use the timeline's **Looper** button, or press **Ctrl+Shift+L**. The full-screen workspace shows the live guitar level, count-in, bar and beat position, and recorded layers. **Scores** or **Esc** takes you back to the score while the pass continues.
 
 In **Tab loop**, choose the first and last bars and speed directly or use the selection carried over from the player. Set a count-in of 0–4 bars and click **Record loop** or press **R** outside an input field. The default is two bars of clicks followed by one recorded pass and looping playback. **Play preceding bars** uses the song for the first count-in when available. The looper uses whole bars and ignores the practice trainer's rest and lead-in.
 

@@ -1,4 +1,5 @@
 import {setupLooper} from './looper';
+import {setupSuites} from './suites';
 import {setupAmpCues} from './ampCues';
 import {setupTakes} from './takes';
 import { CloudLibrary } from './cloud';
@@ -503,6 +504,7 @@ const takes=setupTakes({
   play:(seconds)=>{setPracticePos(seconds);practicePlay();},
   stop:practiceStop
 });
+const suites = setupSuites(bridge,()=>looper.active,()=>takes.active,()=>!!transport.pPlaying);
 const balance = setupBalance(
   () => ({ inputGain: view.inputGain, synthGain: view.synthGain, masterGain: view.masterGain, volume: view.volume }),
   gains => {
@@ -514,6 +516,7 @@ const balance = setupBalance(
 );
 bridge.onTransport((t) => {
   looper.frame(t.deck,t.iLvl);
+  suites.frame(t.metroStep);
   takes.frame(t);
   balance.frame(t);
   transport = { ...t, receivedAt: performance.now() };
@@ -539,6 +542,7 @@ bridge.onSession((s: Session) => {
   studio.session(!!s.app);
   localSession=s;
   looper.session(!!s.app,s.libraryId||'');
+  suites.session(!!s.app);
   ampCues.session(s.app?s.libraryId||'':'');
   cloud.close();
   library.session(s);

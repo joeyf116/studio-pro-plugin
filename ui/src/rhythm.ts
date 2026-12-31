@@ -13,7 +13,7 @@ export class Rhythm {
   constructor(private bridge: Bridge) {
     this.slot.innerHTML = `
       <div class="row">
-        <button id="metronome" type="button" class="toggle" aria-pressed="false">Metronome</button>
+        <button id="metronome" type="button" class="toggle" aria-pressed="false" title="Follow the tempo of the score">Score click</button>
         <output id="click-level-text" for="click-level">50%</output>
       </div>
       <input type="range" id="click-level" aria-label="Metronome and count-in volume" min="0" max="100" value="50">

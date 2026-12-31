@@ -1,0 +1,110 @@
+/* The same workspace switcher lives in each modal's focus scope. */
+body.app #topbar .brand, body.focused #suites, body:not(.app) .suite-keys {display:none}
+.suite-nav {
+  position:sticky;top:0;z-index:21;flex:none;display:flex;align-items:center;
+  padding:0 18px;background:#191614;color:#faf5ef;gap:6px;
+  height:52px;border-bottom:1px solid #443f3b;--focus:#84dcef;
+}
+.suite-nav .brand {display:flex;align-items:center;gap:8px;margin-right:16px;padding-right:19px;border-color:#51463e}
+.suite-nav button[data-suite] {
+  height:100%;border:0;border-radius:0;background:transparent;color:#d3c8bf;
+  display:flex;align-items:center;gap:8px;padding:0 16px;font-size:14px;font-weight:600;
+  box-shadow:none;
+}
+.suite-nav button[data-suite] svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.suite-nav button[data-suite]:hover:not(:disabled) {background:#332d29;color:white}
+.suite-nav button[data-suite][aria-current] {box-shadow:inset 0 -3px #fa864d;color:#ffab7d;background:#31231d}
+.suite-nav button[data-suite]:focus-visible {outline-offset:-4px}
+body.app #topbar {min-height:44px;padding-block:5px;background:#25211e}
+#metro-page {
+  width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;inset:0;
+  background:var(--bg);color:var(--text);border:0;overflow:auto;font-size:14px;
+  font-variant-numeric:tabular-nums;
+}
+.mt-body {max-width:1040px;margin:auto;padding:clamp(14px,3vh,36px) 24px}
+.mt-heading,.mt-actions,.mt-tempo,.mt-caption,.mt-options label,.mt-options label>span {display:flex;align-items:center;gap:12px}
+.mt-heading,.mt-caption,.mt-options label {justify-content:space-between}
+.mt-heading {margin-bottom:16px}
+.mt-heading h1 {font-size:24px;letter-spacing:-.6px;margin:0}
+.mt-heading [data-status] {color:var(--muted);font-weight:600;text-align:right}
+.mt-running .mt-heading [data-status] {color:var(--loop)}
+.mt-quiet .mt-heading [data-status] {color:var(--accent-text)}
+.mt-clock,.mt-controls {border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:var(--shadow)}
+.mt-clock {text-align:center;padding:clamp(15px,3vh,30px) 28px 12px}
+.mt-actions,.mt-tempo {justify-content:center}
+.mt-tempo {gap:24px}
+.mt-tempo label {font-weight:650;font-size:13px;letter-spacing:.12em;color:var(--muted)}
+.mt-tempo input[type=number] {
+  appearance:textfield;display:block;width:3.5ch;background:none;border:none;text-align:center;
+  font-size:clamp(60px,11vh,110px);line-height:1.1;letter-spacing:-.055em;font-weight:700;padding:0;
+}
+.mt-tempo input::-webkit-inner-spin-button,.mt-tempo input::-webkit-outer-spin-button {appearance:none;margin:0}
+.mt-tempo button {font-size:26px;width:46px;height:46px;border-radius:50%;padding:0}
+.mt-clock input[data-slider] {display:block;margin:8px auto 12px;width:min(100%,440px)}
+.mt-actions button {min-width:128px;height:42px;font-size:15px;font-weight:650}
+.mt-clock [data-beatrow] {
+  display:grid;grid-template-columns:repeat(var(--beats),minmax(0,1fr));gap:8px;
+  margin:clamp(18px,3vh,30px) 0 6px;
+}
+.mt-clock [data-beatrow] button {
+  transition:none;
+  display:grid;place-content:center;gap:8px;min-width:0;min-height:70px;padding:7px 1px;
+  border-radius:10px;background:var(--panel-2);color:var(--text);border-color:var(--line);
+}
+.mt-clock [data-beatrow] strong {font-size:22px}
+.mt-clock [data-beatrow] [data-accent="2"] {border:2px solid var(--accent-edge);color:var(--accent-text)}
+.mt-clock [data-beatrow] [data-accent="0"] {color:var(--muted);border:1px dashed var(--control-line);text-decoration:line-through}
+#metro-page [data-beatrow] button.current {color:var(--accent-ink);background:var(--accent);border-color:var(--accent-edge)}
+#metro-page.mt-quiet [data-beatrow] button.current {color:var(--text);background:var(--control-hover);border-color:var(--loop)}
+.mt-clock [data-beatrow] span,.mt-pattern button span {display:flex;gap:4px;justify-content:center}
+.mt-body i {display:block;width:6px;height:6px;border-radius:50%;background:currentColor}
+.mt-body i:not(:first-child) {opacity:.45}
+.mt-body .current i {opacity:.3}
+.mt-body .current i.current {opacity:1;transform:scale(1.5)}
+.mt-caption,.mt-foot {font-size:13px;color:var(--muted)}
+.mt-caption button {border:none;background:none;color:var(--accent-text);font-size:13px;font-weight:600}
+.mt-controls {display:grid;grid-template-columns:1.35fr 1fr;margin-top:16px}
+.mt-pattern,.mt-options {padding:22px 26px}
+.mt-pattern h2 {margin:0 0 14px;font-size:16px}
+.mt-pattern [data-parts] {display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mt-pattern button {display:grid;place-content:center;gap:9px;padding:8px 3px;min-height:60px;font-size:13px}
+.mt-pattern button[aria-pressed=true] {color:var(--accent-text);border-color:var(--accent-edge);background:color-mix(in srgb,var(--accent) 12%,var(--panel));font-weight:650}
+.mt-options {display:grid;gap:10px;border-left:1px solid var(--line)}
+.mt-options label>span,.mt-options select {width:56%;min-width:0;min-height:34px}
+.mt-options input {width:100%;min-width:0}
+.mt-options output {min-width:4ch;text-align:right}
+.mt-foot {text-align:center;margin:16px 0 0}
+@media (max-width:900px) {
+  .mt-pattern,.mt-options {padding:15px}
+  .mt-pattern [data-parts] {grid-template-columns:repeat(3,1fr)}
+  .mt-controls {grid-template-columns:1.15fr 1fr}
+  .mt-clock {padding-inline:14px}
+  .mt-clock [data-beatrow] span {gap:2px}
+  .mt-clock [data-beatrow] i {width:4px;height:4px}
+}
+@media (max-height:740px) and (min-width:721px) {
+  .mt-body {padding-block:10px}
+  .mt-heading {margin-bottom:8px}
+  .mt-clock {padding-block:10px 6px}
+  .mt-clock [data-beatrow] {margin-block:12px 4px}
+  .mt-clock [data-beatrow] button {min-height:56px;gap:5px}
+  .mt-controls {margin-top:10px}
+  .mt-pattern,.mt-options {padding-block:12px}
+  .mt-foot {margin-top:8px}
+}
+@media (max-width:720px) {
+  .suite-nav {padding-inline:8px;gap:2px}
+  .suite-nav .brand {margin-right:4px;padding-right:6px}
+  .suite-nav .brand-name {display:none}
+  .suite-nav button[data-suite] {padding-inline:9px}
+  .mt-body {padding:14px 10px}
+  .mt-controls {grid-template-columns:1fr}
+  .mt-options {border-left:0;border-top:1px solid var(--line)}
+  .mt-clock [data-beatrow] {gap:3px}
+  .mt-clock [data-beatrow]:has(:nth-child(9)) {grid-template-columns:repeat(6,1fr)}
+}
+@media (max-width:450px) {
+  .suite-nav .brand,.suite-nav button[data-suite] svg {display:none}
+  .mt-tempo {gap:8px}
+  .mt-actions button {min-width:100px}
+}

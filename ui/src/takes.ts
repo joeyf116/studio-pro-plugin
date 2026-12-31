@@ -284,6 +284,7 @@ export function setupTakes(player:Player){
   };
   window.addEventListener('pagehide',()=>{release();if(url)URL.revokeObjectURL(url);});
   return {
+    get active(){return !!recorder || !overlay.hidden || finishing;},
     stopActive(){
       if(!recorder&&overlay.hidden)return false;
       finish();return true;

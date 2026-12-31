@@ -37,7 +37,6 @@ export function setupLooper(bridge:Bridge, range:(from:number,to:number,speed:nu
   const panel=document.getElementById('loop-deck') as HTMLDialogElement;
   panel.innerHTML=`
     <div class="lp-head lp-row">
-      <button data-close title="Back to player (Esc)">← Player</button>
       <h1 id="looper-title">Looper</h1><span data-song></span>
       <label>Guitar in <meter data-input min="0" max="60" high="54" optimum="42" aria-label="Guitar input level"></meter></label>
     </div>
@@ -130,7 +129,6 @@ export function setupLooper(bridge:Bridge, range:(from:number,to:number,speed:nu
     for(const b of [button,home])b.setAttribute('aria-expanded','true');
   }
   button.onclick=home.onclick=open;
-  el('close').onclick=()=>panel.close();
   panel.onclose=()=>{
     for(const b of [button,home])b.setAttribute('aria-expanded','false');
   };

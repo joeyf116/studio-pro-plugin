@@ -156,6 +156,7 @@ OverwoundEditor::OverwoundEditor (OverwoundProcessor& p)
 OverwoundEditor::~OverwoundEditor()
 {
     stopTimer();
+    processor.getPracticePlayer().metronome.stop();
     deck.close (processor.getPracticePlayer());
     processor.takeAudio.setEnabled (false);
     pedal.reset();
@@ -247,6 +248,8 @@ void OverwoundEditor::timerCallback()
     obj->setProperty ("loopEnd", t.loopEndPpq);
 
     if (auto state = deck.status (processor.getPracticePlayer()); !state.isVoid()) obj->setProperty ("deck", state);
+    if (processor.isRunningInApp())
+        obj->setProperty ("metroStep", processor.getPracticePlayer().metronome.indicator());
     const auto p = processor.getPracticePlayer().getState();
     if (processor.monitor.enabled)
     {
@@ -688,8 +691,28 @@ void OverwoundEditor::handlePracticeCommand (const juce::var& v)
     auto& player = processor.getPracticePlayer();
     const auto cmd = v.getProperty ("cmd", {}).toString();
 
+    if (cmd == "metronome" && processor.isRunningInApp())
+    {
+        if (!(bool) v.getProperty ("running", false)) { player.metronome.stop(); return; }
+        if (deck.active()) return;
+        Metronome::Settings s;
+        s.bpm = (int) v.getProperty ("bpm", 100);
+        s.beats = (int) v.getProperty ("beats", 4);
+        s.division = (int) v.getProperty ("division", 1);
+        s.sound = (int) v.getProperty ("sound", 0);
+        s.level = (int) v.getProperty ("level", 50);
+        s.gap = (int) v.getProperty ("gap", 0);
+        const auto accents = v.getProperty ("accents", {});
+        if (auto* list = accents.getArray())
+            for (int i = 0; i < juce::jmin (12, list->size()); ++i)
+                s.accents[(size_t) i] = (int) (*list)[i];
+        if (player.getState().isPlaying) player.stop();
+        player.metronome.configure (s);
+        return;
+    }
     if (cmd == "looper" && processor.isRunningInApp())
     {
+        player.metronome.stop();
         deck.command (player, library.current, v, processor.loopLatency ? processor.loopLatency() : 0);
         return;
     }

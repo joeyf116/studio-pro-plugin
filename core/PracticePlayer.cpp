@@ -236,6 +236,7 @@ void PracticePlayer::process (juce::AudioBuffer<float>& buffer)
         pulseIndex = -1;
         const auto at = position.load() - scoreOffset.load();
         synth.render (buffer, at, at);
+        metronome.render (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples(), hostSampleRate);
         return;
     }
 
@@ -439,6 +440,7 @@ void PracticePlayer::clearBackingTrack()
 
 void PracticePlayer::play()
 {
+    metronome.stop();
     if (! playing.load()) pendingSeek = position.load();
     requestCount = countBars.load() > 0;
     playing = true;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Metronome.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <signalsmith-stretch/signalsmith-stretch.h>
@@ -23,6 +24,7 @@ class PracticePlayer
 {
 public:
     PracticePlayer();
+    Metronome metronome;
     void attachLoop (LoopRun*);
     double loopRate() const { return deviceRate.load(); }
 

@@ -44,6 +44,18 @@
     </svg>
 
     <!-- Song and active part. -->
+    <nav class="suite-nav" id="suites" aria-label="Practice workspaces" hidden>
+      <span class="brand"><svg class="brand-mark" aria-hidden="true"><use href="#logo" /></svg><span class="brand-name">Overwound</span></span>
+      <button data-suite="0" aria-current="page" title="Scores (Alt+1)" aria-keyshortcuts="Alt+1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>Scores
+      </button>
+      <button data-suite="1" id="looper-home" aria-controls="loop-deck" aria-haspopup="dialog" title="Looper (Alt+2 or Ctrl+Shift+L)" aria-keyshortcuts="Alt+2 Control+Shift+L">
+        <svg aria-hidden="true"><use href="#i-loop" /></svg>Looper
+      </button>
+      <button data-suite="2" id="metro-home" aria-controls="metro-page" aria-haspopup="dialog" title="Metronome (Alt+3)" aria-keyshortcuts="Alt+3">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21 9 3h5l5 18zM11 17 21 4M16 7l3 2M8 17h7"/></svg>Metronome
+      </button>
+    </nav>
     <header id="topbar">
       <button id="sidebar-toggle" aria-label="Tools" class="icon-btn" type="button" aria-controls="sidebar" aria-expanded="false" title="Score, practice and mixer controls">
         <svg aria-hidden="true"><use href="#i-menu" /></svg><span class="tools-label">Tools</span>
@@ -56,9 +68,6 @@
 
       <button type="button" id="library" hidden class="ghost" aria-label="Library" title="Tab browser (Ctrl+L)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 14" /></svg><span>Library</span>
-      </button>
-      <button type="button" id="looper-home" hidden class="ghost" aria-controls="loop-deck" aria-haspopup="dialog" title="Open Looper (Ctrl+Shift+L)" aria-keyshortcuts="Control+Shift+L">
-        <svg aria-hidden="true"><use href="#i-loop" /></svg>Looper
       </button>
       <button id="open" aria-label="Open file" class="ghost" type="button" aria-keyshortcuts="Control+O" title="Open a tab or score (Ctrl+O)">
         <svg aria-hidden="true"><use href="#i-open" /></svg><span>Open</span>
@@ -547,6 +556,7 @@
       <p role="status" class="small"></p>
     </dialog>
     <dialog id="loop-deck" aria-labelledby="looper-title"></dialog>
+    <dialog id="metro-page" aria-labelledby="metro-title"></dialog>
     <dialog id="jump" aria-labelledby="jump-title">
       <div class="dialog-head">
         <h2 id="jump-title">Go to</h2>
@@ -566,6 +576,7 @@
         <button id="help-close" class="icon-btn" type="button" title="Close (Esc)"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Close</span></button>
       </div>
       <dl class="keys">
+        <dt class="suite-keys"><kbd>Alt</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></dt><dd class="suite-keys">Scores / Looper / Metronome</dd>
         <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
         <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Previous / next bar</dd>
         <dt><kbd>Home</kbd></dt><dd>Go to the loop start, or the start of the song</dd>
