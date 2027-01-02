@@ -184,7 +184,7 @@ void AppUpdater::timerCallback()
         auto handle = CreateFileW (installer.getFullPathName().toWideCharPointer(), GENERIC_READ,
                                    FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         const bool verified = handle != INVALID_HANDLE_VALUE && juce::SHA256 (installer).toHexString() == digest;
-        const bool launched = verified && installer.startAsProcess ("/SILENT /NORESTART /NOCLOSEAPPLICATIONS");
+        const bool launched = verified && installer.startAsProcess ("/SILENT /NORESTART /NOCLOSEAPPLICATIONS /OVERWOUNDRELAUNCH=1");
         if (handle != INVALID_HANDLE_VALUE)
             CloseHandle (handle);
         if (launched)
@@ -211,8 +211,8 @@ void AppUpdater::timerCallback()
     awaitingChoice = true;
     dialog = juce::AlertWindow::showScopedAsync (juce::MessageBoxOptions()
         .withTitle ("Overwound " + version + " is available")
-        .withMessage ("Close any DAW using Overwound first. Updating will close the app and upgrade both the app and VST3. Windows will ask for administrator approval.")
-        .withButton ("Update now", 1).withButton ("Later", 0), [this] (int result)
+        .withMessage ("Save any recordings and close your DAW first. Windows will ask for approval. Overwound will close, update the app and VST3, then reopen automatically.")
+        .withButton ("Update and reopen", 1).withButton ("Later", 0), [this] (int result)
         {
             awaitingChoice = false;
             if (result == 1)

@@ -61,6 +61,7 @@ AppEngine::AppEngine()
     tabNode = graph.addNode (std::move (tabProcessor));
 
     settings = openSettingsFile();
+    tab->firstLaunch = ! settings->containsKey ("tabState");
     restoreSettings();
 
     player.setProcessor (&graph);

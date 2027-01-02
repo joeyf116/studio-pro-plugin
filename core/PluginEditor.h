@@ -25,6 +25,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void openFlowMixer();
+    void showTour() { webView.emitEventIfBrowserIsVisible ("showTour", true); }
     void sendAudioInterface (const juce::String& command = {});
     void sendAmpCues (const juce::var& request = {});
 

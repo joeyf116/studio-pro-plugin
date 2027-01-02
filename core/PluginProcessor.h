@@ -146,6 +146,7 @@ public:
     /** Set by the standalone practice app: there is no host transport, so the
         UI hides the Studio Pro-only controls and always uses the practice player. */
     void setRunningInApp (bool shouldBeInApp) noexcept { runningInApp = shouldBeInApp; }
+    bool firstLaunch = false;
     bool isRunningInApp() const noexcept              { return runningInApp.load(); }
 
 private:

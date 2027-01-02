@@ -95,7 +95,7 @@
       <button id="focus" class="icon-btn toggle labeled score-only" type="button" title="Focus mode (Z)" aria-keyshortcuts="Z" aria-label="Focus mode" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg><span>Focus</span>
       </button>
-      <button id="help" class="icon-btn" type="button" aria-keyshortcuts="?" aria-haspopup="dialog" title="Keyboard shortcuts (?)">
+      <button id="help" class="icon-btn" type="button" aria-keyshortcuts="?" aria-haspopup="dialog" title="Help and keyboard shortcuts (?)">
         <svg aria-hidden="true"><use href="#i-help" /></svg><span class="sr-only">Keyboard shortcuts</span>
       </button>
     </header>
@@ -350,6 +350,7 @@
               <button id="transcribe-start" type="button" hidden>Transcribe audio…</button>
             </div>
 
+            <button id="tour-home" hidden type="button">Take the tour</button>
             <p class="muted host-only">The tab follows Studio Pro&rsquo;s playhead.</p>
           </div>
         </main>
@@ -570,11 +571,13 @@
       <div id="jump-sections"></div>
     </dialog>
 
+    <dialog id="welcome-tour" aria-labelledby="tour-title" aria-describedby="tour-description"></dialog>
     <dialog id="help-dialog" aria-labelledby="help-title">
       <div class="dialog-head">
         <h2 id="help-title">Keyboard shortcuts</h2>
         <button id="help-close" class="icon-btn" type="button" title="Close (Esc)"><svg aria-hidden="true"><use href="#i-x" /></svg><span class="sr-only">Close</span></button>
       </div>
+      <button type="button" id="tour-replay" hidden>Take the tour</button>
       <dl class="keys">
         <dt class="suite-keys"><kbd>Alt</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></dt><dd class="suite-keys">Scores / Looper / Metronome</dd>
         <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>

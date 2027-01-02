@@ -84,12 +84,43 @@ Name: "{group}\Uninstall Overwound"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Overwound"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser skipifnotsilent; Check: RelaunchAfterUpdate
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,Overwound}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{commoncf64}\VST3\Overwound.vst3"
 
 [Code]
+function RelaunchAfterUpdate(): Boolean;
+var
+  Name, Token, Flag: String;
+  I: Integer;
+  SilentUpdate, NoRestart, NoClose: Boolean;
+begin
+  Result := ExpandConstant('{param:OVERWOUNDRELAUNCH|}') = '1';
+  if Result or (ExpandConstant('{param:OVERWOUNDRELAUNCH|}') <> '') then exit;
+  // Up through 1.18.1 the updater used Overwound-<JUCE UUID>.exe with
+  // these three switches. Ordinary silent deployments should stay closed.
+  Name := Lowercase(ExtractFileName(ExpandConstant('{srcexe}')));
+  if (Length(Name) <> 46) or (Copy(Name, 1, 10) <> 'overwound-') or
+     (Copy(Name, 43, 4) <> '.exe') then exit;
+  Token := Copy(Name, 11, 32);
+  for I := 1 to Length(Token) do
+    if Pos(Copy(Token, I, 1), '0123456789abcdef') = 0 then exit;
+  SilentUpdate := False;
+  NoRestart := False;
+  NoClose := False;
+  for I := 1 to ParamCount do
+  begin
+    Flag := Uppercase(ParamStr(I));
+    if Flag = '/VERYSILENT' then exit;
+    if Flag = '/SILENT' then SilentUpdate := True;
+    if Flag = '/NORESTART' then NoRestart := True;
+    if Flag = '/NOCLOSEAPPLICATIONS' then NoClose := True;
+  end;
+  Result := SilentUpdate and NoRestart and NoClose;
+end;
+
 // The tab view runs in Microsoft Edge WebView2. It ships with Windows 11 and
 // current Windows 10; warn (don't block) if it is missing.
 function WebView2Installed(): Boolean;
@@ -127,7 +158,11 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if not CanReplace(ExpandConstant('{app}\StudioProTab Practice.exe')) then
+  if not CanReplace(ExpandConstant('{app}\{#AppExe}')) then
+    Result := 'Overwound is still running. Close it, then retry the update.'
+  else if not CanReplace(ExpandConstant('{commoncf64}\VST3\Overwound.vst3\Contents\x86_64-win\Overwound.vst3')) then
+    Result := 'The Overwound plugin is in use. Close your DAW and retry the update.'
+  else if not CanReplace(ExpandConstant('{app}\StudioProTab Practice.exe')) then
     Result := 'StudioProTab Practice is still running. Close it, then run this installer again.'
   else if not CanReplace(ExpandConstant('{commoncf64}\VST3\StudioProTab.vst3\Contents\x86_64-win\StudioProTab.vst3')) then
     Result := 'The StudioProTab plugin is in use. Close Studio Pro (or your DAW), then run this installer again.';

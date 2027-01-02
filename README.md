@@ -23,9 +23,9 @@ installed from the zip, delete the old `StudioProTab.vst3` yourself. Rescan plug
 
 **Updates in 1.1.0 and later** — The Windows app checks GitHub for a newer stable release at startup.
 Use **Help → Check for updates** at any time, or turn off **Check at startup** in the same menu.
-Close any DAW using the plugin, choose **Update now**, then approve the Windows administrator prompt.
+Save your recordings, close any DAW using the plugin, choose **Update and reopen** (**Update now** on older versions), then approve the Windows administrator prompt.
 The app downloads the installer, checks its size and SHA-256 against the GitHub release metadata, and closes
-when setup starts. Reopen it after setup finishes. This upgrades the installed app and VST3 together.
+when setup starts. After a successful in-app update to 1.19.0 or later, Setup reopens the installed app. This upgrades the app and VST3 together. Manual installs keep their launch checkbox and ordinary unattended installs stay closed.
 If you run from a zip, setup installs a separate copy in Program Files. Use the release zip to stay portable.
 On Linux, **Help → View releases** opens the downloads page. The plugin itself never checks for updates.
 
@@ -203,6 +203,12 @@ Each tone uses a separate plugin instance. Loading can take several seconds. Red
 ### Quick loop entry
 
 Enter **From** and **To** beside the bottom-right loop button. Press **Enter** or click the loop button to apply the range and go to its start. The end bar is included. Use the same number twice for one bar. Escape while editing restores the previous range. With no pending edits the loop button still toggles looping. The sidebar and timeline use the same range.
+
+### First time in Overwound
+
+The standalone app offers a walkthrough on first launch. Try changing the example loop and speed without affecting any song. Use **Next** and **Back** or the arrow keys to move through the tour. **Skip tour** or **Esc** dismisses it. The final step can open a score, Library, Looper or Metronome.
+
+Returning users can choose **Help → Take the tour**, press **?** and select **Take the tour**, or use the link on the empty Scores screen. Stop playback and return to Scores first. The tour stays out of the VST3.
 
 ### Practice workspaces (standalone app)
 

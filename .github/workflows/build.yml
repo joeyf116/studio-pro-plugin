@@ -141,6 +141,36 @@ jobs:
           $entries = @(Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object { $_.DisplayName -match "StudioProTab|Overwound" })
           if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne "Overwound") { throw "Installed apps: $($entries.DisplayName)" }
 
+      - name: Verify Windows updater relaunch
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $app = "$env:ProgramFiles\StudioProTab\Overwound.exe"
+          $setup = "$PWD\dist\Overwound-Setup-${{ steps.version.outputs.version }}-x64.exe"
+          function Get-InstalledOverwound {
+            Get-Process -Name Overwound -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app }
+          }
+          if (Get-InstalledOverwound) { throw "A normal unattended install launched the app" }
+          foreach ($legacy in @($true, $false)) {
+            $argsForSetup = "/SILENT /NORESTART /NOCLOSEAPPLICATIONS"
+            $file = $setup
+            if ($legacy) {
+              $file = Join-Path $env:RUNNER_TEMP ("Overwound-" + [guid]::NewGuid().ToString("N") + ".exe")
+              Copy-Item -LiteralPath $setup -Destination $file
+            } else {
+              $argsForSetup += " /OVERWOUNDRELAUNCH=1"
+            }
+            # Wait for Setup itself, not the app that it launches.
+            $process = Start-Process -FilePath $file -ArgumentList $argsForSetup -PassThru -WindowStyle Hidden
+            if (!$process.WaitForExit(90000) -or $process.ExitCode -ne 0) { throw "Update setup failed" }
+            for ($i=0; $i -lt 40 -and !(Get-InstalledOverwound); ++$i) { Start-Sleep -Milliseconds 250 }
+            $launched = @(Get-InstalledOverwound)
+            if ($launched.Count -ne 1) { throw "Expected one relaunch (legacy=$legacy)" }
+            Write-Host "Verified relaunch (legacy=$legacy)"
+            $launched[0].Kill()
+            $launched[0].WaitForExit()
+          }
+
       - uses: actions/upload-artifact@v6
         with:
           compression-level: 0

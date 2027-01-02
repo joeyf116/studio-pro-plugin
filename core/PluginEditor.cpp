@@ -323,6 +323,7 @@ void OverwoundEditor::sendSession()
         deck.stop (processor.getPracticePlayer());
         library.attach (processor, SongLibrary::key (s.scoreData));
         obj->setProperty ("libraryId", library.current);
+        obj->setProperty ("firstLaunch", processor.firstLaunch);
         obj->setProperty ("resumePosition", processor.getPracticePlayer().getState().position);
     }
     obj->setProperty ("name", s.scoreName);

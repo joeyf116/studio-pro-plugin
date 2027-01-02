@@ -79,6 +79,7 @@ export type LibraryRequest =
   | { cmd: 'edit'; id: string; favorite?: boolean; playlist?: string };
 
 export interface Session {
+  firstLaunch?: boolean;
   libraryId?: string;
   resumePosition?: number;
   name: string;

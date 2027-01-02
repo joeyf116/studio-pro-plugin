@@ -1,5 +1,6 @@
 import {setupLooper} from './looper';
 import {setupSuites} from './suites';
+import {setupTour} from './tour';
 import {setupAmpCues} from './ampCues';
 import {setupTakes} from './takes';
 import { CloudLibrary } from './cloud';
@@ -505,6 +506,7 @@ const takes=setupTakes({
   stop:practiceStop
 });
 const suites = setupSuites(bridge,()=>looper.active,()=>takes.active,()=>!!transport.pPlaying);
+const tour = setupTour(()=>bridge.openFile(),()=>takes.active || looper.active || !!transport.pPlaying);
 const balance = setupBalance(
   () => ({ inputGain: view.inputGain, synthGain: view.synthGain, masterGain: view.masterGain, volume: view.volume }),
   gains => {
@@ -546,6 +548,7 @@ bridge.onSession((s: Session) => {
   ampCues.session(s.app?s.libraryId||'':'');
   cloud.close();
   library.session(s);
+  tour.session(s);
   transcribeStart.hidden=!s.app&&!devAppMode;
   trainer.publish=s.app && s.libraryId ? ()=>{trainer.save();cloud.open(true);} : undefined;
   resetBounds();

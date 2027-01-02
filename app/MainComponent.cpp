@@ -12,6 +12,7 @@ namespace
         bypassAmp,
         removeAmpPlugin,
         checkUpdates,
+        showTour,
         automaticUpdates,
         flowMixer,
         quantumGuitar,
@@ -177,6 +178,8 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
     else if (index == 2)
     {
         menu.addItem (-1, "Overwound " JUCE_APPLICATION_VERSION_STRING, false);
+        menu.addItem (showTour, "Take the tour");
+        menu.addSeparator();
        #if JUCE_WINDOWS
         menu.addItem (checkUpdates, updater.busy() ? "Checking for updates..." : "Check for updates...", ! updater.busy());
         menu.addItem (automaticUpdates, "Check at startup", true, engine.checksForUpdates());
@@ -192,6 +195,10 @@ void MainComponent::menuItemSelected (int itemId, int)
 {
     switch (itemId)
     {
+        case showTour:
+            if (auto* editor = dynamic_cast<OverwoundEditor*> (tabEditor.get()))
+                editor->showTour();
+            break;
        #if JUCE_WINDOWS
         case checkUpdates: updater.check (false); break;
         case automaticUpdates: engine.setChecksForUpdates (! engine.checksForUpdates()); menuItemsChanged(); break;
